@@ -1,0 +1,25 @@
+{
+  "files.exclude": {
+    "**/_metadata": true,
+    "**/.chrome-dev-profile": true
+  },
+  "search.exclude": {
+    "assets/favicons": true,
+    "assets/wallpapers": true,
+    "preview": true,
+    "**/_metadata": true,
+    "**/.chrome-dev-profile": true
+  },
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.eol": "\n",
+  "javascript.preferences.quoteStyle": "single",
+  "html.format.wrapLineLength": 0,
+  "html.format.wrapAttributes": "force-aligned",
+  "editor.quickSuggestions": {
+    "strings": true
+  }
+}

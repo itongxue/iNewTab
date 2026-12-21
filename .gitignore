@@ -1,0 +1,11 @@
+# Chrome 加载未打包扩展时自动生成的规则索引缓存
+_metadata/
+
+# VS Code 调试扩展时使用的独立 Chromium 配置目录
+.chrome-dev-profile/
+
+.DS_Store
+
+# CRX 打包签名私钥与打包产物（请勿提交私钥）
+keys/
+dist/

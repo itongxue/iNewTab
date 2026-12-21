@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "调试 iNewTab（Chromium）",
+      "type": "chrome",
+      "request": "launch",
+      "url": "chrome-extension://cohbeoajmpclpifckffeimapelkcnima/newtab.html",
+      "runtimeExecutable": "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "runtimeArgs": [
+        "--load-extension=${workspaceFolder}",
+        "--disable-extensions-except=${workspaceFolder}",
+        "--user-data-dir=${workspaceFolder}/.chrome-dev-profile",
+        "--no-first-run",
+        "--no-default-browser-check"
+      ],
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": false
+    }
+  ]
+}

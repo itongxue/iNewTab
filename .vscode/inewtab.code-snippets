@@ -1,0 +1,24 @@
+{
+  "iNewTab 导航站点": {
+    "scope": "javascript",
+    "prefix": "navlink",
+    "body": [
+      "{ id: '${1:site-id}', name: '${2:短标签}', fullName: '${3:完整名称}', url: '${4:https://example.com/}', icon: 'assets/favicons/${5:example.com}.png' },"
+    ],
+    "description": "在 js/nav-data.js 的 links 数组中插入一个站点（图标放到 assets/favicons/）"
+  },
+  "iNewTab 导航分类": {
+    "scope": "javascript",
+    "prefix": "navcat",
+    "body": [
+      "{",
+      "  id: '${1:category-id}',",
+      "  name: '${2:分类名称}',",
+      "  links: [",
+      "    $0",
+      "  ],",
+      "},"
+    ],
+    "description": "在 js/nav-data.js 的 NAV_CATEGORIES 中插入一个新分类"
+  }
+}

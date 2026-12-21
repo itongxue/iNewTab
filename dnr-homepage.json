@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": { "extensionPath": "/newtab.html" }
+    },
+    "condition": {
+      "regexFilter": "^https?://inewtab\\.invalid/",
+      "resourceTypes": ["main_frame"]
+    }
+  }
+]

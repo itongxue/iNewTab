@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "检查：全部语法与 JSON",
+      "type": "shell",
+      "command": "node --check background.js && node --check js/newtab.js && node --check js/newtab-focus-boot.js && node --check js/nav-data.js && python3 -m json.tool manifest.json > /dev/null && python3 -m json.tool dnr-homepage.json > /dev/null && echo '✓ 语法与 JSON 检查通过'",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "启动调试用 Chromium（加载本扩展）",
+      "type": "shell",
+      "command": "\"/Applications/Chromium.app/Contents/MacOS/Chromium\" --load-extension=\"${workspaceFolder}\" --disable-extensions-except=\"${workspaceFolder}\" --user-data-dir=\"${workspaceFolder}/.chrome-dev-profile\" --no-first-run --no-default-browser-check \"chrome-extension://cohbeoajmpclpifckffeimapelkcnima/newtab.html\"",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "iNewTab · 小艾导航",
+  "short_name": "iNewTab",
+  "version": "1.8.0",
+  "description": "iNewTab 新标签页：内置小艾导航全部分类、本地书签定时自动备份，并接管浏览器新标签页与主页。",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmc5bimkikRXGWhjPuKDzDAoGlNaHdcql6eOXr9OR7lw31UBz5Bp46t8ifyU47bXQBA6leD4bgFkl2Y0H7cWbu5Q53nKb3px3pCfeC06PcjWfcjIMUv0madgmHDPSVAGxbFmrcX5y0Cw+3+uD9vkj4O5FWYF/a+LFvhMbpu0TCV9+iWalY33Jqva5npaVDUiao7/FVC/gYbZeJymiKEp6muX95Vo0hLpSZxigF3c7PmJIebrJIPlNTzaYhtVVXRu3xtqNmI9GOqV4uLwR/xyyQP/VLcCjYaMXnOHa4hGPp0hWyRBUo+4RpwREgME9apkeYurHfCizhrBViLvkmkooOQIDAQAB",
+  "icons": {
+    "16": "assets/icons/logo16.png",
+    "32": "assets/icons/logo32.png",
+    "48": "assets/icons/logo48.png",
+    "128": "assets/icons/logo128.png"
+  },
+  "action": {
+    "default_title": "打开 iNewTab 新标签页",
+    "default_icon": {
+      "16": "assets/icons/logo16.png",
+      "32": "assets/icons/logo32.png",
+      "48": "assets/icons/logo48.png",
+      "128": "assets/icons/logo128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "chrome_settings_overrides": {
+    "homepage": "http://inewtab.invalid/"
+  },
+  "permissions": [
+    "bookmarks",
+    "alarms",
+    "storage",
+    "unlimitedStorage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "http://inewtab.invalid/*",
+    "https://inewtab.invalid/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "homepage_redirect",
+        "enabled": true,
+        "path": "dnr-homepage.json"
+      }
+    ]
+  }
+}
