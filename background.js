@@ -20,7 +20,7 @@ const DEFAULT_INTERVAL = 30;
 const MAX_BACKUPS = 12;
 const EXPORT_FORMAT = 'infinity-newtab-bookmarks';
 const EXPORT_VERSION = 1;
-let APP_VERSION = '1.9.0';
+let APP_VERSION = '1.9.18';
 try {
   APP_VERSION = chrome.runtime.getManifest().version || APP_VERSION;
 } catch (_) {

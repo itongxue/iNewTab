@@ -35,7 +35,7 @@ const DEFAULT_CATEGORY_META = {
 const FEEDBACK_EMAIL = 'jianphp@163.com';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/itongxue/iNewTab/main/manifest.json';
 const UPDATE_REPO_URL = 'https://github.com/itongxue/iNewTab';
-const PAGE_VERSION_FALLBACK = '1.9.0';
+const PAGE_VERSION_FALLBACK = '1.9.18';
 const LAYOUT_MODES = {
   auto: '自适应',
   5: '每行5个',
@@ -94,10 +94,16 @@ const DEFAULT_UI = {
   focusTransparency: 60,
   layout: 'auto',
   showClock: true,
+  showDate: true,
   engine: 'bing',
   customEngines: [], // 用户添加的搜索引擎 [{ id, name, glyph, searchUrl }]
   removedEngines: [], // 用户删除的内置搜索引擎 id
   customLogo: null,
+  // 品牌文字颜色（上：iNewTab；下：小艾导航）、Logo 背景色与透明度（100% 为完全透明）
+  brandTitleColor: '#ffffff',
+  brandSubtitleColor: '#c9d1dc',
+  brandBgColor: '#000000',
+  brandBgTransparency: 100,
   security: { ...DEFAULT_SECURITY },
 };
 
@@ -228,14 +234,30 @@ const els = {
   clockWidget: $('clockWidget'),
   clockTime: $('clockTime'),
   clockDate: $('clockDate'),
+  clockPeriodPre: $('clockPeriodPre'),
+  clockHour: $('clockHour'),
+  clockColon1: $('clockColon1'),
+  clockMinute: $('clockMinute'),
+  clockColon2: $('clockColon2'),
+  clockSecond: $('clockSecond'),
+  clockPeriodPost: $('clockPeriodPost'),
   faviconLink: $('faviconLink'),
   clockView: $('clockView'),
   clockViewInner: $('clockViewInner'),
   clockStage: $('clockStage'),
-  flipH: $('flipH'),
-  flipM: $('flipM'),
-  flipS: $('flipS'),
-  flipPeriod: $('flipPeriod'),
+  timerClock: $('timerClock'),
+  timerUpBtn: $('timerUpBtn'),
+  timerDownBtn: $('timerDownBtn'),
+  timerPresetSelect: $('timerPresetSelect'),
+  timerHoursInput: $('timerHoursInput'),
+  timerMinutesInput: $('timerMinutesInput'),
+  timerSecondsInput: $('timerSecondsInput'),
+  timerStartBtn: $('timerStartBtn'),
+  timerStartLabel: $('timerStartLabel'),
+  timerPauseRingPath: $('timerPauseRingPath'),
+  timerResetBtn: $('timerResetBtn'),
+  timerResetRingPath: $('timerResetRingPath'),
+  timerStatus: $('timerStatus'),
   analogHourHand: $('analogHourHand'),
   analogMinuteHand: $('analogMinuteHand'),
   analogSecondHand: $('analogSecondHand'),
@@ -243,20 +265,34 @@ const els = {
   clockViewDate: $('clockViewDate'),
   clockStyleTabs: Array.from(document.querySelectorAll('.clock-style-tab')),
   clockStyleQuickBtn: $('clockStyleQuickBtn'),
-  clockFormatBtn: $('clockFormatBtn'),
-  clockDateToggleBtn: $('clockDateToggleBtn'),
-  clockSecondsBtn: $('clockSecondsBtn'),
-  clockFullscreenBtn: $('clockFullscreenBtn'),
   calendarView: $('calendarView'),
   calendarScene: $('calendarScene'),
   calendarPaper: $('calendarPaper'),
   calendarRings: $('calendarRings'),
   calendarMonthBig: $('calendarMonthBig'),
   calendarMonthLabel: $('calendarMonthLabel'),
+  calendarWeekdays: $('calendarWeekdays'),
   calendarGrid: $('calendarGrid'),
+  calendarTodayBtn: $('calendarTodayBtn'),
+  calendarJumpBtn: $('calendarJumpBtn'),
+  calendarJumpModal: $('calendarJumpModal'),
+  calendarJumpTitle: $('calendarJumpTitle'),
+  calendarJumpTabSolar: $('calendarJumpTabSolar'),
+  calendarJumpTabLunar: $('calendarJumpTabLunar'),
+  calendarJumpSolarPane: $('calendarJumpSolarPane'),
+  calendarJumpLunarPane: $('calendarJumpLunarPane'),
+  calendarJumpInput: $('calendarJumpInput'),
+  calendarJumpLunarYear: $('calendarJumpLunarYear'),
+  calendarJumpLunarMonth: $('calendarJumpLunarMonth'),
+  calendarJumpLunarDay: $('calendarJumpLunarDay'),
+  calendarJumpPreview: $('calendarJumpPreview'),
+  calendarJumpCancel: $('calendarJumpCancel'),
+  calendarJumpConfirm: $('calendarJumpConfirm'),
   openDrawer: $('openDrawer'),
   brandLogoBtn: $('brandLogoBtn'),
   brandLogo: $('brandLogo'),
+  brandTextTitle: document.querySelector('.brand-text strong'),
+  brandTextSubtitle: document.querySelector('.brand-text span'),
   drawer: $('drawer'),
   drawerBackdrop: $('drawerBackdrop'),
   drawerBody: $('drawerBody'),
@@ -332,7 +368,16 @@ const els = {
   bgPreview: $('bgPreview'),
   bgPreviewImage: $('bgPreviewImage'),
   bgPreviewGlyph: $('bgPreviewGlyph'),
-  clockToggle: $('clockToggle'),
+  homeClockVisibleToggle: $('homeClockVisibleToggle'),
+  homeDateVisibleToggle: $('homeDateVisibleToggle'),
+  homeClockSizeInput: $('homeClockSizeInput'),
+  homeClockSizeError: $('homeClockSizeError'),
+  homeClockStyleSelect: $('homeClockStyleSelect'),
+  homeClockEffectSelect: $('homeClockEffectSelect'),
+  homeDateSizeInput: $('homeDateSizeInput'),
+  homeDateSizeError: $('homeDateSizeError'),
+  homeDateStyleSelect: $('homeDateStyleSelect'),
+  homeDateEffectSelect: $('homeDateEffectSelect'),
   engineSelect: $('engineSelect'),
   engineManageList: $('engineManageList'),
   engineAddForm: $('engineAddForm'),
@@ -352,6 +397,14 @@ const els = {
   logoResetBtn: $('logoResetBtn'),
   logoUrlInput: $('logoUrlInput'),
   logoUrlApplyBtn: $('logoUrlApplyBtn'),
+  brandTitleColorInput: $('brandTitleColorInput'),
+  brandTitleColorValue: $('brandTitleColorValue'),
+  brandSubtitleColorInput: $('brandSubtitleColorInput'),
+  brandSubtitleColorValue: $('brandSubtitleColorValue'),
+  brandBgColorInput: $('brandBgColorInput'),
+  brandBgColorValue: $('brandBgColorValue'),
+  brandBgTransparencyRange: $('brandBgTransparencyRange'),
+  brandBgTransparencyValue: $('brandBgTransparencyValue'),
   adminBrandLogo: $('adminBrandLogo'),
   adminCrumbTitle: $('adminCrumbTitle'),
   adminHomeBtn: $('adminHomeBtn'),
@@ -828,6 +881,13 @@ function normalizeUi(raw) {
   }
   next.customWallpaper = custom;
   next.customLogo = normalizeImageUrl(source.customLogo);
+  next.brandTitleColor = normalizeHexColor(source.brandTitleColor, DEFAULT_UI.brandTitleColor);
+  next.brandSubtitleColor = normalizeHexColor(source.brandSubtitleColor, DEFAULT_UI.brandSubtitleColor);
+  next.brandBgColor = normalizeHexColor(source.brandBgColor, DEFAULT_UI.brandBgColor);
+  const rawTransparency = Number(source.brandBgTransparency);
+  next.brandBgTransparency = Number.isFinite(rawTransparency)
+    ? clamp(Math.round(rawTransparency), 0, 100)
+    : DEFAULT_UI.brandBgTransparency;
   // 旧数据可能不是档位值，统一吸附到最近的档位
   next.overlay = nearestStepValue(OVERLAY_STEPS, source.overlay !== undefined ? source.overlay : DEFAULT_UI.overlay);
   next.blur = nearestStepValue(BLUR_STEPS, source.blur !== undefined ? source.blur : DEFAULT_UI.blur);
@@ -839,6 +899,13 @@ function normalizeUi(raw) {
   const mappedLayout = Object.prototype.hasOwnProperty.call(LEGACY_LAYOUT_MODES, rawLayout) ? LEGACY_LAYOUT_MODES[rawLayout] : rawLayout;
   next.layout = Object.prototype.hasOwnProperty.call(LAYOUT_MODES, mappedLayout) ? mappedLayout : DEFAULT_UI.layout;
   next.showClock = typeof source.showClock === 'boolean' ? source.showClock : DEFAULT_UI.showClock;
+  // 旧版只有单一“显示左上角时钟”开关：关闭时时间与日期一起隐藏，升级后同步关闭日期显示
+  next.showDate =
+    typeof source.showDate === 'boolean'
+      ? source.showDate
+      : source.showClock === false
+        ? false
+        : DEFAULT_UI.showDate;
 
   // 搜索引擎：归一化自定义引擎与已删除的内置引擎，保证始终至少保留 1 个可用引擎
   const customEngines = [];
@@ -1350,7 +1417,6 @@ function renderAppearanceControls() {
   syncSteppedRange('overlayRange');
   syncSteppedRange('focusRange');
   syncSteppedRange('blurRange');
-  els.clockToggle.checked = ui.showClock;
   els.engineSelect.value = ui.engine;
   renderLayoutOptions();
   renderEngineManageList();
@@ -1452,6 +1518,57 @@ function cycleWallpaper() {
 
 /* ------------------------------ 品牌 Logo ------------------------------ */
 
+function normalizeHexColor(value, fallback = '#000000') {
+  if (typeof value !== 'string') return fallback;
+  const raw = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(raw)) return raw;
+  if (/^#[0-9a-f]{3}$/.test(raw)) return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`;
+  return fallback;
+}
+
+function hexToRgba(hex, alpha) {
+  const color = normalizeHexColor(hex, '#000000');
+  const r = parseInt(color.slice(1, 3), 16);
+  const g = parseInt(color.slice(3, 5), 16);
+  const b = parseInt(color.slice(5, 7), 16);
+  const a = clamp(Number(alpha) || 0, 0, 1);
+  return `rgba(${r}, ${g}, ${b}, ${Math.round(a * 1000) / 1000})`;
+}
+
+function applyBrandStyles() {
+  const title = els.brandTextTitle;
+  const subtitle = els.brandTextSubtitle;
+  const titleColor = normalizeHexColor(ui.brandTitleColor, DEFAULT_UI.brandTitleColor);
+  const subtitleColor = normalizeHexColor(ui.brandSubtitleColor, DEFAULT_UI.brandSubtitleColor);
+  if (title) title.style.color = titleColor;
+  if (subtitle) subtitle.style.color = subtitleColor;
+  const bgColor = normalizeHexColor(ui.brandBgColor, DEFAULT_UI.brandBgColor);
+  const transparency = clamp(Math.round(Number(ui.brandBgTransparency)), 0, 100);
+  const bg = hexToRgba(bgColor, (100 - transparency) / 100);
+  if (els.brandLogoBtn) els.brandLogoBtn.style.backgroundColor = bg;
+  // 设置中心的 Logo 预览同步显示背景色与透明度
+  if (els.logoPreview) els.logoPreview.style.backgroundColor = bg;
+}
+
+function renderBrandStyleUi() {
+  applyBrandStyles();
+  const setColorUi = (input, valueEl, value, fallback) => {
+    const color = normalizeHexColor(value, fallback);
+    if (input) input.value = color;
+    if (valueEl) valueEl.textContent = color;
+  };
+  setColorUi(els.brandTitleColorInput, els.brandTitleColorValue, ui.brandTitleColor, DEFAULT_UI.brandTitleColor);
+  setColorUi(els.brandSubtitleColorInput, els.brandSubtitleColorValue, ui.brandSubtitleColor, DEFAULT_UI.brandSubtitleColor);
+  setColorUi(els.brandBgColorInput, els.brandBgColorValue, ui.brandBgColor, DEFAULT_UI.brandBgColor);
+  const transparency = clamp(Math.round(Number(ui.brandBgTransparency)), 0, 100);
+  if (els.brandBgTransparencyRange) {
+    els.brandBgTransparencyRange.value = String(transparency);
+    els.brandBgTransparencyRange.style.setProperty('--pct', `${transparency}%`);
+    els.brandBgTransparencyRange.setAttribute('aria-valuetext', `${transparency}%`);
+  }
+  if (els.brandBgTransparencyValue) els.brandBgTransparencyValue.textContent = `${transparency}%`;
+}
+
 function currentLogoSrc() {
   return ui.customLogo || assetUrl(DEFAULT_LOGO);
 }
@@ -1489,11 +1606,20 @@ function resetLogo() {
   toast('已恢复默认 Logo');
 }
 
+function applyClockVisibility() {
+  const showClock = ui.showClock !== false;
+  const showDate = ui.showDate !== false;
+  els.body.classList.toggle('hide-clock-time', !showClock);
+  els.body.classList.toggle('hide-clock-date', !showDate);
+  els.body.classList.toggle('hide-clock', !showClock && !showDate);
+}
+
 function applyUiState({ animateWallpaper = false } = {}) {
-  els.body.classList.toggle('hide-clock', !ui.showClock);
+  applyClockVisibility();
   applyOverlayAndBlur();
   applyWallpaper(animateWallpaper);
   applyLogo();
+  renderBrandStyleUi();
   renderAppearanceControls();
   renderLayoutOptions();
   renderLogoUi();
@@ -1504,13 +1630,336 @@ function applyUiState({ animateWallpaper = false } = {}) {
 /* ---------------------------------- 时钟 ---------------------------------- */
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/* ---------- 首页左上角时钟与日期：字体大小 / 样式 / 特效（与全屏时钟偏好分开保存） ---------- */
+
+const HOME_DISPLAY_PREF_KEY = 'inewtab.homeClockDatePrefs.v1';
+const HOME_FONT_MIN = 0.2;
+const HOME_FONT_MAX = 3;
+const HOME_FONT_DEFAULT_CLOCK = 2;
+const HOME_FONT_DEFAULT_DATE = 1.5;
+
+// 时钟样式：显示格式（下拉选择）
+const HOME_CLOCK_STYLES = [
+  { id: 'h24', label: '24 小时制（09:05）' },
+  { id: 'h24-np', label: '24 小时制不补零（9:05）' },
+  { id: 'h12', label: '12 小时制（9:05 AM）' },
+  { id: 'h24s', label: '24 小时制带秒（09:05:30）' },
+  { id: 'h12s', label: '12 小时制带秒（9:05:30 AM）' },
+  { id: 'cn', label: '中文时段（上午 9:05）' },
+  { id: 'cn-s', label: '中文时段带秒（上午 9:05:30）' },
+];
+
+// 时钟特效：冒号闪烁 / 呼吸 / 辉光 / 霓虹 / 彩虹 / 扫光 / 心跳（下拉选择）
+const HOME_CLOCK_EFFECTS = [
+  { id: 'none', label: '无' },
+  { id: 'colon-blink', label: '冒号闪烁（每秒消失 / 显示）' },
+  { id: 'colon-fade', label: '冒号呼吸（缓缓淡入淡出）' },
+  { id: 'glow', label: '呼吸辉光' },
+  { id: 'neon', label: '霓虹闪烁' },
+  { id: 'rainbow', label: '彩虹流转' },
+  { id: 'shine', label: '金属扫光' },
+  { id: 'pulse', label: '秒跳心跳' },
+];
+
+// 日期样式：常见日期格式（下拉选择）
+const HOME_DATE_STYLES = [
+  { id: 'md-week', label: '默认（12月21日 周一）' },
+  { id: 'ymd-week', label: '完整日期与星期（2026年12月21日 周一）' },
+  { id: 'ymd', label: '完整日期（2026年12月21日）' },
+  { id: 'md', label: '仅月日（12月21日）' },
+  { id: 'md-dash', label: '数字月日（12-21 周一）' },
+  { id: 'dot-week', label: '点分日期（2026.12.21 周一）' },
+  { id: 'slash', label: '斜杠日期（2026/12/21）' },
+  { id: 'dash', label: '短横线日期（2026-12-21）' },
+  { id: 'week', label: '仅星期（周一）' },
+  { id: 'en', label: '英文日期（Mon, Dec 21）' },
+];
+
+// 日期特效：呼吸 / 柔光 / 彩虹 / 扫光 / 霓虹 / 浮动（下拉选择）
+const HOME_DATE_EFFECTS = [
+  { id: 'none', label: '无' },
+  { id: 'breathe', label: '呼吸明暗' },
+  { id: 'glow', label: '柔光呼吸' },
+  { id: 'rainbow', label: '彩虹流转' },
+  { id: 'shine', label: '扫光掠过' },
+  { id: 'neon', label: '霓虹闪烁' },
+  { id: 'float', label: '轻盈浮动' },
+];
+
+const HOME_DISPLAY_DEFAULTS = {
+  clock: { fontSize: HOME_FONT_DEFAULT_CLOCK, style: 'h24', effect: 'none' },
+  date: { fontSize: HOME_FONT_DEFAULT_DATE, style: 'md-week', effect: 'none' },
+};
+
+function sanitizeHomeDisplayPart(raw, defaults, styles, effects) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const fontSize = Number(src.fontSize);
+  return {
+    fontSize:
+      Number.isFinite(fontSize) && fontSize >= HOME_FONT_MIN && fontSize <= HOME_FONT_MAX
+        ? Math.round(fontSize * 100) / 100
+        : defaults.fontSize,
+    style: styles.some((item) => item.id === src.style) ? src.style : defaults.style,
+    effect: effects.some((item) => item.id === src.effect) ? src.effect : defaults.effect,
+  };
+}
+
+function loadHomeDisplayPrefs() {
+  let raw = null;
+  try {
+    raw = JSON.parse(localStorage.getItem(HOME_DISPLAY_PREF_KEY) || 'null');
+  } catch (_) {
+    raw = null;
+  }
+  return {
+    clock: sanitizeHomeDisplayPart(raw && raw.clock, HOME_DISPLAY_DEFAULTS.clock, HOME_CLOCK_STYLES, HOME_CLOCK_EFFECTS),
+    date: sanitizeHomeDisplayPart(raw && raw.date, HOME_DISPLAY_DEFAULTS.date, HOME_DATE_STYLES, HOME_DATE_EFFECTS),
+  };
+}
+
+let homeDisplayPrefs = loadHomeDisplayPrefs();
+
+function saveHomeDisplayPrefs() {
+  try {
+    localStorage.setItem(HOME_DISPLAY_PREF_KEY, JSON.stringify(homeDisplayPrefs));
+  } catch (_) {
+    /* 本地存储不可用时仅本次生效 */
+  }
+}
+
+function homeClockStyleHasSeconds(styleId) {
+  return styleId === 'h24s' || styleId === 'h12s' || styleId === 'cn-s';
+}
+
+// 拆解首页时钟文本：小时 / 分钟 / 秒 / 上午下午（中文） / AM·PM（英文 12 小时制）
+function homeClockParts(now, styleId) {
+  const h24 = now.getHours();
+  const h12 = h24 % 12 || 12;
+  const is12 = styleId === 'h12' || styleId === 'h12s';
+  const isCn = styleId === 'cn' || styleId === 'cn-s';
+  const hasSeconds = homeClockStyleHasSeconds(styleId);
+  const noPadHour = styleId === 'h24-np' || is12 || isCn;
+  const hour = noPadHour ? String(is12 || isCn ? h12 : h24) : pad2(h24);
+  return {
+    hour,
+    minute: pad2(now.getMinutes()),
+    second: pad2(now.getSeconds()),
+    periodPre: isCn ? (h24 < 12 ? '上午' : '下午') : '',
+    periodPost: is12 ? (h24 < 12 ? 'AM' : 'PM') : '',
+    hasSeconds,
+  };
+}
+
+function formatHomeDate(now, styleId) {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const w = WEEKDAYS[now.getDay()];
+  switch (styleId) {
+    case 'ymd-week':
+      return `${y}年${m}月${d}日 ${w}`;
+    case 'ymd':
+      return `${y}年${m}月${d}日`;
+    case 'md':
+      return `${m}月${d}日`;
+    case 'md-dash':
+      return `${pad2(m)}-${pad2(d)} ${w}`;
+    case 'dot-week':
+      return `${y}.${pad2(m)}.${pad2(d)} ${w}`;
+    case 'slash':
+      return `${y}/${pad2(m)}/${pad2(d)}`;
+    case 'dash':
+      return `${y}-${pad2(m)}-${pad2(d)}`;
+    case 'week':
+      return w;
+    case 'en':
+      return `${EN_WEEKDAYS[now.getDay()]}, ${EN_MONTHS[now.getMonth()]} ${d}`;
+    case 'md-week':
+    default:
+      return `${m}月${d}日 ${w}`;
+  }
+}
+
+// 重启一次性/整秒对齐的 CSS 动画（先移除类并强制重排，再加回类）
+function restartClockAnimation(node, className) {
+  if (!node) return;
+  node.classList.remove(className);
+  void node.offsetWidth;
+  node.classList.add(className);
+}
+
+function applyHomeDisplayPrefs() {
+  const c = homeDisplayPrefs.clock;
+  const d = homeDisplayPrefs.date;
+  if (els.clockTime) {
+    els.clockTime.style.fontSize = `${c.fontSize}rem`;
+    els.clockTime.dataset.clockStyle = c.style;
+    els.clockTime.dataset.clockEffect = c.effect;
+    if (c.effect !== 'colon-blink') els.clockTime.classList.remove('is-colon-tick');
+    if (c.effect !== 'pulse') els.clockTime.classList.remove('is-tick-step');
+    // 带秒格式（时:分:秒）的冒号动画只作用于分与秒之间的冒号，时与分之间的冒号保持静止
+    const hasSeconds = homeClockStyleHasSeconds(c.style);
+    if (els.clockColon1) els.clockColon1.classList.toggle('is-colon-active', !hasSeconds);
+    if (els.clockColon2) els.clockColon2.classList.toggle('is-colon-active', hasSeconds);
+  }
+  if (els.clockDate) {
+    els.clockDate.style.fontSize = `${d.fontSize}rem`;
+    els.clockDate.dataset.dateStyle = d.style;
+    els.clockDate.dataset.dateEffect = d.effect;
+  }
+  tickClock();
+}
+
+function fillHomeDisplaySelects() {
+  [
+    [els.homeClockStyleSelect, HOME_CLOCK_STYLES],
+    [els.homeClockEffectSelect, HOME_CLOCK_EFFECTS],
+    [els.homeDateStyleSelect, HOME_DATE_STYLES],
+    [els.homeDateEffectSelect, HOME_DATE_EFFECTS],
+  ].forEach(([select, list]) => {
+    if (!select || select.options.length) return;
+    const frag = document.createDocumentFragment();
+    list.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = item.id;
+      option.textContent = item.label;
+      frag.appendChild(option);
+    });
+    select.replaceChildren(frag);
+  });
+}
+
+function renderHomeDisplayControls() {
+  fillHomeDisplaySelects();
+  const c = homeDisplayPrefs.clock;
+  const d = homeDisplayPrefs.date;
+  if (els.homeClockSizeInput) els.homeClockSizeInput.value = String(c.fontSize);
+  if (els.homeClockStyleSelect) els.homeClockStyleSelect.value = c.style;
+  if (els.homeClockEffectSelect) els.homeClockEffectSelect.value = c.effect;
+  if (els.homeClockSizeError) els.homeClockSizeError.textContent = '';
+  if (els.homeClockSizeInput) els.homeClockSizeInput.classList.remove('is-invalid');
+  if (els.homeDateSizeInput) els.homeDateSizeInput.value = String(d.fontSize);
+  if (els.homeDateStyleSelect) els.homeDateStyleSelect.value = d.style;
+  if (els.homeDateEffectSelect) els.homeDateEffectSelect.value = d.effect;
+  if (els.homeDateSizeError) els.homeDateSizeError.textContent = '';
+  if (els.homeDateSizeInput) els.homeDateSizeInput.classList.remove('is-invalid');
+  if (els.homeClockVisibleToggle) els.homeClockVisibleToggle.checked = ui.showClock !== false;
+  if (els.homeDateVisibleToggle) els.homeDateVisibleToggle.checked = ui.showDate !== false;
+}
+
+function setHomeFontSize(kind, rawValue, { commit = false } = {}) {
+  const isClock = kind === 'clock';
+  const input = isClock ? els.homeClockSizeInput : els.homeDateSizeInput;
+  const errorEl = isClock ? els.homeClockSizeError : els.homeDateSizeError;
+  if (!input) return;
+  const value = Number(String(rawValue).trim());
+  const valid = Number.isFinite(value) && value >= HOME_FONT_MIN && value <= HOME_FONT_MAX;
+  if (!valid) {
+    if (!commit) {
+      if (errorEl) errorEl.textContent = `请输入 ${HOME_FONT_MIN}–${HOME_FONT_MAX} 之间的数字（单位 rem）`;
+      input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    // 失焦 / 确认时仍不合法：恢复为当前生效值
+    input.value = String(homeDisplayPrefs[kind].fontSize);
+  }
+  if (errorEl) errorEl.textContent = '';
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  if (!valid) return;
+  const normalized = Math.round(value * 100) / 100;
+  if (commit) input.value = String(normalized);
+  if (homeDisplayPrefs[kind].fontSize === normalized) return;
+  homeDisplayPrefs[kind].fontSize = normalized;
+  saveHomeDisplayPrefs();
+  applyHomeDisplayPrefs();
+}
+
+function setHomeDisplayOption(kind, key, value, list) {
+  if (!list.some((item) => item.id === value)) return;
+  if (homeDisplayPrefs[kind][key] === value) return;
+  homeDisplayPrefs[kind][key] = value;
+  saveHomeDisplayPrefs();
+  applyHomeDisplayPrefs();
+}
+
+function bindSiteToolsEvents() {
+  const bindVisibility = (input, key) => {
+    if (!input) return;
+    input.addEventListener('change', () => {
+      ui[key] = input.checked;
+      applyClockVisibility();
+      persistUiNow();
+      // 取消隐藏后立即刷新一次时钟文本，避免显示旧内容
+      if (ui.showClock !== false || ui.showDate !== false) tickClock();
+    });
+  };
+  bindVisibility(els.homeClockVisibleToggle, 'showClock');
+  bindVisibility(els.homeDateVisibleToggle, 'showDate');
+
+  const bindFontSize = (kind, input, errorEl) => {
+    if (!input) return;
+    input.addEventListener('input', () => setHomeFontSize(kind, input.value));
+    input.addEventListener('change', () => {
+      setHomeFontSize(kind, input.value, { commit: true });
+      // 空值 / 明显越界输入在失焦时直接回填，不在按钮之间残留非法文本
+      if (errorEl) errorEl.textContent = '';
+    });
+  };
+  bindFontSize('clock', els.homeClockSizeInput, els.homeClockSizeError);
+  bindFontSize('date', els.homeDateSizeInput, els.homeDateSizeError);
+
+  if (els.homeClockStyleSelect) {
+    els.homeClockStyleSelect.addEventListener('change', () => {
+      setHomeDisplayOption('clock', 'style', els.homeClockStyleSelect.value, HOME_CLOCK_STYLES);
+    });
+  }
+  if (els.homeClockEffectSelect) {
+    els.homeClockEffectSelect.addEventListener('change', () => {
+      setHomeDisplayOption('clock', 'effect', els.homeClockEffectSelect.value, HOME_CLOCK_EFFECTS);
+    });
+  }
+  if (els.homeDateStyleSelect) {
+    els.homeDateStyleSelect.addEventListener('change', () => {
+      setHomeDisplayOption('date', 'style', els.homeDateStyleSelect.value, HOME_DATE_STYLES);
+    });
+  }
+  if (els.homeDateEffectSelect) {
+    els.homeDateEffectSelect.addEventListener('change', () => {
+      setHomeDisplayOption('date', 'effect', els.homeDateEffectSelect.value, HOME_DATE_EFFECTS);
+    });
+  }
+}
 
 function tickClock() {
   const now = new Date();
-  els.clockTime.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const clockCfg = homeDisplayPrefs.clock;
+  const dateCfg = homeDisplayPrefs.date;
+  const parts = homeClockParts(now, clockCfg.style);
+  const setText = (node, value) => {
+    if (node && node.textContent !== value) node.textContent = value;
+  };
+  if (els.clockHour) setText(els.clockHour, parts.hour);
+  if (els.clockMinute) setText(els.clockMinute, parts.minute);
+  if (els.clockSecond) setText(els.clockSecond, parts.second);
+  if (els.clockPeriodPre) setText(els.clockPeriodPre, parts.periodPre);
+  if (els.clockPeriodPost) setText(els.clockPeriodPost, parts.periodPost);
+  if (els.clockPeriodPre) els.clockPeriodPre.hidden = !parts.periodPre;
+  if (els.clockPeriodPost) els.clockPeriodPost.hidden = !parts.periodPost;
+  if (els.clockColon2) els.clockColon2.hidden = !parts.hasSeconds;
+  if (els.clockSecond) els.clockSecond.hidden = !parts.hasSeconds;
   els.clockTime.title = `${formatFull(now.getTime())} · 点击进入全屏时钟`;
-  els.clockDate.textContent = `${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAYS[now.getDay()]}`;
+  els.clockDate.textContent = formatHomeDate(now, dateCfg.style);
   els.clockDate.title = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · 点击打开日历`;
+
+  // 与整秒对齐的动效：每秒重新触发（冒号闪烁 / 秒跳心跳）
+  if (clockCfg.effect === 'colon-blink') restartClockAnimation(els.clockTime, 'is-colon-tick');
+  if (clockCfg.effect === 'pulse') restartClockAnimation(els.clockTime, 'is-tick-step');
+
   if (clockViewOpen) updateClockOverlay(now);
 }
 
@@ -3707,13 +4156,14 @@ function switchDrawerTab(name, { focus = false, scrollTo = '' } = {}) {
     renderAppearanceControls();
     renderWallpaperGrid();
     renderLogoUi();
+    renderBrandStyleUi();
     if (scrollTo === 'logo') {
       window.setTimeout(() => {
         if (els.logoSection) els.logoSection.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
       }, 120);
     }
   } else if (name === 'siteTools') {
-    els.clockToggle.checked = ui.showClock;
+    renderHomeDisplayControls();
   } else if (name === 'security') {
     renderSecurityPanel({ reset: true });
   } else if (name === 'update') {
@@ -3810,7 +4260,92 @@ function onDrawerKeydown(event) {
 }
 
 function onGlobalKeydown(event) {
+  if (calendarJumpOpen) {
+    // 日期跳转弹窗打开时：Esc 关闭弹窗（不进入 Esc 待确认），Enter 确认跳转；其余按键交给弹窗内控件
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) closeCalendarJumpModal();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) confirmCalendarJump();
+      return;
+    }
+    return;
+  }
   if (clockViewOpen || calendarViewOpen) {
+    // 全屏日历：上 / 左方向键切换到上个月，下 / 右方向键切换到下个月；T 键切换中 / 英文
+    if (calendarViewOpen) {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const delta = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+        shiftCalendarMonth(delta);
+        return;
+      }
+      if (event.key === 't' || event.key === 'T') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+        toggleCalendarLanguage();
+        return;
+      }
+    }
+    // 全屏时钟计时器内：空格键开始 / 暂停 / 继续（输入框聚焦或长按重置中不触发）
+    if (
+      clockViewOpen &&
+      clockViewMode === 'timer' &&
+      (event.key === ' ' || event.code === 'Space')
+    ) {
+      const target = event.target;
+      const isField =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+      if (isField) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || timerResetHold.holding) return;
+      if (timerState.status === 'running') {
+        // 计时中：长按空格满 1 秒暂停（与长按暂停按钮一致）
+        timerPauseHold.begin(null);
+        return;
+      }
+      handleTimerStart();
+      return;
+    }
+    // 全屏时钟内按 T 在时间与计时器之间快速切换（输入框等聚焦 / 长按重置中不触发）
+    if (clockViewOpen && (event.key === 't' || event.key === 'T')) {
+      const target = event.target;
+      const isField =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+      if (isField) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || timerResetHold.holding) return;
+      setClockViewMode(clockViewMode === 'timer' ? 'time' : 'timer');
+      return;
+    }
+    // 全屏时钟内按 F 快速切换浏览器全屏（计时器输入框中不触发）
+    if (clockViewOpen && (event.key === 'f' || event.key === 'F')) {
+      const target = event.target;
+      const isField =
+        target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+      if (isField) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      toggleClockFullscreen();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -4196,7 +4731,42 @@ function bindSecurityEvents() {
 }
 
 function bindLogoEvents() {
-  els.brandLogoBtn.addEventListener('click', () => openDrawer('appearance', { scrollTo: 'logo' }));
+  // 点击首页左上角 Logo：刷新当前页面（不再跳转到设置中心的外观设置）
+  els.brandLogoBtn.addEventListener('click', () => {
+    window.location.reload();
+  });
+
+  const bindBrandColor = (input, valueEl, key) => {
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const color = normalizeHexColor(input.value, DEFAULT_UI[key]);
+      ui[key] = color;
+      if (valueEl) valueEl.textContent = color;
+      applyBrandStyles();
+      persistUiSoon();
+    });
+    input.addEventListener('change', () => {
+      persistUiNow();
+    });
+  };
+  bindBrandColor(els.brandTitleColorInput, els.brandTitleColorValue, 'brandTitleColor');
+  bindBrandColor(els.brandSubtitleColorInput, els.brandSubtitleColorValue, 'brandSubtitleColor');
+  bindBrandColor(els.brandBgColorInput, els.brandBgColorValue, 'brandBgColor');
+
+  if (els.brandBgTransparencyRange) {
+    els.brandBgTransparencyRange.addEventListener('input', () => {
+      const value = clamp(Math.round(Number(els.brandBgTransparencyRange.value) || 0), 0, 100);
+      ui.brandBgTransparency = value;
+      els.brandBgTransparencyRange.style.setProperty('--pct', `${value}%`);
+      els.brandBgTransparencyRange.setAttribute('aria-valuetext', `${value}%`);
+      if (els.brandBgTransparencyValue) els.brandBgTransparencyValue.textContent = `${value}%`;
+      applyBrandStyles();
+      persistUiSoon();
+    });
+    els.brandBgTransparencyRange.addEventListener('change', () => {
+      persistUiNow();
+    });
+  }
   els.logoUploadBtn.addEventListener('click', () => {
     els.logoFile.value = '';
     els.logoFile.click();
@@ -4403,13 +4973,6 @@ function bindAppearanceEvents() {
       applyOverlayAndBlur();
       persistUiSoon();
     });
-  });
-
-  els.clockToggle.addEventListener('change', () => {
-    ui.showClock = els.clockToggle.checked;
-    els.body.classList.toggle('hide-clock', !ui.showClock);
-    persistUiNow();
-    if (ui.showClock) tickClock();
   });
 
   els.engineSelect.addEventListener('change', () => {
@@ -6525,6 +7088,12 @@ const CLOCK_STYLES = [
 
 let clockViewOpen = false;
 let calendarViewOpen = false;
+let calendarViewYear = new Date().getFullYear();
+let calendarViewMonth = new Date().getMonth();
+// 通过「跳转」指定的日期（YYYY-MM-DD），仅用于高亮该日期格；切月 / 回今天 / 重开日历时清空
+let calendarSelectedKey = '';
+let calendarJumpOpen = false;
+let calendarJumpMode = 'solar'; // 'solar' 阳历 | 'lunar' 农历
 let immersionClosing = false;
 let immersionSession = 0;
 let immersionOpenTimer = 0;
@@ -6534,19 +7103,16 @@ let escArmed = false;
 let escArmedAt = 0;
 let escArmTimer = null;
 let clockFullscreenIgnoreExit = false;
-let clockPrevDigits = { h: '', m: '', s: '' };
+let clockViewMode = 'time'; // 'time' 时间显示 | 'timer' 计时器（仅页面会话内保持）
 
 function loadClockPrefs() {
-  const defaults = { style: 'flip', hour24: true, showDate: true, showSeconds: true };
+  const defaults = { style: 'flip' };
   try {
     const raw = JSON.parse(localStorage.getItem(CLOCK_PREF_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return defaults;
     return {
       // 旧版曾保存数字 / 数码 / 海报等样式，加载时统一回退到「翻页」
       style: CLOCK_STYLES.some((item) => item.id === raw.style) ? raw.style : defaults.style,
-      hour24: raw.hour24 !== false,
-      showDate: raw.showDate !== false,
-      showSeconds: raw.showSeconds !== false,
     };
   } catch (_) {
     return defaults;
@@ -6568,65 +7134,132 @@ function applyClockPrefs({ force = false } = {}) {
   const style = CLOCK_STYLES.find((item) => item.id === clockPrefs.style) || CLOCK_STYLES[0];
   clockPrefs.style = style.id;
   els.clockStage.dataset.style = style.id;
-  els.clockStage.classList.toggle('hide-seconds', !clockPrefs.showSeconds);
-  els.clockStage.classList.toggle('hide-date', !clockPrefs.showDate);
   els.clockStyleTabs.forEach((tab) => {
     const active = tab.dataset.clockStyle === style.id;
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   });
-  if (els.clockStyleQuickBtn) els.clockStyleQuickBtn.textContent = `表盘：${style.label}`;
-  if (els.clockFormatBtn) {
-    els.clockFormatBtn.textContent = clockPrefs.hour24 ? '24小时' : '12小时';
-    els.clockFormatBtn.classList.toggle('is-active', clockPrefs.hour24);
-  }
-  if (els.clockDateToggleBtn) {
-    els.clockDateToggleBtn.textContent = clockPrefs.showDate ? '隐藏日期' : '显示日期';
-    els.clockDateToggleBtn.classList.toggle('is-active', !clockPrefs.showDate);
-  }
-  if (els.clockSecondsBtn) els.clockSecondsBtn.classList.toggle('is-active', clockPrefs.showSeconds);
-  if (els.clockFullscreenBtn) els.clockFullscreenBtn.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+  updateClockModeUi();
   updateClockOverlay(new Date(), force);
 }
 
-function animateFlipCard(card) {
-  if (!card || reducedMotion()) return;
-  card.classList.remove('is-ticking');
-  void card.offsetWidth;
-  card.classList.add('is-ticking');
-  window.setTimeout(() => card.classList.remove('is-ticking'), 470);
+/* ---------- 翻页卡片：真实翻页（上半叶片向下翻开，下半叶片落下） ---------- */
+
+const FLIP_DURATION_MS = 430; // 略大于 CSS 动画 0.42s，用于动画结束后的收尾
+const flipCardStates = new WeakMap();
+const flipCards = { clock: {}, timer: {} };
+let flipCardsReady = false;
+
+function prepareFlipCard(card) {
+  if (!card) return null;
+  const existing = flipCardStates.get(card);
+  if (existing) return existing;
+  const seed = card.querySelector('.flip-num');
+  const initial = seed && seed.textContent.trim() ? seed.textContent.trim() : '00';
+  const makeLayer = (className) => {
+    const layer = document.createElement('div');
+    layer.className = `flip-layer ${className}`;
+    const digit = document.createElement('span');
+    digit.className = 'flip-digit';
+    digit.textContent = initial;
+    layer.appendChild(digit);
+    return { layer, digit };
+  };
+  const topStatic = makeLayer('flip-half top');
+  const bottomStatic = makeLayer('flip-half bottom');
+  const topFlap = makeLayer('flip-flap top');
+  const bottomFlap = makeLayer('flip-flap bottom');
+  card.replaceChildren(topStatic.layer, bottomStatic.layer, topFlap.layer, bottomFlap.layer);
+  card.setAttribute('aria-hidden', 'true');
+  const state = {
+    card,
+    topStatic: topStatic.digit,
+    bottomStatic: bottomStatic.digit,
+    topFlap: topFlap.digit,
+    bottomFlap: bottomFlap.digit,
+    value: initial,
+    finishTimer: 0,
+  };
+  flipCardStates.set(card, state);
+  return state;
+}
+
+function prepareFlipCards() {
+  if (flipCardsReady) return;
+  flipCardsReady = true;
+  ['hours', 'minutes', 'seconds'].forEach((unit) => {
+    flipCards.clock[unit] = els.clockView ? els.clockView.querySelector(`.flip-clock .flip-card[data-unit="${unit}"]`) : null;
+    flipCards.timer[unit] = els.timerClock ? els.timerClock.querySelector(`.flip-card[data-unit="timer-${unit}"]`) : null;
+    prepareFlipCard(flipCards.clock[unit]);
+    prepareFlipCard(flipCards.timer[unit]);
+  });
+}
+
+function syncFlipCardLayers(state, value) {
+  state.topStatic.textContent = value;
+  state.bottomStatic.textContent = value;
+  state.topFlap.textContent = value;
+  state.bottomFlap.textContent = value;
+}
+
+/**
+ * 设置翻页卡片数字。切换时：
+ * - 上半静态层立即换成新数字（被旧数字上半叶片遮住，叶片翻开后露出）；
+ * - 下半静态层保留旧数字，直到新数字下半叶片旋转落下覆盖；
+ * - 翻转结束后四层统一为新数字，卡片回到静止状态。
+ */
+function setFlipCardValue(card, value, { animate = true } = {}) {
+  const state = prepareFlipCard(card);
+  if (!state) return;
+  const next = String(value);
+  if (state.value === next) return;
+  const prev = state.value;
+  state.value = next;
+  if (state.finishTimer) {
+    window.clearTimeout(state.finishTimer);
+    state.finishTimer = 0;
+    state.card.classList.remove('is-flipping');
+  }
+  const canAnimate = animate && !reducedMotion() && state.card.offsetParent !== null;
+  if (!canAnimate) {
+    syncFlipCardLayers(state, next);
+    return false;
+  }
+  state.topStatic.textContent = next;
+  state.bottomStatic.textContent = prev;
+  state.topFlap.textContent = prev;
+  state.bottomFlap.textContent = next;
+  state.card.classList.remove('is-flipping');
+  void state.card.offsetWidth;
+  state.card.classList.add('is-flipping');
+  state.finishTimer = window.setTimeout(() => {
+    state.finishTimer = 0;
+    state.card.classList.remove('is-flipping');
+    state.topFlap.textContent = next;
+    state.bottomFlap.textContent = next;
+    state.bottomStatic.textContent = next;
+  }, FLIP_DURATION_MS);
+  return true;
 }
 
 function updateClockOverlay(now = new Date(), force = false) {
   if (!els.clockStage) return;
+  prepareFlipCards();
   const h24 = now.getHours();
   const minutes = now.getMinutes();
   const seconds = now.getSeconds();
-  const hourValue = clockPrefs.hour24 ? h24 : h24 % 12 || 12;
-  const hh = pad2(hourValue);
+  const hh = pad2(h24);
   const mm = pad2(minutes);
   const ss = pad2(seconds);
-  const period = clockPrefs.hour24 ? '' : h24 < 12 ? '上午' : '下午';
   const setText = (node, value) => {
     if (node && node.textContent !== value) node.textContent = value;
   };
-  setText(els.flipH, hh);
-  setText(els.flipM, mm);
-  setText(els.flipS, ss);
-  setText(els.flipPeriod, period);
+  const animate = !force;
+  setFlipCardValue(flipCards.clock.hours, hh, { animate });
+  setFlipCardValue(flipCards.clock.minutes, mm, { animate });
+  setFlipCardValue(flipCards.clock.seconds, ss, { animate });
   setText(els.clockViewDate, `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAY_FULL[now.getDay()]}`);
-
-  [
-    ['h', hh, els.flipH],
-    ['m', mm, els.flipM],
-    ['s', ss, els.flipS],
-  ].forEach(([key, value, node]) => {
-    if (clockPrevDigits[key] !== value) {
-      if (!force && node) animateFlipCard(node.closest('.flip-card'));
-      clockPrevDigits[key] = value;
-    }
-  });
 
   const hourDeg = ((h24 % 12) + minutes / 60 + seconds / 3600) * 30;
   const minuteDeg = (minutes + seconds / 60) * 6;
@@ -6634,6 +7267,466 @@ function updateClockOverlay(now = new Date(), force = false) {
   if (els.analogHourHand) els.analogHourHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} 150 150)`);
   if (els.analogMinuteHand) els.analogMinuteHand.setAttribute('transform', `rotate(${minuteDeg.toFixed(2)} 150 150)`);
   if (els.analogSecondHand) els.analogSecondHand.setAttribute('transform', `rotate(${secondDeg.toFixed(2)} 150 150)`);
+}
+
+/* ---------- 全屏时钟模式切换：时间 / 计时器 ---------- */
+
+function updateClockModeUi() {
+  const timerMode = clockViewMode === 'timer';
+  if (els.clockView) els.clockView.classList.toggle('is-timer-mode', timerMode);
+  if (els.clockStyleQuickBtn) {
+    els.clockStyleQuickBtn.textContent = timerMode ? '时间' : '计时器';
+    els.clockStyleQuickBtn.title = timerMode ? '切换回时间显示' : '切换到计时器';
+    els.clockStyleQuickBtn.classList.toggle('is-active', timerMode);
+    els.clockStyleQuickBtn.setAttribute('aria-pressed', String(timerMode));
+  }
+}
+
+/** 全屏时钟是否处于浏览器全屏状态（全屏时禁止切换时间 / 计时器）。 */
+function isClockFullscreen() {
+  if (!els.clockView) return false;
+  return els.clockView.classList.contains('is-fullscreen') || document.fullscreenElement === els.clockView;
+}
+
+function setClockViewMode(mode) {
+  // 浏览器全屏状态下不允许在时间与计时器之间切换（包括 T 键与切换按钮）
+  if (isClockFullscreen()) return;
+  const next = mode === 'timer' ? 'timer' : 'time';
+  if (clockViewMode === next) return;
+  clockViewMode = next;
+  updateClockModeUi();
+  if (next === 'timer') {
+    renderTimerDigits({ animate: false });
+    renderTimerControls();
+  } else {
+    // 切回时间显示：直接对齐当前时间，不触发翻页动画
+    updateClockOverlay(new Date(), true);
+  }
+}
+
+/* ---------- 计时器：正计时（默认）/ 倒计时（预设或输入，精确到秒） ---------- */
+
+const TIMER_DEFAULT_DOWN_SEC = 300; // 默认倒计时 5 分钟
+const TIMER_MAX_SEC = 99 * 3600 + 59 * 60 + 59;
+const timerState = {
+  mode: 'up', // 'up' 正计时 | 'down' 倒计时
+  status: 'idle', // 'idle' 未开始 | 'running' 计时中 | 'paused' 已暂停 | 'finished' 时间到
+  elapsedMs: 0,
+  startedAt: 0,
+  durationSec: TIMER_DEFAULT_DOWN_SEC,
+};
+let timerLoop = null;
+
+function readTimerInputs({ normalize = false } = {}) {
+  const specs = [
+    [els.timerHoursInput, 99],
+    [els.timerMinutesInput, 59],
+    [els.timerSecondsInput, 59],
+  ];
+  return specs.map(([input, max]) => {
+    if (!input) return 0;
+    let value = Number(input.value);
+    if (!Number.isFinite(value) || value < 0) value = 0;
+    value = Math.min(max, Math.floor(value));
+    if (normalize) input.value = String(value);
+    return value;
+  });
+}
+
+function writeTimerInputs(totalSec) {
+  const safe = clamp(Math.floor(totalSec), 0, TIMER_MAX_SEC);
+  if (els.timerHoursInput) els.timerHoursInput.value = String(Math.floor(safe / 3600));
+  if (els.timerMinutesInput) els.timerMinutesInput.value = String(Math.floor((safe % 3600) / 60));
+  if (els.timerSecondsInput) els.timerSecondsInput.value = String(safe % 60);
+}
+
+function syncTimerPresetSelect(totalSec) {
+  if (!els.timerPresetSelect) return;
+  const matched = Array.from(els.timerPresetSelect.options).some((opt) => opt.value !== '' && Number(opt.value) === totalSec);
+  els.timerPresetSelect.value = matched ? String(totalSec) : '';
+}
+
+function elapsedTimerMs(now = Date.now()) {
+  if (timerState.status === 'running') return timerState.elapsedMs + Math.max(0, now - timerState.startedAt);
+  return timerState.elapsedMs;
+}
+
+function currentTimerSeconds() {
+  const elapsed = elapsedTimerMs();
+  if (timerState.mode === 'up') return Math.min(TIMER_MAX_SEC, Math.floor(elapsed / 1000));
+  return Math.ceil(Math.max(0, timerState.durationSec * 1000 - elapsed) / 1000);
+}
+
+function renderTimerDigits({ animate = true } = {}) {
+  prepareFlipCards();
+  const total = currentTimerSeconds();
+  const hh = pad2(Math.min(99, Math.floor(total / 3600)));
+  const mm = pad2(Math.floor((total % 3600) / 60));
+  const ss = pad2(total % 60);
+  const visible = clockViewOpen && clockViewMode === 'timer';
+  const opts = { animate: animate && visible };
+  setFlipCardValue(flipCards.timer.hours, hh, opts);
+  setFlipCardValue(flipCards.timer.minutes, mm, opts);
+  setFlipCardValue(flipCards.timer.seconds, ss, opts);
+}
+
+function timerStatusText() {
+  const isDown = timerState.mode === 'down';
+  switch (timerState.status) {
+    case 'running':
+      return isDown ? '倒计时 · 计时中' : '正计时 · 计时中';
+    case 'paused':
+      return isDown ? '倒计时 · 已暂停' : '正计时 · 已暂停';
+    case 'finished':
+      return '倒计时 · 时间到';
+    default:
+      return isDown ? '倒计时 · 待开始' : '正计时 · 未开始';
+  }
+}
+
+function renderTimerControls() {
+  if (!els.timerClock) return;
+  const isDown = timerState.mode === 'down';
+  const running = timerState.status === 'running';
+  els.timerClock.classList.toggle('is-down-mode', isDown);
+  els.timerClock.classList.toggle('is-running', running);
+  els.timerClock.classList.toggle('is-finished', timerState.status === 'finished');
+  if (els.timerUpBtn) {
+    els.timerUpBtn.classList.toggle('is-active', !isDown);
+    els.timerUpBtn.setAttribute('aria-selected', String(!isDown));
+  }
+  if (els.timerDownBtn) {
+    els.timerDownBtn.classList.toggle('is-active', isDown);
+    els.timerDownBtn.setAttribute('aria-selected', String(isDown));
+  }
+  if (els.timerStartBtn) {
+    const labels = { idle: '开始', running: '暂停', paused: '继续', finished: '重新开始' };
+    const label = labels[timerState.status] || '开始';
+    if (els.timerStartLabel) els.timerStartLabel.textContent = label;
+    const paused = timerState.status === 'paused';
+    const blocked = isDown && timerState.status === 'idle' && timerState.durationSec <= 0;
+    els.timerStartBtn.disabled = blocked;
+    els.timerStartBtn.classList.toggle('is-primary', !running && !paused);
+    els.timerStartBtn.classList.toggle('is-paused', paused);
+    const titles = {
+      idle: blocked ? '请先选择或输入大于 0 秒的倒计时时长' : '点击开始计时',
+      running: '长按 1 秒暂停（或长按空格）',
+      paused: '点击一下继续计时',
+      finished: '点击重新开始',
+    };
+    const title = titles[timerState.status] || '';
+    els.timerStartBtn.title = title;
+    els.timerStartBtn.setAttribute('aria-label', title || label);
+  }
+  [els.timerPresetSelect, els.timerHoursInput, els.timerMinutesInput, els.timerSecondsInput].forEach((node) => {
+    if (node) node.disabled = running;
+  });
+  if (els.timerStatus) els.timerStatus.textContent = timerStatusText();
+  // 开始计时后隐藏模式切换按钮与 Esc 提示（暂停 / 重置后恢复）
+  if (els.clockView) els.clockView.classList.toggle('is-timer-running', running);
+}
+
+function stopTimerLoop() {
+  if (timerLoop) {
+    window.clearInterval(timerLoop);
+    timerLoop = null;
+  }
+}
+
+function startTimerLoop() {
+  stopTimerLoop();
+  timerLoop = window.setInterval(tickTimerState, 200);
+}
+
+function tickTimerState() {
+  if (timerState.status !== 'running') {
+    stopTimerLoop();
+    return;
+  }
+  if (timerState.mode === 'down' && elapsedTimerMs() >= timerState.durationSec * 1000) {
+    timerState.elapsedMs = timerState.durationSec * 1000;
+    timerState.startedAt = 0;
+    timerState.status = 'finished';
+    stopTimerLoop();
+    timerPauseHold.cancel();
+    renderTimerDigits({ animate: true });
+    renderTimerControls();
+    return;
+  }
+  renderTimerDigits({ animate: true });
+}
+
+function pauseTimer() {
+  if (timerState.status !== 'running') return;
+  timerState.elapsedMs = elapsedTimerMs();
+  timerState.startedAt = 0;
+  timerState.status = 'paused';
+  stopTimerLoop();
+  renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+function handleTimerStart() {
+  // 计时中：暂停只能通过长按暂停按钮 / 长按空格 1 秒触发，普通点击无效
+  if (timerState.status === 'running') return;
+  if (timerState.status === 'finished') {
+    timerState.elapsedMs = 0;
+    timerState.startedAt = 0;
+    timerState.status = 'idle';
+  }
+  if (timerState.mode === 'down') {
+    if (timerState.durationSec <= 0) return;
+    if (timerState.elapsedMs >= timerState.durationSec * 1000) timerState.elapsedMs = 0;
+  }
+  timerState.startedAt = Date.now();
+  timerState.status = 'running';
+  startTimerLoop();
+  renderTimerControls();
+}
+
+function resetTimer() {
+  stopTimerLoop();
+  timerPauseHold.cancel();
+  timerState.elapsedMs = 0;
+  timerState.startedAt = 0;
+  timerState.status = 'idle';
+  renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+/* ---------- 长按控件：重置（2 秒）与暂停（1 秒）共用同一套进度圈逻辑 ----------
+ * 按住时边框线顺时针走满时长后触发 onComplete；提前松手则逆时针退回至消失。
+ */
+
+function createTimerHold({ durationMs, ringPath, button, onComplete }) {
+  const state = { progress: 0, holding: false, dir: 0, raf: 0, lastTs: 0, justCompleted: false };
+
+  function paint() {
+    if (ringPath) ringPath.style.strokeDashoffset = String(1 - state.progress);
+    if (button) button.classList.toggle('is-holding', state.progress > 0.002);
+  }
+
+  function tick(ts) {
+    state.raf = 0;
+    if (!state.dir) return;
+    if (!state.lastTs) {
+      // 首帧仅记录起始时间，避免 dt = 0 被误判为“进度回到 0”而终止
+      state.lastTs = ts;
+      state.raf = requestAnimationFrame(tick);
+      return;
+    }
+    const dt = Math.max(0, ts - state.lastTs);
+    state.lastTs = ts;
+    state.progress += (state.dir * dt) / durationMs;
+    if (state.progress >= 1) {
+      // 长按满时长：触发回调并收起进度圈
+      state.progress = 0;
+      state.holding = false;
+      state.dir = 0;
+      state.lastTs = 0;
+      state.justCompleted = true;
+      try {
+        onComplete();
+      } finally {
+        paint();
+      }
+      return;
+    }
+    if (state.progress <= 0 && state.dir < 0) {
+      // 逆时针退回起点：进度圈淡出
+      state.progress = 0;
+      state.dir = 0;
+      state.lastTs = 0;
+      paint();
+      return;
+    }
+    state.progress = Math.max(0, state.progress);
+    paint();
+    state.raf = requestAnimationFrame(tick);
+  }
+
+  function begin(event) {
+    if (event && typeof event.button === 'number' && event.button !== 0) return;
+    if (event) event.preventDefault();
+    if (state.holding || state.dir > 0) return;
+    state.justCompleted = false;
+    state.holding = true;
+    state.dir = 1;
+    state.lastTs = 0;
+    if (!state.raf) state.raf = requestAnimationFrame(tick);
+  }
+
+  function end() {
+    if (!state.holding) return;
+    state.holding = false;
+    if (state.progress > 0) {
+      state.dir = -1;
+      state.lastTs = 0;
+      if (!state.raf) state.raf = requestAnimationFrame(tick);
+    } else {
+      state.dir = 0;
+      paint();
+    }
+  }
+
+  function cancel() {
+    state.progress = 0;
+    state.holding = false;
+    state.dir = 0;
+    state.lastTs = 0;
+    state.justCompleted = false;
+    paint();
+  }
+
+  return {
+    begin,
+    end,
+    cancel,
+    paint,
+    get holding() {
+      return state.holding;
+    },
+    get progress() {
+      return state.progress;
+    },
+    get justCompleted() {
+      return state.justCompleted;
+    },
+    set justCompleted(value) {
+      state.justCompleted = Boolean(value);
+    },
+  };
+}
+
+const TIMER_RESET_HOLD_MS = 2000;
+const TIMER_PAUSE_HOLD_MS = 1000;
+
+// 重置按钮：长按 2 秒生效
+const timerResetHold = createTimerHold({
+  durationMs: TIMER_RESET_HOLD_MS,
+  ringPath: els.timerResetRingPath,
+  button: els.timerResetBtn,
+  onComplete: () => resetTimer(),
+});
+
+// 暂停按钮：计时中长按 1 秒生效（长按空格等效）
+const timerPauseHold = createTimerHold({
+  durationMs: TIMER_PAUSE_HOLD_MS,
+  ringPath: els.timerPauseRingPath,
+  button: els.timerStartBtn,
+  onComplete: () => pauseTimer(),
+});
+
+function setTimerMode(mode) {
+  const next = mode === 'down' ? 'down' : 'up';
+  if (timerState.mode === next) return;
+  stopTimerLoop();
+  timerPauseHold.cancel();
+  timerState.mode = next;
+  timerState.elapsedMs = 0;
+  timerState.startedAt = 0;
+  timerState.status = 'idle';
+  renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+function syncCountdownFromInputs({ normalize = false } = {}) {
+  if (timerState.status === 'running') return;
+  const [h, m, s] = readTimerInputs({ normalize });
+  const totalSec = h * 3600 + m * 60 + s;
+  syncTimerPresetSelect(totalSec);
+  if (timerState.durationSec !== totalSec) {
+    timerState.durationSec = totalSec;
+    timerState.elapsedMs = 0;
+    timerState.startedAt = 0;
+    if (timerState.status !== 'idle') timerState.status = 'idle';
+  }
+  if (timerState.mode === 'down') renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+function applyTimerPreset() {
+  if (!els.timerPresetSelect || timerState.status === 'running') return;
+  const value = els.timerPresetSelect.value;
+  if (!value) return;
+  const totalSec = Number(value);
+  if (!Number.isFinite(totalSec) || totalSec <= 0) return;
+  stopTimerLoop();
+  timerPauseHold.cancel();
+  writeTimerInputs(totalSec);
+  timerState.durationSec = Math.min(TIMER_MAX_SEC, Math.floor(totalSec));
+  timerState.elapsedMs = 0;
+  timerState.startedAt = 0;
+  timerState.status = 'idle';
+  if (timerState.mode === 'down') renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+function initTimerUi() {
+  prepareFlipCards();
+  syncTimerPresetSelect(timerState.durationSec);
+  renderTimerDigits({ animate: false });
+  renderTimerControls();
+}
+
+function bindTimerEvents() {
+  if (els.timerUpBtn) els.timerUpBtn.addEventListener('click', () => setTimerMode('up'));
+  if (els.timerDownBtn) els.timerDownBtn.addEventListener('click', () => setTimerMode('down'));
+  if (els.timerStartBtn) {
+    const startBtn = els.timerStartBtn;
+    // 计时中：按住暂停按钮（或长按空格）满 1 秒才暂停；其余状态点击即开始 / 继续 / 重新开始
+    startBtn.addEventListener('pointerdown', (event) => {
+      timerPauseHold.justCompleted = false;
+      if (timerState.status === 'running') timerPauseHold.begin(event);
+    });
+    startBtn.addEventListener('click', () => {
+      // 长按暂停完成后松手产生的 click 不再当作“继续”处理
+      if (timerPauseHold.justCompleted) {
+        timerPauseHold.justCompleted = false;
+        return;
+      }
+      handleTimerStart();
+    });
+    startBtn.addEventListener('pointerup', () => timerPauseHold.end());
+    startBtn.addEventListener('pointercancel', () => timerPauseHold.end());
+    startBtn.addEventListener('pointerleave', () => timerPauseHold.end());
+    startBtn.addEventListener('blur', () => timerPauseHold.end());
+  }
+  if (els.timerResetBtn) {
+    const resetBtn = els.timerResetBtn;
+    resetBtn.addEventListener('pointerdown', (event) => timerResetHold.begin(event));
+    resetBtn.addEventListener('pointerup', () => timerResetHold.end());
+    resetBtn.addEventListener('pointercancel', () => timerResetHold.end());
+    resetBtn.addEventListener('pointerleave', () => timerResetHold.end());
+    resetBtn.addEventListener('blur', () => timerResetHold.end());
+    // 键盘 Enter / 空格不触发普通 click（重置仅支持长按 2 秒）
+    resetBtn.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') event.preventDefault();
+    });
+  }
+  // 全局松手 / 失焦：两个长按控件的进度圈都按“提前松手”处理（逆时针退回）
+  window.addEventListener('pointerup', () => {
+    timerResetHold.end();
+    timerPauseHold.end();
+  });
+  window.addEventListener('pointercancel', () => {
+    timerResetHold.end();
+    timerPauseHold.end();
+  });
+  window.addEventListener('blur', () => {
+    timerResetHold.end();
+    timerPauseHold.end();
+  });
+  // 长按空格暂停：松键按提前松手处理
+  window.addEventListener('keyup', (event) => {
+    if (event.key === ' ' || event.code === 'Space') timerPauseHold.end();
+  });
+  [els.timerHoursInput, els.timerMinutesInput, els.timerSecondsInput].forEach((input) => {
+    if (!input) return;
+    input.addEventListener('input', () => syncCountdownFromInputs());
+    input.addEventListener('change', () => syncCountdownFromInputs({ normalize: true }));
+  });
+  if (els.timerPresetSelect) els.timerPresetSelect.addEventListener('change', applyTimerPreset);
 }
 
 function buildAnalogTicks() {
@@ -6667,9 +7760,43 @@ function buildCalendarRings() {
 
 /* ------------------------------ 沉浸式过渡与 Esc 双按返回 ------------------------------ */
 
+// 全屏时钟底部统一快捷键说明（所有快捷键集中在页面底部展示）
+const CLOCK_SHORTCUT_HINT = '空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页';
+const CLOCK_SHORTCUT_ARMED_HINT = '再按一次 Esc 返回首页 · 空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏';
+// 全屏状态下禁止切换时间 / 计时器，提示中不再展示 T 键
+const CLOCK_SHORTCUT_FULLSCREEN_HINT = '空格 开始 / 长按 1 秒暂停 · F 退出全屏 · 连续按两次 Esc 返回首页';
+const CLOCK_SHORTCUT_FULLSCREEN_ARMED_HINT = '再按一次 Esc 返回首页 · 空格 开始 / 长按 1 秒暂停 · F 退出全屏';
+
+const CALENDAR_HINT_ZH = '↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换 · 连续按两次 Esc 返回首页';
+const CALENDAR_HINT_ZH_ARMED = '再按一次 Esc 返回首页 · ↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换';
+const CALENDAR_HINT_EN = '↑ / ← Previous month · ↓ / → Next month · T 中文 / English · Double-press Esc to return home';
+const CALENDAR_HINT_EN_ARMED = 'Press Esc again to return home · ↑ / ← Previous month · ↓ / → Next month · T 中文 / English';
+
 function setEscHints(armed) {
   document.querySelectorAll('[data-esc-hint]').forEach((node) => {
     node.classList.toggle('is-armed', armed);
+    if (node.dataset.escHint === 'clock') {
+      const fullscreen = isClockFullscreen();
+      node.textContent = fullscreen
+        ? armed
+          ? CLOCK_SHORTCUT_FULLSCREEN_ARMED_HINT
+          : CLOCK_SHORTCUT_FULLSCREEN_HINT
+        : armed
+          ? CLOCK_SHORTCUT_ARMED_HINT
+          : CLOCK_SHORTCUT_HINT;
+      return;
+    }
+    if (node.dataset.escHint === 'calendar') {
+      const isEn = calendarLang === 'en';
+      node.textContent = isEn
+        ? armed
+          ? CALENDAR_HINT_EN_ARMED
+          : CALENDAR_HINT_EN
+        : armed
+          ? CALENDAR_HINT_ZH_ARMED
+          : CALENDAR_HINT_ZH;
+      return;
+    }
     node.textContent = armed ? '再按一次 Esc 返回首页' : '连续按两次 Esc 返回首页';
   });
 }
@@ -6787,6 +7914,7 @@ function resetImmersionDom() {
     view.hidden = true;
   });
   els.body.classList.remove('immersion-open');
+  if (els.clockView) els.clockView.classList.remove('is-fullscreen');
   if (document.fullscreenElement === els.clockView || document.fullscreenElement === els.calendarView) {
     exitImmersionFullscreen(document.fullscreenElement);
   }
@@ -6863,8 +7991,14 @@ function openImmersionView(kind) {
   immersionReturnFocus = originEl;
   resetEscGuard();
 
-  if (isClock) applyClockPrefs({ force: true });
-  else renderCalendarView();
+  if (isClock) {
+    applyClockPrefs({ force: true });
+    updateClockModeUi();
+    renderTimerDigits({ animate: false });
+    renderTimerControls();
+  } else {
+    renderCalendarView();
+  }
 
   view.hidden = false;
   void view.offsetWidth;
@@ -6885,6 +8019,11 @@ function openClockView() {
 }
 
 function openCalendarView() {
+  const now = new Date();
+  calendarViewYear = now.getFullYear();
+  calendarViewMonth = now.getMonth();
+  calendarSelectedKey = '';
+  closeCalendarJumpModal({ restoreFocus: false });
   openImmersionView('calendar');
 }
 
@@ -6915,11 +8054,23 @@ function closeImmersionView({ immediate = false } = {}) {
     view.hidden = true;
     clockViewOpen = false;
     calendarViewOpen = false;
+    closeCalendarJumpModal({ restoreFocus: false });
     els.body.classList.remove('immersion-open');
     resetEscGuard();
     if (document.fullscreenElement) exitImmersionFullscreen(document.fullscreenElement);
     if (immersionReturnFocus && document.contains(immersionReturnFocus)) {
-      immersionReturnFocus.focus({ preventScroll: true });
+      // 焦点归位后不显示浏览器默认焦点框（避免关闭沉浸界面后首页时间 / 日期出现白色边框）；
+      // 一旦焦点移走即移除标记，之后通过 Tab 等方式重新聚焦仍正常显示焦点框
+      const target = immersionReturnFocus;
+      target.classList.add('is-return-focus');
+      target.addEventListener(
+        'blur',
+        () => {
+          target.classList.remove('is-return-focus');
+        },
+        { once: true }
+      );
+      target.focus({ preventScroll: true });
     }
     immersionReturnFocus = null;
   };
@@ -6937,6 +8088,13 @@ function closeImmersionView({ immediate = false } = {}) {
   }, 440);
 }
 
+/** 浏览器全屏时隐藏全屏时钟的「计时器 / 时间」「翻页 / 表盘」「正计时 / 倒计时」切换按钮（退出全屏后恢复）。 */
+function syncClockFullscreenUi() {
+  if (!els.clockView) return;
+  els.clockView.classList.toggle('is-fullscreen', document.fullscreenElement === els.clockView);
+  setEscHints(escArmed);
+}
+
 async function toggleClockFullscreen() {
   try {
     if (document.fullscreenElement) {
@@ -6947,8 +8105,10 @@ async function toggleClockFullscreen() {
     } else {
       throw new Error('unsupported');
     }
+    syncClockFullscreenUi();
   } catch (_) {
     clockFullscreenIgnoreExit = false;
+    syncClockFullscreenUi();
     toast('当前环境不支持浏览器全屏', true);
   }
 }
@@ -7070,6 +8230,28 @@ function solarToLunar(date) {
   return { year, month: i, day: offset + 1, isLeap };
 }
 
+/** 农历 → 阳历：返回本地日期对象；年份 / 月份 / 日期非法（含不存在的闰月、超过当月天数）返回 null。 */
+function lunarToSolar(year, month, day, isLeap = false) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) return null;
+  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+  const leap = lunarLeapMonth(year);
+  if (isLeap && leap !== month) return null;
+  const days = isLeap ? lunarLeapDays(year) : lunarMonthDays(year, month);
+  if (!Number.isInteger(day) || day < 1 || day > days) return null;
+  let offset = 0;
+  for (let y = 1900; y < year; y += 1) offset += lunarYearDays(y);
+  for (let m = 1; m < month; m += 1) {
+    offset += lunarMonthDays(year, m);
+    if (leap === m) offset += lunarLeapDays(year);
+  }
+  if (isLeap) offset += lunarMonthDays(year, month);
+  offset += day - 1;
+  const d = new Date(Date.UTC(1900, 0, 31) + offset * 86400000);
+  const result = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  if (result.getFullYear() < 1900 || result.getFullYear() > 2100) return null;
+  return result;
+}
+
 function qingmingDay(year) {
   if (year >= 2000 && year <= 2099) {
     const y = year % 100;
@@ -7116,15 +8298,402 @@ function getCalendarInfo(date) {
   return { lunar, label, isFestival: festivals.length > 0, festivals, lunarFull };
 }
 
+/* ---------- 日历语言（中文 / English）：默认跟随系统语言，可用 T 键切换 ---------- */
+
+const CALENDAR_PREF_KEY = 'inewtab.calendarPrefs.v1';
+const CAL_MONTHS_FULL_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const CAL_MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CAL_WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const CAL_WEEKDAYS_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const CAL_WEEKDAYS_FULL_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// 节日英文对照（英文模式下替换中文节日名）
+const CAL_FESTIVAL_EN = {
+  '元旦': "New Year's Day",
+  '劳动节': 'Labor Day',
+  '国庆节': 'National Day',
+  '清明节': 'Qingming Festival',
+  '除夕': "New Year's Eve",
+  '春节': 'Spring Festival',
+  '元宵节': 'Lantern Festival',
+  '龙抬头': 'Longtaitou Festival',
+  '端午节': 'Dragon Boat Festival',
+  '七夕节': 'Qixi Festival',
+  '中元节': 'Ghost Festival',
+  '中秋节': 'Mid-Autumn Festival',
+  '重阳节': 'Double Ninth Festival',
+  '腊八节': 'Laba Festival',
+  '小年': 'Little New Year',
+};
+
+/** 根据系统首选语言决定日历语言：中文系统 → 中文，英文系统 → 英文，其余 / 无法识别默认中文。 */
+function detectCalendarLang() {
+  try {
+    const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    const primary = String(list[0] || '').toLowerCase();
+    if (primary.startsWith('zh')) return 'zh';
+    if (primary.startsWith('en')) return 'en';
+  } catch (_) {
+    /* 忽略：回退默认中文 */
+  }
+  return 'zh';
+}
+
+function loadCalendarLang() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CALENDAR_PREF_KEY) || 'null');
+    if (raw && (raw.lang === 'zh' || raw.lang === 'en')) return raw.lang;
+  } catch (_) {
+    /* 存储损坏时按系统语言探测 */
+  }
+  return detectCalendarLang();
+}
+
+function saveCalendarLang() {
+  try {
+    localStorage.setItem(CALENDAR_PREF_KEY, JSON.stringify({ lang: calendarLang }));
+  } catch (_) {
+    /* 本地存储不可用时仅本次生效 */
+  }
+}
+
+let calendarLang = loadCalendarLang();
+
+function setCalendarLanguage(lang, { persist = true } = {}) {
+  const next = lang === 'en' ? 'en' : 'zh';
+  if (calendarLang !== next) {
+    calendarLang = next;
+    if (persist) saveCalendarLang();
+  }
+  if (calendarViewOpen) renderCalendarView();
+  // 底部快捷键说明随语言同步
+  setEscHints(escArmed);
+}
+
+function toggleCalendarLanguage() {
+  setCalendarLanguage(calendarLang === 'zh' ? 'en' : 'zh');
+}
+
+/** 切换月份：delta 为 -1 上个月 / +1 下个月（跨年自动处理）。 */
+function shiftCalendarMonth(delta) {
+  if (!calendarViewOpen) return;
+  const target = new Date(calendarViewYear, calendarViewMonth + delta, 1);
+  calendarViewYear = target.getFullYear();
+  calendarViewMonth = target.getMonth();
+  calendarSelectedKey = '';
+  renderCalendarView();
+}
+
+/** 快速回到今天（当前真实年月）；仅在非当前月份时由右下角「今天」按钮触发。 */
+function goToCalendarToday() {
+  if (!calendarViewOpen) return;
+  const now = new Date();
+  calendarViewYear = now.getFullYear();
+  calendarViewMonth = now.getMonth();
+  calendarSelectedKey = '';
+  renderCalendarView();
+}
+
+/* ---------- 指定日期跳转：右侧圆形「跳转」按钮 + 日期选择弹窗（支持阳历 / 农历） ---------- */
+
+function calendarDateKey(year, monthIndex, day) {
+  return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+}
+
+/** 解析并校验 YYYY-MM-DD（1900–2100 年有效阳历日期），失败返回 null。 */
+function parseSolarDateKey(raw) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw || '');
+  if (!m) return null;
+  const year = Number(m[1]);
+  const monthIndex = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const date = new Date(year, monthIndex, day);
+  if (year < 1900 || year > 2100 || date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  return date;
+}
+
+function lunarMonthOptionLabel(month, isLeap, isEn) {
+  if (isEn) return isLeap ? `Leap ${month}` : `Month ${month}`;
+  return `${isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[month - 1]}月`;
+}
+
+function lunarDayOptionLabel(day, isEn) {
+  return isEn ? `Day ${day}` : LUNAR_DAY_NAMES[day - 1];
+}
+
+function populateLunarYearOptions(selectedYear) {
+  const sel = els.calendarJumpLunarYear;
+  if (!sel) return;
+  const isEn = calendarLang === 'en';
+  const target = clamp(Math.floor(Number(selectedYear) || Number(sel.value) || new Date().getFullYear()), 1900, 2100);
+  const frag = document.createDocumentFragment();
+  for (let y = 1900; y <= 2100; y += 1) {
+    const opt = document.createElement('option');
+    opt.value = String(y);
+    opt.textContent = isEn ? String(y) : `${y}年`;
+    frag.appendChild(opt);
+  }
+  sel.replaceChildren(frag);
+  sel.value = String(target);
+}
+
+function populateLunarMonthOptions(year, selectedValue) {
+  const sel = els.calendarJumpLunarMonth;
+  if (!sel) return;
+  const isEn = calendarLang === 'en';
+  const leap = lunarLeapMonth(year);
+  const values = [];
+  const frag = document.createDocumentFragment();
+  for (let m = 1; m <= 12; m += 1) {
+    const regular = document.createElement('option');
+    regular.value = String(m);
+    regular.textContent = lunarMonthOptionLabel(m, false, isEn);
+    frag.appendChild(regular);
+    values.push(String(m));
+    if (leap === m) {
+      const leapOpt = document.createElement('option');
+      leapOpt.value = `L${m}`;
+      leapOpt.textContent = lunarMonthOptionLabel(m, true, isEn);
+      frag.appendChild(leapOpt);
+      values.push(`L${m}`);
+    }
+  }
+  sel.replaceChildren(frag);
+  let target = String(selectedValue == null ? '' : selectedValue);
+  if (!values.includes(target)) {
+    const stripped = String(Number(target.replace(/^L/, '')) || 1);
+    target = values.includes(stripped) ? stripped : '1';
+  }
+  sel.value = target;
+}
+
+function lunarSelectionDays(year, monthValue) {
+  const isLeap = String(monthValue || '').startsWith('L');
+  const month = Number(isLeap ? String(monthValue).slice(1) : monthValue) || 1;
+  const days = isLeap ? lunarLeapDays(year) : lunarMonthDays(year, month);
+  return days || 29;
+}
+
+function populateLunarDayOptions(year, monthValue, selectedDay) {
+  const sel = els.calendarJumpLunarDay;
+  if (!sel) return;
+  const isEn = calendarLang === 'en';
+  const max = lunarSelectionDays(year, monthValue);
+  const target = clamp(Math.floor(Number(selectedDay) || Number(sel.value) || 1), 1, max);
+  const frag = document.createDocumentFragment();
+  for (let d = 1; d <= max; d += 1) {
+    const opt = document.createElement('option');
+    opt.value = String(d);
+    opt.textContent = lunarDayOptionLabel(d, isEn);
+    frag.appendChild(opt);
+  }
+  sel.replaceChildren(frag);
+  sel.value = String(target);
+}
+
+/** 用阳历日期初始化农历年 / 月 / 日下拉框。 */
+function syncLunarSelectsFromDate(date) {
+  if (!els.calendarJumpLunarYear) return false;
+  const lunar = date ? solarToLunar(date) : null;
+  if (!lunar) {
+    populateLunarYearOptions(date ? date.getFullYear() : new Date().getFullYear());
+    populateLunarMonthOptions(Number(els.calendarJumpLunarYear.value), '1');
+    populateLunarDayOptions(Number(els.calendarJumpLunarYear.value), els.calendarJumpLunarMonth.value, 1);
+    return false;
+  }
+  populateLunarYearOptions(lunar.year);
+  populateLunarMonthOptions(lunar.year, lunar.isLeap ? `L${lunar.month}` : String(lunar.month));
+  populateLunarDayOptions(lunar.year, els.calendarJumpLunarMonth.value, lunar.day);
+  return true;
+}
+
+function readLunarSelection() {
+  const year = Number(els.calendarJumpLunarYear && els.calendarJumpLunarYear.value) || 0;
+  const rawMonth = String((els.calendarJumpLunarMonth && els.calendarJumpLunarMonth.value) || '1');
+  const isLeap = rawMonth.startsWith('L');
+  const month = Number(isLeap ? rawMonth.slice(1) : rawMonth) || 0;
+  const day = Number(els.calendarJumpLunarDay && els.calendarJumpLunarDay.value) || 0;
+  return { year, month, day, isLeap };
+}
+
+function updateCalendarJumpPreview() {
+  const node = els.calendarJumpPreview;
+  if (!node) return;
+  const isEn = calendarLang === 'en';
+  node.classList.remove('is-invalid');
+  if (calendarJumpMode === 'lunar') {
+    const sel = readLunarSelection();
+    const solar = lunarToSolar(sel.year, sel.month, sel.day, sel.isLeap);
+    if (!solar) {
+      node.textContent = isEn ? 'Invalid lunar date' : '无效的农历日期';
+      node.classList.add('is-invalid');
+      return;
+    }
+    node.textContent = isEn
+      ? `Solar: ${CAL_MONTHS_SHORT_EN[solar.getMonth()]} ${solar.getDate()}, ${solar.getFullYear()}`
+      : `对应阳历：${solar.getFullYear()}年${solar.getMonth() + 1}月${solar.getDate()}日`;
+    return;
+  }
+  const date = parseSolarDateKey(els.calendarJumpInput && els.calendarJumpInput.value);
+  if (!date) {
+    node.textContent = isEn ? 'Please choose a valid date (1900–2100)' : '请选择 1900–2100 年之间的有效日期';
+    node.classList.add('is-invalid');
+    return;
+  }
+  const lunar = solarToLunar(date);
+  if (!lunar) {
+    node.textContent = '';
+    return;
+  }
+  node.textContent = isEn
+    ? `Lunar: ${lunar.year}, ${lunar.isLeap ? 'leap ' : ''}month ${lunar.month}, day ${lunar.day}`
+    : `对应农历：${lunar.year}年${lunar.isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[lunar.month - 1]}月${LUNAR_DAY_NAMES[lunar.day - 1]}`;
+}
+
+function setCalendarJumpMode(mode, { sync = true } = {}) {
+  const next = mode === 'lunar' ? 'lunar' : 'solar';
+  if (sync && next !== calendarJumpMode) {
+    if (next === 'lunar') {
+      // 阳历 → 农历：用当前输入的阳历日期反推农历下拉选项
+      const date = parseSolarDateKey(els.calendarJumpInput && els.calendarJumpInput.value);
+      syncLunarSelectsFromDate(date);
+    } else {
+      // 农历 → 阳历：把当前农历选择换算成阳历回填输入框
+      const sel = readLunarSelection();
+      const solar = lunarToSolar(sel.year, sel.month, sel.day, sel.isLeap);
+      if (solar && els.calendarJumpInput) els.calendarJumpInput.value = calendarDateKey(solar.getFullYear(), solar.getMonth(), solar.getDate());
+    }
+  }
+  calendarJumpMode = next;
+  const lunarMode = next === 'lunar';
+  if (els.calendarJumpTabSolar) {
+    els.calendarJumpTabSolar.classList.toggle('is-active', !lunarMode);
+    els.calendarJumpTabSolar.setAttribute('aria-selected', String(!lunarMode));
+  }
+  if (els.calendarJumpTabLunar) {
+    els.calendarJumpTabLunar.classList.toggle('is-active', lunarMode);
+    els.calendarJumpTabLunar.setAttribute('aria-selected', String(lunarMode));
+  }
+  if (els.calendarJumpSolarPane) els.calendarJumpSolarPane.hidden = lunarMode;
+  if (els.calendarJumpLunarPane) els.calendarJumpLunarPane.hidden = !lunarMode;
+  syncCalendarJumpLang();
+}
+
+function syncCalendarJumpLang() {
+  const isEn = calendarLang === 'en';
+  if (els.calendarJumpBtn) {
+    const label = isEn ? 'Go' : '跳转';
+    const title = isEn ? 'Jump to a date' : '跳转到指定日期';
+    els.calendarJumpBtn.textContent = label;
+    els.calendarJumpBtn.title = title;
+    els.calendarJumpBtn.setAttribute('aria-label', title);
+  }
+  if (els.calendarJumpTitle) els.calendarJumpTitle.textContent = isEn ? 'Jump to date' : '跳转到指定日期';
+  if (els.calendarJumpTabSolar) els.calendarJumpTabSolar.textContent = isEn ? 'Solar' : '阳历';
+  if (els.calendarJumpTabLunar) els.calendarJumpTabLunar.textContent = isEn ? 'Lunar' : '农历';
+  const tabs = document.querySelector('.calendar-jump-tabs');
+  if (tabs) tabs.setAttribute('aria-label', isEn ? 'Date format' : '日期格式');
+  if (els.calendarJumpInput) els.calendarJumpInput.setAttribute('aria-label', isEn ? 'Choose a solar date to jump to' : '选择要跳转的阳历日期');
+  if (els.calendarJumpLunarYear) els.calendarJumpLunarYear.setAttribute('aria-label', isEn ? 'Lunar year' : '农历年份');
+  if (els.calendarJumpLunarMonth) els.calendarJumpLunarMonth.setAttribute('aria-label', isEn ? 'Lunar month' : '农历月份');
+  if (els.calendarJumpLunarDay) els.calendarJumpLunarDay.setAttribute('aria-label', isEn ? 'Lunar day' : '农历日期');
+  if (els.calendarJumpCancel) els.calendarJumpCancel.textContent = isEn ? 'Cancel' : '取消';
+  if (els.calendarJumpConfirm) els.calendarJumpConfirm.textContent = isEn ? 'Go' : '跳转';
+  updateCalendarJumpPreview();
+}
+
+function openCalendarJumpModal() {
+  if (!calendarViewOpen || calendarJumpOpen || !els.calendarJumpModal) return;
+  const now = new Date();
+  const isCurrentMonth = calendarViewYear === now.getFullYear() && calendarViewMonth === now.getMonth();
+  const fallback = isCurrentMonth
+    ? calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate())
+    : calendarDateKey(calendarViewYear, calendarViewMonth, 1);
+  calendarJumpOpen = true;
+  if (els.calendarJumpInput) els.calendarJumpInput.value = calendarSelectedKey || fallback;
+  syncCalendarJumpLang();
+  const initialDate = parseSolarDateKey(els.calendarJumpInput && els.calendarJumpInput.value) || now;
+  syncLunarSelectsFromDate(initialDate);
+  setCalendarJumpMode(calendarJumpMode, { sync: false });
+  els.calendarJumpModal.hidden = false;
+  void els.calendarJumpModal.offsetWidth;
+  els.calendarJumpModal.classList.add('is-open');
+  const focusTarget = calendarJumpMode === 'lunar' ? els.calendarJumpLunarYear || els.calendarJumpInput : els.calendarJumpInput;
+  window.setTimeout(() => {
+    if (calendarJumpOpen && focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus({ preventScroll: true });
+  }, 30);
+}
+
+function closeCalendarJumpModal({ restoreFocus = true } = {}) {
+  if (!calendarJumpOpen) return;
+  calendarJumpOpen = false;
+  if (els.calendarJumpModal) {
+    els.calendarJumpModal.classList.remove('is-open');
+    els.calendarJumpModal.hidden = true;
+  }
+  if (restoreFocus && els.calendarJumpBtn && document.contains(els.calendarJumpBtn)) {
+    // 焦点归还按钮时不显示焦点描边，焦点移走即恢复（之后用 Tab 聚焦仍正常显示）
+    const target = els.calendarJumpBtn;
+    target.classList.add('is-return-focus');
+    target.addEventListener(
+      'blur',
+      () => {
+        target.classList.remove('is-return-focus');
+      },
+      { once: true }
+    );
+    target.focus({ preventScroll: true });
+  }
+}
+
+function confirmCalendarJump() {
+  if (!calendarJumpOpen) return;
+  const isEn = calendarLang === 'en';
+  let date = null;
+  if (calendarJumpMode === 'lunar') {
+    const sel = readLunarSelection();
+    date = lunarToSolar(sel.year, sel.month, sel.day, sel.isLeap);
+    if (!date) {
+      toast(isEn ? 'Invalid lunar date, please choose again' : '无效的农历日期，请重新选择', true);
+      return;
+    }
+  } else {
+    const raw = els.calendarJumpInput ? els.calendarJumpInput.value : '';
+    date = parseSolarDateKey(raw);
+    if (!date) {
+      toast(isEn ? 'Please choose a valid date between 1900 and 2100' : '请选择 1900–2100 年之间的有效日期', true);
+      return;
+    }
+  }
+  calendarViewYear = date.getFullYear();
+  calendarViewMonth = date.getMonth();
+  calendarSelectedKey = calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+  closeCalendarJumpModal();
+  renderCalendarView();
+}
+
 function renderCalendarView() {
   if (!els.calendarGrid) return;
   const now = new Date();
-  const year = now.getFullYear();
-  const monthIndex = now.getMonth();
+  const year = calendarViewYear;
+  const monthIndex = calendarViewMonth;
+  const isEn = calendarLang === 'en';
+  const isCurrentMonth = year === now.getFullYear() && monthIndex === now.getMonth();
   const today = now.getDate();
-  const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (els.calendarView) els.calendarView.dataset.calendarLang = calendarLang;
   els.calendarMonthBig.textContent = String(monthIndex + 1);
-  els.calendarMonthLabel.textContent = `${monthShort[monthIndex]}.${year}`;
+  els.calendarMonthLabel.textContent = isEn
+    ? `${CAL_MONTHS_SHORT_EN[monthIndex]} ${year}`
+    : `${year}年${monthIndex + 1}月`;
+  if (els.calendarWeekdays) {
+    const labels = isEn ? CAL_WEEKDAYS_EN : CAL_WEEKDAYS_ZH;
+    [...els.calendarWeekdays.children].forEach((span, index) => {
+      span.textContent = labels[index] || '';
+    });
+    els.calendarWeekdays.setAttribute('aria-label', isEn ? 'Weekdays' : '星期');
+  }
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const weekdayNames = '日一二三四五六';
@@ -7140,23 +8709,59 @@ function renderCalendarView() {
     const date = new Date(year, monthIndex, day);
     const weekday = date.getDay();
     const info = getCalendarInfo(date);
+    const isToday = isCurrentMonth && day === today;
+    const isSelected = calendarSelectedKey === calendarDateKey(year, monthIndex, day);
     const classes = ['cal-cell'];
     if (weekday === 0 || weekday === 6) classes.push('is-weekend');
-    if (day === today) classes.push('is-today');
+    if (isToday) classes.push('is-today');
+    if (isSelected) classes.push('is-selected');
     const cell = makeEl('div', classes.join(' '));
     cell.setAttribute('role', 'gridcell');
-    const aria = `${year}年${monthIndex + 1}月${day}日 星期${weekdayNames[weekday]}${info.lunarFull ? ` ${info.lunarFull}` : ''}${
-      info.festivals.length ? ` ${info.festivals.join('、')}` : ''
-    }${day === today ? ' 今天' : ''}`;
+    // 英文模式：节日、农历日期改为英文表述
+    const festivals = info.festivals.map((name) => (isEn ? CAL_FESTIVAL_EN[name] || name : name));
+    const lunar = info.lunar;
+    let lunarLabel = info.label;
+    if (isEn && lunar) {
+      if (festivals.length) {
+        lunarLabel = festivals.join(' · ');
+      } else {
+        lunarLabel = `Lunar ${lunar.isLeap ? 'Leap ' : ''}${lunar.month}/${lunar.day}`;
+      }
+    } else if (isEn && !lunar && !festivals.length) {
+      lunarLabel = '';
+    }
+    const lunarFull = lunar
+      ? isEn
+        ? `Lunar ${lunar.isLeap ? 'leap ' : ''}month ${lunar.month} day ${lunar.day}`
+        : `农历${lunar.isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[lunar.month - 1]}月${LUNAR_DAY_NAMES[lunar.day - 1]}`
+      : '';
+    const aria = isEn
+      ? `${CAL_MONTHS_FULL_EN[monthIndex]} ${day}, ${year} ${CAL_WEEKDAYS_FULL_EN[weekday]}${lunarFull ? `, ${lunarFull}` : ''}${
+          festivals.length ? `, ${festivals.join(', ')}` : ''
+        }${isToday ? ', today' : ''}${isSelected ? ', selected' : ''}`
+      : `${year}年${monthIndex + 1}月${day}日 星期${weekdayNames[weekday]}${lunarFull ? ` ${lunarFull}` : ''}${
+          festivals.length ? ` ${festivals.join('、')}` : ''
+        }${isToday ? ' 今天' : ''}${isSelected ? ' 已选中' : ''}`;
     cell.setAttribute('aria-label', aria);
     cell.title = aria;
     const solar = makeEl('span', 'cal-solar', String(day));
-    const lunarEl = makeEl('span', `cal-lunar${info.isFestival ? ' is-festival' : ''}`, info.label);
+    const lunarEl = makeEl('span', `cal-lunar${info.isFestival ? ' is-festival' : ''}`, lunarLabel);
     cell.append(solar, lunarEl);
     frag.appendChild(cell);
   }
   els.calendarGrid.replaceChildren(frag);
-  els.calendarGrid.setAttribute('aria-label', `${year}年${monthIndex + 1}月日历`);
+  els.calendarGrid.setAttribute('aria-label', isEn ? `${CAL_MONTHS_FULL_EN[monthIndex]} ${year} calendar` : `${year}年${monthIndex + 1}月日历`);
+  els.calendarPaper.setAttribute('aria-label', isEn ? 'Monthly calendar' : '月历');
+  // 不在当前月份时，右下角显示圆形「今天」按钮，点击快速回到当天
+  if (els.calendarTodayBtn) {
+    const label = isEn ? 'Today' : '今天';
+    const title = isEn ? 'Back to today' : '回到今天';
+    els.calendarTodayBtn.textContent = label;
+    els.calendarTodayBtn.title = title;
+    els.calendarTodayBtn.setAttribute('aria-label', title);
+    els.calendarTodayBtn.classList.toggle('is-visible', !isCurrentMonth);
+  }
+  syncCalendarJumpLang();
 }
 
 function bindImmersionEvents() {
@@ -7165,6 +8770,46 @@ function bindImmersionEvents() {
   applyClockPrefs({ force: true });
   if (els.clockTime) els.clockTime.addEventListener('click', openClockView);
   if (els.clockDate) els.clockDate.addEventListener('click', openCalendarView);
+  if (els.calendarTodayBtn) els.calendarTodayBtn.addEventListener('click', goToCalendarToday);
+  if (els.calendarJumpBtn) els.calendarJumpBtn.addEventListener('click', openCalendarJumpModal);
+  if (els.calendarJumpCancel) els.calendarJumpCancel.addEventListener('click', () => closeCalendarJumpModal());
+  if (els.calendarJumpConfirm) els.calendarJumpConfirm.addEventListener('click', confirmCalendarJump);
+  if (els.calendarJumpModal) {
+    // 点击遮罩空白处关闭弹窗；点击卡片内部不关闭
+    els.calendarJumpModal.addEventListener('click', (event) => {
+      if (event.target === els.calendarJumpModal) closeCalendarJumpModal();
+    });
+  }
+  // 阳历 / 农历格式切换
+  const jumpTabs = [[els.calendarJumpTabSolar, 'solar'], [els.calendarJumpTabLunar, 'lunar']];
+  jumpTabs.forEach(([tab, mode]) => {
+    if (!tab) return;
+    tab.addEventListener('click', () => {
+      setCalendarJumpMode(mode);
+      const focusTarget = mode === 'lunar' ? els.calendarJumpLunarYear : els.calendarJumpInput;
+      if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus({ preventScroll: true });
+    });
+  });
+  if (els.calendarJumpInput) {
+    els.calendarJumpInput.addEventListener('input', updateCalendarJumpPreview);
+    els.calendarJumpInput.addEventListener('change', updateCalendarJumpPreview);
+  }
+  if (els.calendarJumpLunarYear) {
+    els.calendarJumpLunarYear.addEventListener('change', () => {
+      const year = Number(els.calendarJumpLunarYear.value) || 1900;
+      populateLunarMonthOptions(year, els.calendarJumpLunarMonth ? els.calendarJumpLunarMonth.value : '1');
+      populateLunarDayOptions(year, els.calendarJumpLunarMonth ? els.calendarJumpLunarMonth.value : '1', els.calendarJumpLunarDay ? els.calendarJumpLunarDay.value : 1);
+      updateCalendarJumpPreview();
+    });
+  }
+  if (els.calendarJumpLunarMonth) {
+    els.calendarJumpLunarMonth.addEventListener('change', () => {
+      const year = Number(els.calendarJumpLunarYear && els.calendarJumpLunarYear.value) || 1900;
+      populateLunarDayOptions(year, els.calendarJumpLunarMonth.value, els.calendarJumpLunarDay ? els.calendarJumpLunarDay.value : 1);
+      updateCalendarJumpPreview();
+    });
+  }
+  if (els.calendarJumpLunarDay) els.calendarJumpLunarDay.addEventListener('change', updateCalendarJumpPreview);
   // 关闭过渡中若点击仍命中正在淡出的界面，转发为重新打开对应界面（见 handleClosingImmersionClick）
   [els.clockView, els.calendarView].forEach((view) => {
     if (view) view.addEventListener('click', handleClosingImmersionClick, true);
@@ -7178,41 +8823,14 @@ function bindImmersionEvents() {
       });
     });
   }
-  const cycle = (list, current) => {
-    const index = list.findIndex((item) => item.id === current);
-    return list[(index + 1 + list.length) % list.length].id;
-  };
+  // 原“表盘：翻页”按钮改为“计时器 / 时间”切换：在全屏时钟内切换时间显示与计时器
   if (els.clockStyleQuickBtn) {
     els.clockStyleQuickBtn.addEventListener('click', () => {
-      clockPrefs.style = cycle(CLOCK_STYLES, clockPrefs.style);
-      saveClockPrefs();
-      applyClockPrefs();
+      setClockViewMode(clockViewMode === 'timer' ? 'time' : 'timer');
     });
   }
-  if (els.clockFormatBtn) {
-    els.clockFormatBtn.addEventListener('click', () => {
-      clockPrefs.hour24 = !clockPrefs.hour24;
-      saveClockPrefs();
-      applyClockPrefs();
-    });
-  }
-  if (els.clockDateToggleBtn) {
-    els.clockDateToggleBtn.addEventListener('click', () => {
-      clockPrefs.showDate = !clockPrefs.showDate;
-      saveClockPrefs();
-      applyClockPrefs();
-    });
-  }
-  if (els.clockSecondsBtn) {
-    els.clockSecondsBtn.addEventListener('click', () => {
-      clockPrefs.showSeconds = !clockPrefs.showSeconds;
-      saveClockPrefs();
-      applyClockPrefs();
-    });
-  }
-  if (els.clockFullscreenBtn) els.clockFullscreenBtn.addEventListener('click', toggleClockFullscreen);
   document.addEventListener('fullscreenchange', () => {
-    if (els.clockFullscreenBtn) els.clockFullscreenBtn.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+    syncClockFullscreenUi();
     if (clockFullscreenIgnoreExit) {
       clockFullscreenIgnoreExit = false;
       return;
@@ -7250,6 +8868,9 @@ async function init() {
   buildEngineMenu();
   applyUiState({ animateWallpaper: false });
   updateAdminLockUi();
+  renderHomeDisplayControls();
+  applyHomeDisplayPrefs();
+  initTimerUi();
   tickClock();
   clockTimer = window.setInterval(tickClock, 1000);
 
@@ -7264,9 +8885,11 @@ async function init() {
   bindContextMenuEvents();
   bindBackupEvents();
   bindAppearanceEvents();
+  bindSiteToolsEvents();
   bindCategoryAdminEvents();
   bindUpdateEvents();
   bindImmersionEvents();
+  bindTimerEvents();
   document.addEventListener('keydown', onGlobalKeydown);
 
   // 初始渲染：默认展示第一个分类“常用导航”

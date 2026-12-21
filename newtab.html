@@ -26,7 +26,7 @@
   <header class="topbar">
     <div class="brand-group">
       <div class="brand" aria-label="iNewTab 新标签页">
-        <button class="brand-logo-btn" id="brandLogoBtn" type="button" aria-label="更换品牌 Logo" title="点击更换 Logo">
+        <button class="brand-logo-btn" id="brandLogoBtn" type="button" aria-label="刷新页面" title="点击刷新页面">
           <img class="brand-logo" id="brandLogo" src="assets/icons/logo.png" alt="" width="38" height="38">
         </button>
         <div class="brand-text">
@@ -34,8 +34,9 @@
           <span>小艾导航</span>
         </div>
       </div>
+      <span class="clock-divider brand-divider" aria-hidden="true"></span>
       <div class="clock" id="clockWidget" aria-label="当前时间和日期">
-        <button class="clock-time" id="clockTime" type="button" aria-label="打开全屏时钟" title="点击进入全屏时钟">--:--</button>
+        <button class="clock-time" id="clockTime" type="button" aria-label="打开全屏时钟" title="点击进入全屏时钟"><span class="clock-period clock-period-pre" id="clockPeriodPre" hidden></span><span class="clock-digit" id="clockHour">--</span><span class="clock-colon" id="clockColon1" aria-hidden="true">:</span><span class="clock-digit" id="clockMinute">--</span><span class="clock-colon" id="clockColon2" aria-hidden="true" hidden>:</span><span class="clock-digit clock-second" id="clockSecond" hidden>--</span><span class="clock-period clock-period-post" id="clockPeriodPost" hidden></span></button>
         <span class="clock-divider" aria-hidden="true"></span>
         <button class="clock-date" id="clockDate" type="button" aria-label="打开日历" title="点击打开日历"></button>
       </div>
@@ -107,11 +108,12 @@
       <div class="clock-stage" id="clockStage" data-style="flip">
         <div class="clock-style flip-clock" aria-hidden="true">
           <div class="flip-cards">
-            <div class="flip-card" data-unit="hours"><span class="flip-num" id="flipH">00</span></div>
-            <div class="flip-card" data-unit="minutes"><span class="flip-num" id="flipM">00</span></div>
-            <div class="flip-card seconds" data-unit="seconds"><span class="flip-num" id="flipS">00</span></div>
+            <div class="flip-card" data-unit="hours"><span class="flip-num">00</span></div>
+            <span class="flip-colon" aria-hidden="true">:</span>
+            <div class="flip-card" data-unit="minutes"><span class="flip-num">00</span></div>
+            <span class="flip-colon" aria-hidden="true">:</span>
+            <div class="flip-card seconds" data-unit="seconds"><span class="flip-num">00</span></div>
           </div>
-          <span class="clock-period-badge" id="flipPeriod"></span>
         </div>
 
         <div class="clock-style analog-clock" aria-hidden="true">
@@ -133,6 +135,63 @@
         </div>
 
         <div class="clock-view-date" id="clockViewDate">—</div>
+
+        <!-- 计时器：正计时（默认）/ 倒计时（可选预设或输入时、分、秒） -->
+        <div class="clock-style timer-clock" id="timerClock" aria-label="计时器">
+          <div class="flip-cards" id="timerCards">
+            <div class="flip-card" data-unit="timer-hours"><span class="flip-num">00</span></div>
+            <span class="flip-colon" aria-hidden="true">:</span>
+            <div class="flip-card" data-unit="timer-minutes"><span class="flip-num">00</span></div>
+            <span class="flip-colon" aria-hidden="true">:</span>
+            <div class="flip-card" data-unit="timer-seconds"><span class="flip-num">00</span></div>
+          </div>
+          <div class="timer-mode-switch" role="tablist" aria-label="计时器模式">
+            <button class="timer-mode-btn is-active" id="timerUpBtn" type="button" role="tab" aria-selected="true" data-timer-mode="up">正计时</button>
+            <button class="timer-mode-btn" id="timerDownBtn" type="button" role="tab" aria-selected="false" data-timer-mode="down">倒计时</button>
+          </div>
+          <div class="timer-countdown-row" id="timerCountdownRow">
+            <label class="timer-field-label" for="timerPresetSelect">倒计时时长</label>
+            <select class="timer-select" id="timerPresetSelect" aria-label="选择倒计时预设时长">
+              <option value="">选择预设</option>
+              <option value="60">1 分钟</option>
+              <option value="180">3 分钟</option>
+              <option value="300">5 分钟</option>
+              <option value="600">10 分钟</option>
+              <option value="900">15 分钟</option>
+              <option value="1500">25 分钟</option>
+              <option value="1800">30 分钟</option>
+              <option value="3600">1 小时</option>
+            </select>
+            <span class="timer-or">或输入</span>
+            <span class="timer-input-wrap">
+              <input class="timer-input" id="timerHoursInput" type="number" min="0" max="99" step="1" value="0" inputmode="numeric" autocomplete="off" aria-label="倒计时小时">
+              <span class="timer-unit">时</span>
+            </span>
+            <span class="timer-input-wrap">
+              <input class="timer-input" id="timerMinutesInput" type="number" min="0" max="59" step="1" value="5" inputmode="numeric" autocomplete="off" aria-label="倒计时分钟">
+              <span class="timer-unit">分</span>
+            </span>
+            <span class="timer-input-wrap">
+              <input class="timer-input" id="timerSecondsInput" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" autocomplete="off" aria-label="倒计时秒数">
+              <span class="timer-unit">秒</span>
+            </span>
+          </div>
+          <div class="timer-controls">
+            <button class="timer-action-btn timer-hold-btn is-primary" id="timerStartBtn" type="button">
+              <svg class="timer-pause-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+                <path class="timer-pause-ring-progress" id="timerPauseRingPath" pathLength="1" d="M 50 1 H 86 Q 99 1 99 14 V 26 Q 99 39 86 39 H 14 Q 1 39 1 26 V 14 Q 1 1 14 1 H 50"></path>
+              </svg>
+              <span class="timer-start-label" id="timerStartLabel">开始</span>
+            </button>
+            <button class="timer-action-btn timer-reset-btn timer-hold-btn" id="timerResetBtn" type="button" title="长按 2 秒重置计时器" aria-label="长按 2 秒重置计时器">
+              <svg class="timer-reset-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+                <path class="timer-reset-ring-progress" id="timerResetRingPath" pathLength="1" d="M 50 1 H 86 Q 99 1 99 14 V 26 Q 99 39 86 39 H 14 Q 1 39 1 26 V 14 Q 1 1 14 1 H 50"></path>
+              </svg>
+              <span class="timer-reset-label">重置</span>
+            </button>
+            <span class="timer-status" id="timerStatus" role="status" aria-live="polite">正计时 · 未开始</span>
+          </div>
+        </div>
       </div>
 
       <div class="clock-style-tabs" role="tablist" aria-label="时钟样式">
@@ -140,16 +199,10 @@
         <button class="clock-style-tab" type="button" role="tab" data-clock-style="analog" aria-selected="false">表盘</button>
       </div>
 
-      <div class="clock-toolbar" role="toolbar" aria-label="时钟设置">
-        <button class="clock-tool" id="clockStyleQuickBtn" type="button" title="切换表盘样式">表盘：翻页</button>
-        <span class="clock-tool-sep" aria-hidden="true"></span>
-        <button class="clock-tool is-active" id="clockFormatBtn" type="button" title="切换 24 / 12 小时制">24小时</button>
-        <button class="clock-tool" id="clockDateToggleBtn" type="button" title="显示或隐藏日期">隐藏日期</button>
-        <button class="clock-tool is-active" id="clockSecondsBtn" type="button" title="显示或隐藏秒数">秒数</button>
-        <button class="clock-tool" id="clockFullscreenBtn" type="button" title="进入或退出浏览器全屏">全屏</button>
-      </div>
+      <!-- 时间 / 计时器切换：固定在页面右下角 -->
+      <button class="clock-mode-fab" id="clockStyleQuickBtn" type="button" title="切换到计时器" aria-pressed="false">计时器</button>
 
-      <p class="immersion-hint" data-esc-hint>连续按两次 Esc 返回首页</p>
+      <p class="immersion-hint" data-esc-hint="clock">空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页</p>
     </div>
   </section>
 
@@ -163,13 +216,40 @@
             <div class="calendar-month-big" id="calendarMonthBig">—</div>
             <div class="calendar-month-label" id="calendarMonthLabel">—</div>
           </div>
-          <div class="calendar-weekdays" aria-hidden="true">
-            <span class="is-weekend">SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span class="is-weekend">SAT</span>
+          <div class="calendar-weekdays" id="calendarWeekdays" aria-hidden="true">
+            <span class="is-weekend">周日</span><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span class="is-weekend">周六</span>
           </div>
           <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="日期"></div>
         </div>
       </div>
-      <p class="immersion-hint calendar-hint" data-esc-hint>连续按两次 Esc 返回首页</p>
+      <p class="immersion-hint calendar-hint" data-esc-hint="calendar">↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换 · 连续按两次 Esc 返回首页</p>
+    </div>
+    <!-- 非当前月份时在右下角显示，点击快速回到今天 -->
+    <button class="calendar-today-btn" id="calendarTodayBtn" type="button" title="回到今天" aria-label="回到今天">今天</button>
+    <!-- 位于「今天」按钮上方 30px：点击弹出日期选择，跳转到指定日期所在月份 -->
+    <button class="calendar-today-btn calendar-jump-btn is-visible" id="calendarJumpBtn" type="button" title="跳转到指定日期" aria-label="跳转到指定日期">跳转</button>
+    <!-- 日期跳转弹窗：支持阳历与农历两种格式 -->
+    <div class="calendar-jump-modal" id="calendarJumpModal" role="dialog" aria-modal="true" aria-labelledby="calendarJumpTitle" hidden>
+      <div class="calendar-jump-card">
+        <div class="calendar-jump-title" id="calendarJumpTitle">跳转到指定日期</div>
+        <div class="calendar-jump-tabs" role="tablist" aria-label="日期格式">
+          <button class="calendar-jump-tab is-active" id="calendarJumpTabSolar" type="button" role="tab" aria-selected="true" data-jump-mode="solar">阳历</button>
+          <button class="calendar-jump-tab" id="calendarJumpTabLunar" type="button" role="tab" aria-selected="false" data-jump-mode="lunar">农历</button>
+        </div>
+        <div class="calendar-jump-pane" id="calendarJumpSolarPane">
+          <input class="calendar-jump-input" id="calendarJumpInput" type="date" min="1900-01-01" max="2100-12-31" aria-label="选择要跳转的阳历日期">
+        </div>
+        <div class="calendar-jump-pane calendar-jump-lunar" id="calendarJumpLunarPane" hidden>
+          <select class="calendar-jump-select calendar-jump-select-year" id="calendarJumpLunarYear" aria-label="农历年份"></select>
+          <select class="calendar-jump-select" id="calendarJumpLunarMonth" aria-label="农历月份"></select>
+          <select class="calendar-jump-select" id="calendarJumpLunarDay" aria-label="农历日期"></select>
+        </div>
+        <div class="calendar-jump-preview" id="calendarJumpPreview" aria-live="polite"></div>
+        <div class="calendar-jump-actions">
+          <button class="calendar-jump-action" id="calendarJumpCancel" type="button">取消</button>
+          <button class="calendar-jump-action is-primary" id="calendarJumpConfirm" type="button">跳转</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -215,7 +295,7 @@
         </button>
       </nav>
       <div class="admin-side-foot">
-        <span>版本 v1.9.0</span>
+        <span>版本 v1.9.18</span>
         <span>本地运行 · 数据仅存本机</span>
       </div>
     </div>
@@ -486,6 +566,39 @@
                 <p class="field-hint">本地图片会自动压缩后保存到本机，不会上传网络；远程地址仅作为图片引用。</p>
               </div>
             </div>
+
+            <!-- 品牌文字颜色 / Logo 背景色与透明度 -->
+            <div class="brand-style-form">
+              <div class="brand-style-row">
+                <label for="brandTitleColorInput">标题颜色（上）</label>
+                <div class="brand-color-field">
+                  <input type="color" id="brandTitleColorInput" value="#ffffff" aria-label="上方标题文字颜色">
+                  <span class="brand-color-code" id="brandTitleColorValue">#ffffff</span>
+                </div>
+              </div>
+              <div class="brand-style-row">
+                <label for="brandSubtitleColorInput">标题颜色（下）</label>
+                <div class="brand-color-field">
+                  <input type="color" id="brandSubtitleColorInput" value="#c9d1dc" aria-label="下方标题文字颜色">
+                  <span class="brand-color-code" id="brandSubtitleColorValue">#c9d1dc</span>
+                </div>
+              </div>
+              <div class="brand-style-row">
+                <label for="brandBgColorInput">Logo 背景色</label>
+                <div class="brand-color-field">
+                  <input type="color" id="brandBgColorInput" value="#000000" aria-label="Logo 背景颜色">
+                  <span class="brand-color-code" id="brandBgColorValue">#000000</span>
+                </div>
+              </div>
+              <div class="brand-style-row brand-transparency-row">
+                <label for="brandBgTransparencyRange">Logo 背景透明度</label>
+                <div class="brand-transparency-field">
+                  <input class="rang" id="brandBgTransparencyRange" type="range" min="0" max="100" step="1" value="100" aria-label="Logo 背景透明度">
+                  <span class="brand-transparency-value" id="brandBgTransparencyValue">100%</span>
+                </div>
+              </div>
+              <p class="field-hint">上方 / 下方标题对应「iNewTab」与「小艾导航」两行文字；背景透明度 0% 为完全不透明（显示所选背景色），100% 为完全透明（不显示背景）。</p>
+            </div>
           </div>
 
           <!-- 页面布局：下拉选择（自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个） -->
@@ -634,23 +747,88 @@
           </button>
         </section>
 
-        <!-- 网站工具 -->
+        <!-- 网站工具：左上角时钟与日期（分开开关、字体大小、样式与特效） -->
         <section class="panel" id="panelSiteTools" aria-labelledby="tabSiteTools" hidden>
-          <div class="panel-card" id="clockSection">
+          <!-- 时钟设置 -->
+          <div class="panel-card" id="homeClockCard">
             <div class="panel-heading">
-              <h3>左上角时钟</h3>
-              <p>控制首页左上角时间与日期的显示；24 小时制，自动同步系统时间。点击时间或日期可进入全屏时钟 / 日历。</p>
+              <h3>时钟</h3>
+              <p>单独控制首页左上角时钟的显示；可调整字体大小（0.2–3 rem）、时钟样式与动态特效。</p>
             </div>
-            <div class="setting-card">
-              <div class="setting-line">
+            <div class="clock-pref-form">
+              <div class="clock-pref-row clock-pref-switch-row">
                 <div>
-                  <div class="setting-label">显示左上角时钟</div>
-                  <div class="setting-desc">关闭后隐藏首页左上角时间与日期</div>
+                  <div class="clock-pref-switch-label">显示左上角时钟</div>
+                  <div class="clock-pref-switch-desc">关闭后仅隐藏时间，不影响日期</div>
                 </div>
-                <label class="switch" title="显示或隐藏时钟">
-                  <input type="checkbox" id="clockToggle" checked aria-label="显示左上角时钟">
+                <label class="switch" title="显示或隐藏左上角时钟">
+                  <input type="checkbox" id="homeClockVisibleToggle" checked aria-label="显示左上角时钟">
                   <span class="switch-track"></span>
                 </label>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeClockSizeInput">字体大小</label>
+                <div class="clock-pref-control">
+                  <div class="clock-size-field">
+                    <input class="text-input" id="homeClockSizeInput" type="number" min="0.2" max="3" step="0.05" inputmode="decimal" value="2" autocomplete="off" aria-label="时钟字体大小（单位 rem）">
+                    <span class="clock-size-unit">rem</span>
+                  </div>
+                  <p class="clock-pref-error" id="homeClockSizeError" role="alert"></p>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeClockStyleSelect">时钟样式</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select" id="homeClockStyleSelect" aria-label="时钟样式"></select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeClockEffectSelect">特效</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select" id="homeClockEffectSelect" aria-label="时钟特效"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 日期设置 -->
+          <div class="panel-card" id="homeDateCard">
+            <div class="panel-heading">
+              <h3>日期</h3>
+              <p>单独控制首页左上角日期的显示；可调整字体大小（0.2–3 rem）、日期样式与动态特效。</p>
+            </div>
+            <div class="clock-pref-form">
+              <div class="clock-pref-row clock-pref-switch-row">
+                <div>
+                  <div class="clock-pref-switch-label">显示左上角日期</div>
+                  <div class="clock-pref-switch-desc">关闭后仅隐藏日期，不影响时钟</div>
+                </div>
+                <label class="switch" title="显示或隐藏左上角日期">
+                  <input type="checkbox" id="homeDateVisibleToggle" checked aria-label="显示左上角日期">
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeDateSizeInput">字体大小</label>
+                <div class="clock-pref-control">
+                  <div class="clock-size-field">
+                    <input class="text-input" id="homeDateSizeInput" type="number" min="0.2" max="3" step="0.05" inputmode="decimal" value="1.5" autocomplete="off" aria-label="日期字体大小（单位 rem）">
+                    <span class="clock-size-unit">rem</span>
+                  </div>
+                  <p class="clock-pref-error" id="homeDateSizeError" role="alert"></p>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeDateStyleSelect">日期样式</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select" id="homeDateStyleSelect" aria-label="日期样式"></select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeDateEffectSelect">特效</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select" id="homeDateEffectSelect" aria-label="日期特效"></select>
+                </div>
               </div>
             </div>
           </div>
@@ -749,7 +927,7 @@
             <div class="update-row">
               <div>
                 <div class="update-row-title">版本信息</div>
-                <div class="update-version" id="updateVersionText">v1.9.0</div>
+                <div class="update-version" id="updateVersionText">v1.9.18</div>
               </div>
               <button class="update-btn" id="checkUpdateBtn" type="button"><span id="updateCheckLabel">检查更新</span></button>
             </div>
@@ -1096,6 +1274,8 @@
         <li><kbd>/</kbd> 或 <kbd>空格</kbd>：聚焦搜索框；输入网址回车直达，其他内容用当前搜索引擎搜索，<kbd>↑</kbd> / <kbd>↓</kbd> 选择站内建议。</li>
         <li><kbd>←</kbd> / <kbd>→</kbd> 或鼠标滚轮 / 触摸板双指滑动：切换分类。</li>
         <li>点击底部分页圆点翻页；点击左上角时间 / 日期进入全屏时钟 / 日历，连续按 2 次 <kbd>Esc</kbd> 返回首页。</li>
+        <li>全屏时钟 / 计时器内：<kbd>空格</kbd> 开始计时，计时中长按 <kbd>空格</kbd> 或长按「暂停」按钮 1 秒暂停（出现橙色进度圈，提前松手退回）；暂停后按钮为橙色「继续」，点击或单按空格继续；<kbd>重置</kbd> 需长按 2 秒（红色进度圈）；<kbd>T</kbd> 切换时间与计时器，<kbd>F</kbd> 切换浏览器全屏（全屏时自动隐藏翻页/表盘与正计时/倒计时切换按钮）；快捷键说明统一显示在页面底部。</li>
+        <li>全屏日历内：<kbd>↑</kbd> / <kbd>←</kbd> 切换到上个月，<kbd>↓</kbd> / <kbd>→</kbd> 切换到下个月，<kbd>T</kbd> 切换中文 / 英文日历（默认跟随系统语言，无法识别时用中文）。</li>
       </ul>
       <h3>整理导航</h3>
       <ul class="help-list">

@@ -216,11 +216,18 @@ body.drawer-open {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-left: 8px;
-  padding-left: 16px;
-  border-left: 1px solid rgba(255, 255, 255, 0.24);
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42);
   transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* 品牌区与时钟之间的分隔线：与 .clock-divider 完全同款样式 */
+.brand-divider {
+  flex: none;
+  width: 3px;
+  height: 26px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
 }
 
 .clock-time {
@@ -238,7 +245,16 @@ body.drawer-open {
   white-space: nowrap;
 }
 
-body.hide-clock .clock {
+/* 左上角时钟 / 日期分开隐藏：任意一项隐藏时同时隐藏时钟内部中间的分隔线；两项都隐藏时收起整个区域与品牌分隔线 */
+body.hide-clock-time .clock-time,
+body.hide-clock-time .clock .clock-divider,
+body.hide-clock-date .clock-date,
+body.hide-clock-date .clock .clock-divider {
+  display: none;
+}
+
+body.hide-clock .clock,
+body.hide-clock .brand-divider {
   display: none;
 }
 
@@ -3081,6 +3097,103 @@ body.is-loading .topbar {
   gap: 8px;
 }
 
+/* 品牌文字颜色 / Logo 背景色与透明度 */
+.brand-style-form {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid #e5ebf3;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.brand-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 13px;
+}
+
+.brand-style-row + .brand-style-row {
+  border-top: 1px solid #edf1f6;
+}
+
+.brand-style-row > label {
+  flex: none;
+  color: #3a4a63;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.brand-color-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-color-field input[type="color"] {
+  width: 38px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #d9e2ed;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.brand-color-field input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.brand-color-field input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+
+.brand-color-field input[type="color"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.brand-color-code {
+  min-width: 66px;
+  color: #65748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  text-align: right;
+}
+
+.brand-transparency-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(250px, 62%);
+}
+
+.brand-transparency-field .rang {
+  flex: 1;
+  margin: 0;
+}
+
+.brand-transparency-value {
+  flex: none;
+  width: 44px;
+  color: #3f4f68;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.brand-style-form .field-hint {
+  margin: 0;
+  padding: 9px 13px 11px;
+  border-top: 1px solid #edf1f6;
+  background: #fafcff;
+}
+
 .url-apply-row {
   display: flex;
   align-items: center;
@@ -3990,6 +4103,14 @@ body.search-focus .edit-banner {
   border-radius: 6px;
 }
 
+/* 关闭全屏时钟 / 日历后程序化归位的焦点：不绘制白色焦点框 */
+.clock-time.is-return-focus:focus,
+.clock-time.is-return-focus:focus-visible,
+.clock-date.is-return-focus:focus,
+.clock-date.is-return-focus:focus-visible {
+  outline: none;
+}
+
 .clock {
   align-items: center;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
@@ -4005,11 +4126,329 @@ body.search-focus .edit-banner {
 
 .clock-divider {
   flex: none;
-  width: 2px;
-  height: 18px;
+  width: 3px;
+  height: 26px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.42);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* ------------------------------ 网站工具：左上角时钟与日期设置 ------------------------------ */
+
+.clock-pref-form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e5ebf3;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.clock-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 13px;
+}
+
+.clock-pref-row + .clock-pref-row {
+  border-top: 1px solid #edf1f6;
+}
+
+.clock-pref-row > label {
+  flex: none;
+  color: #3a4a63;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.clock-pref-switch-row {
+  align-items: center;
+}
+
+.clock-pref-switch-label {
+  color: #2b3a52;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.clock-pref-switch-desc {
+  margin-top: 2px;
+  color: #8894a7;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.clock-pref-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clock-pref-error {
+  margin: 0;
+  color: #d64545;
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.clock-pref-error:empty {
+  display: none;
+}
+
+.clock-size-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clock-size-field .text-input {
+  width: 96px;
+  height: 34px;
+  padding: 0 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-size-unit {
+  color: #6b7a90;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.clock-pref-select {
+  width: 236px;
+  max-width: 100%;
+  height: 34px;
+}
+
+/* 首页左上角时钟 / 日期：内部结构（时、分、秒、冒号、时段） */
+.clock-time {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock-digit,
+.clock-colon,
+.clock-period {
+  display: inline-block;
+}
+
+.clock-period {
+  font-size: 0.46em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.86;
+}
+
+.clock-period-pre {
+  margin-right: 0.4em;
+}
+
+.clock-period-post {
+  margin-left: 0.35em;
+}
+
+.clock-second {
+  font-size: 0.68em;
+  opacity: 0.92;
+}
+
+/* 时钟 / 日期特效（通过 data-* 属性切换，供设置中心下拉框选择） */
+
+/* 冒号特效只作用于 .is-colon-active：无秒格式为“时:分”的冒号；带秒格式为“分:秒”的冒号
+   冒号闪烁：tickClock 每秒重启 .is-colon-tick，与整秒对齐 */
+.clock-time[data-clock-effect="colon-blink"].is-colon-tick .clock-colon.is-colon-active {
+  animation: clockColonBlink 1s linear infinite;
+}
+
+@keyframes clockColonBlink {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.clock-time[data-clock-effect="colon-fade"] .clock-colon.is-colon-active {
+  animation: clockColonFade 1.6s ease-in-out infinite;
+}
+
+@keyframes clockColonFade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.1;
+  }
+}
+
+.clock-time[data-clock-effect="glow"] {
+  animation: clockGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes clockGlow {
+  0%,
+  100% {
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5), 0 0 8px rgba(140, 200, 255, 0.35);
+  }
+
+  50% {
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(140, 200, 255, 0.95), 0 0 34px rgba(140, 200, 255, 0.55);
+  }
+}
+
+.clock-time[data-clock-effect="neon"],
+.clock-date[data-date-effect="neon"] {
+  animation: clockNeon 1.9s steps(1, end) infinite;
+}
+
+@keyframes clockNeon {
+  0%,
+  100% {
+    color: #fff;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5), 0 0 8px rgba(255, 255, 255, 0.6), 0 0 18px rgba(120, 200, 255, 0.55);
+  }
+
+  7% {
+    color: #d6eaff;
+    text-shadow: 0 0 3px rgba(255, 255, 255, 0.18);
+  }
+
+  10%,
+  40% {
+    color: #fff;
+    text-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 28px rgba(120, 200, 255, 0.85);
+  }
+
+  43% {
+    color: #cfe6ff;
+    text-shadow: 0 0 3px rgba(255, 255, 255, 0.15);
+  }
+
+  46%,
+  52% {
+    color: #fff;
+    text-shadow: 0 0 16px rgba(255, 255, 255, 1), 0 0 32px rgba(120, 200, 255, 0.9);
+  }
+
+  55% {
+    color: #cfe6ff;
+    text-shadow: 0 0 3px rgba(255, 255, 255, 0.15);
+  }
+}
+
+.clock-time[data-clock-effect="rainbow"] {
+  color: #7dd3fc;
+  animation: clockRainbow 5s linear infinite;
+}
+
+.clock-date[data-date-effect="rainbow"] {
+  color: #7dd3fc;
+  animation: clockRainbow 5s linear infinite;
+}
+
+@keyframes clockRainbow {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+.clock-time[data-clock-effect="shine"],
+.clock-date[data-date-effect="shine"] {
+  background-image: linear-gradient(110deg, #ffffff 0%, #ffffff 36%, #9fd4ff 50%, #ffffff 64%, #ffffff 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  text-shadow: none;
+  animation: clockShine 3s linear infinite;
+}
+
+@keyframes clockShine {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.clock-time[data-clock-effect="pulse"].is-tick-step {
+  animation: clockPulse 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes clockPulse {
+  0% {
+    transform: scale(1);
+  }
+
+  32% {
+    transform: scale(1.07);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.clock-date[data-date-effect="breathe"] {
+  animation: dateBreathe 2.8s ease-in-out infinite;
+}
+
+@keyframes dateBreathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.clock-date[data-date-effect="glow"] {
+  animation: dateGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes dateGlow {
+  0%,
+  100% {
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5), 0 0 6px rgba(255, 255, 255, 0.25);
+  }
+
+  50% {
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 255, 255, 0.9), 0 0 28px rgba(160, 210, 255, 0.55);
+  }
+}
+
+.clock-date[data-date-effect="float"] {
+  animation: dateFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes dateFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 body.immersion-open {
@@ -4058,7 +4497,8 @@ body.immersion-open {
 .immersion-hint.is-armed {
   color: #ffd166;
   font-weight: 600;
-  transform: scale(1.04);
+  /* 不使用 transform 放大：提示条为整行绝对定位，缩放会撑出页面横向滚动条 */
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
 }
 
 /* ------------------------------ 全屏时钟界面 ------------------------------ */
@@ -4088,8 +4528,19 @@ body.immersion-open {
   align-items: center;
   justify-content: center;
   gap: clamp(14px, 2.3vh, 24px);
-  padding: clamp(18px, 3.6vh, 40px) 20px 20px;
+  /* 底部留出快捷键说明的位置 */
+  padding: clamp(18px, 3.6vh, 40px) 20px clamp(40px, 5.6vh, 58px);
   box-sizing: border-box;
+}
+
+/* 快捷键说明统一固定在页面底部居中显示 */
+.clock-view .immersion-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(10px, 2.2vh, 22px);
+  padding: 0 16px;
+  pointer-events: none;
 }
 
 .clock-stage {
@@ -4114,15 +4565,6 @@ body.immersion-open {
   display: flex;
 }
 
-.clock-stage.hide-seconds .flip-card.seconds,
-.clock-stage.hide-seconds .analog-second-hand {
-  display: none;
-}
-
-.clock-stage.hide-date .clock-view-date {
-  display: none;
-}
-
 /* 翻页时钟（默认，对应参考图） */
 
 .flip-clock {
@@ -4132,21 +4574,42 @@ body.immersion-open {
 }
 
 .flip-cards {
+  /* 与 .flip-card 使用同一套尺寸变量，供卡片之间的冒号对齐 */
+  --flip-w: clamp(86px, 26.5vw, 312px);
+  --flip-h: min(29vh, 244px, calc(var(--flip-w) * 0.78));
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(8px, 1.9vw, 26px);
+  gap: clamp(5px, 1.2vw, 18px);
+}
+
+/* 时、分、秒之间的冒号 */
+.flip-colon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--flip-h);
+  color: var(--cv-digit);
+  font-family: "SF Pro Display", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  font-size: calc(var(--flip-h) * 0.52);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 18px var(--cv-digit-glow), 0 0 52px rgba(90, 150, 255, 0.28);
+  transform: translateY(-0.04em);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .flip-card {
   --flip-w: clamp(86px, 26.5vw, 312px);
   --flip-h: min(29vh, 244px, calc(var(--flip-w) * 0.78));
+  --flip-duration: 0.42s;
   position: relative;
   width: var(--flip-w);
   height: var(--flip-h);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex: none;
   border-radius: clamp(10px, 1.4vw, 18px);
   border: 1px solid var(--cv-card-border);
   background: linear-gradient(180deg, var(--cv-card-1) 0%, var(--cv-card-2) 52%, #0e1a33 100%);
@@ -4158,17 +4621,17 @@ body.immersion-open {
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.07em;
-  padding-left: 0.07em;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 18px var(--cv-digit-glow), 0 0 52px rgba(90, 150, 255, 0.28);
   transform-origin: 50% 50%;
-  backface-visibility: hidden;
+  perspective: 1100px;
 }
 
 .flip-card::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 6;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), transparent 42%, rgba(0, 0, 0, 0.2) 50%, transparent 54%);
   pointer-events: none;
 }
@@ -4184,50 +4647,119 @@ body.immersion-open {
   background: rgba(3, 7, 16, 0.86);
   box-shadow: 0 1px 0 rgba(160, 200, 255, 0.18), 0 -1px 0 rgba(0, 0, 0, 0.55);
   pointer-events: none;
-  z-index: 2;
+  z-index: 7;
 }
 
-.flip-num {
-  position: relative;
-  z-index: 1;
-  display: block;
+/* 卡片内部四层结构（由 JS prepareFlipCard 生成）：
+ * 上半区静态层（新数字）/ 下半区静态层（旧数字）/ 上翻叶片（旧数字上半，向下翻转）/ 下翻叶片（新数字下半） */
+.flip-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  backface-visibility: hidden;
+  /* 每一层自带整张卡片的渐变底色（按整卡高度定位），翻页时翻转的是卡片背景与数字 */
+  background-image: linear-gradient(180deg, var(--cv-card-1) 0%, var(--cv-card-2) 52%, #0e1a33 100%);
+  background-repeat: no-repeat;
+  background-size: 100% var(--flip-h);
+}
+
+.flip-layer.top {
+  top: 0;
+  background-position: 0 0;
+}
+
+.flip-layer.bottom {
+  bottom: 0;
+  background-position: 0 calc(var(--flip-h) * -0.5);
+}
+
+.flip-digit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--flip-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 0.07em;
   transform: translateY(-0.01em);
 }
 
-.flip-card.is-ticking {
-  animation: flipTick 0.42s cubic-bezier(0.2, 0.75, 0.25, 1);
+.flip-layer.top .flip-digit {
+  top: 0;
 }
 
-@keyframes flipTick {
+.flip-layer.bottom .flip-digit {
+  top: calc(var(--flip-h) * -0.5);
+}
+
+.flip-half {
+  z-index: 1;
+}
+
+/* 翻页叶片默认隐藏；数字变化时短暂显示并执行“上半叶向下翻转、下半叶落位” */
+.flip-flap {
+  visibility: hidden;
+  z-index: 4;
+}
+
+.flip-flap.top {
+  transform-origin: 50% 100%;
+}
+
+.flip-flap.bottom {
+  transform-origin: 50% 0%;
+}
+
+.flip-card.is-flipping .flip-flap {
+  visibility: visible;
+}
+
+.flip-card.is-flipping .flip-flap.top {
+  animation: flipLeafTop var(--flip-duration) cubic-bezier(0.32, 0.06, 0.36, 1) both;
+}
+
+.flip-card.is-flipping .flip-flap.bottom {
+  animation: flipLeafBottom var(--flip-duration) cubic-bezier(0.32, 0.06, 0.36, 1) both;
+}
+
+@keyframes flipLeafTop {
   0% {
     transform: rotateX(0deg);
+    opacity: 1;
   }
-  38% {
-    transform: rotateX(-15deg) scale(0.985);
+
+  49.9% {
+    transform: rotateX(-90deg);
+    opacity: 1;
   }
+
+  50%,
+  100% {
+    transform: rotateX(-90deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flipLeafBottom {
+  0%,
+  49.9% {
+    transform: rotateX(90deg);
+    opacity: 0;
+  }
+
+  50% {
+    transform: rotateX(90deg);
+    opacity: 1;
+  }
+
   100% {
     transform: rotateX(0deg);
+    opacity: 1;
   }
-}
-
-.clock-period-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--cv-card-border);
-  background: rgba(10, 20, 42, 0.45);
-  color: var(--cv-text);
-  font-size: clamp(12px, 1.5vw, 15px);
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.clock-period-badge:empty {
-  display: none;
 }
 
 /* 表盘时钟 */
@@ -4359,58 +4891,389 @@ body.immersion-open {
 }
 
 .clock-style-tab:focus-visible,
-.clock-tool:focus-visible {
+.clock-mode-fab:focus-visible {
   outline: 2px solid var(--cv-accent-2);
   outline-offset: 2px;
 }
 
-.clock-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  max-width: min(96vw, 980px);
-  padding: 8px 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(120, 160, 255, 0.14);
-  background: rgba(9, 16, 34, 0.55);
+/* 时间 / 计时器切换按钮：固定在页面右下角 */
+.clock-mode-fab {
+  position: absolute;
+  right: clamp(12px, 2.2vw, 26px);
+  bottom: clamp(12px, 2.4vh, 22px);
+  z-index: 4;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 1px solid rgba(120, 160, 255, 0.24);
+  background: rgba(9, 16, 34, 0.62);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
-}
-
-.clock-tool {
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
   color: #c7d7f4;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 500;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.clock-tool:hover {
+.clock-mode-fab:hover {
   color: #fff;
-  background: rgba(90, 140, 255, 0.14);
+  background: rgba(48, 88, 176, 0.65);
+  border-color: rgba(125, 172, 255, 0.5);
 }
 
-.clock-tool.is-active {
+.clock-mode-fab.is-active {
   color: #fff;
-  background: rgba(48, 104, 238, 0.32);
-  border-color: rgba(97, 148, 255, 0.55);
+  background: linear-gradient(180deg, rgba(60, 118, 255, 0.9), rgba(38, 88, 215, 0.9));
+  border-color: rgba(125, 172, 255, 0.7);
+  box-shadow: 0 8px 22px rgba(30, 80, 220, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-.clock-tool-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 3px;
-  background: rgba(150, 180, 255, 0.18);
+/* 浏览器全屏时隐藏右下角的计时器 / 时间切换按钮、翻页 / 表盘切换按钮与正计时 / 倒计时切换按钮 */
+.clock-view.is-fullscreen .clock-mode-fab,
+.clock-view:fullscreen .clock-mode-fab,
+.clock-view.is-fullscreen .clock-style-tabs,
+.clock-view:fullscreen .clock-style-tabs {
+  display: none;
+}
+
+/* 全屏时正计时 / 倒计时切换按钮只做视觉隐藏（保留占位，避免卡片与操作区位置跳动） */
+.clock-view.is-fullscreen .timer-clock .timer-mode-switch,
+.clock-view:fullscreen .timer-clock .timer-mode-switch {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------ 计时器（全屏时钟内切换） ------------------------------ */
+
+.clock-view.is-timer-mode .clock-style-tabs {
+  display: none;
+}
+
+.clock-view.is-timer-mode .clock-stage .flip-clock,
+.clock-view.is-timer-mode .clock-stage .analog-clock,
+.clock-view.is-timer-mode .clock-stage .clock-view-date {
+  display: none;
+}
+
+.timer-clock {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2vh, 20px);
+  width: 100%;
+}
+
+.clock-view.is-timer-mode .timer-clock {
+  display: flex;
+}
+
+.timer-mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(120, 160, 255, 0.16);
+  background: rgba(10, 18, 38, 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.timer-mode-btn {
+  height: 32px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #a9bde0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.timer-mode-btn:hover {
+  color: #fff;
+  background: rgba(90, 140, 255, 0.12);
+}
+
+.timer-mode-btn.is-active {
+  color: #fff;
+  font-weight: 600;
+  border-color: rgba(125, 172, 255, 0.7);
+  background: linear-gradient(180deg, rgba(60, 118, 255, 0.9), rgba(38, 88, 215, 0.9));
+  box-shadow: 0 6px 16px rgba(30, 80, 220, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.timer-mode-btn:focus-visible,
+.timer-action-btn:focus-visible,
+.timer-select:focus-visible,
+.timer-input:focus-visible {
+  outline: 2px solid var(--cv-accent-2);
+  outline-offset: 2px;
+}
+
+.timer-countdown-row {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  color: var(--cv-text);
+  font-size: 12.5px;
+}
+
+.timer-clock.is-down-mode .timer-countdown-row {
+  display: flex;
+}
+
+.timer-field-label {
+  color: var(--cv-text-dim);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.timer-or {
+  color: var(--cv-text-dim);
+  font-size: 12px;
+}
+
+.timer-select,
+.timer-input {
+  height: 34px;
+  border: 1px solid rgba(132, 168, 255, 0.28);
+  border-radius: 9px;
+  background-color: rgba(13, 24, 48, 0.85);
+  color: var(--cv-digit);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.timer-select {
+  padding: 0 28px 0 11px;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23a9bde0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 11px;
+  cursor: pointer;
+}
+
+.timer-select option {
+  background: #0f1b33;
+  color: #eef6ff;
+}
+
+.timer-input {
+  width: 58px;
+  padding: 0 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+
+.timer-input::-webkit-outer-spin-button,
+.timer-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.timer-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timer-unit {
+  color: var(--cv-text-dim);
+  font-size: 12px;
+}
+
+.timer-select:hover:not(:disabled),
+.timer-input:hover:not(:disabled) {
+  border-color: rgba(150, 186, 255, 0.55);
+}
+
+.timer-select:focus-visible,
+.timer-input:focus-visible {
+  border-color: var(--cv-accent-2);
+  box-shadow: 0 0 0 3px rgba(90, 140, 255, 0.2);
+}
+
+.timer-select:disabled,
+.timer-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.timer-action-btn {
+  height: 38px;
+  min-width: 88px;
+  padding: 0 22px;
+  border: 1px solid rgba(132, 168, 255, 0.32);
+  border-radius: 12px;
+  background: rgba(20, 36, 70, 0.72);
+  color: #dbe8ff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.timer-action-btn:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(48, 86, 168, 0.72);
+  border-color: rgba(140, 180, 255, 0.55);
+}
+
+.timer-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.timer-action-btn.is-primary {
+  border-color: rgba(125, 172, 255, 0.75);
+  background: linear-gradient(180deg, rgba(70, 128, 255, 0.95), rgba(42, 92, 220, 0.95));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(30, 80, 220, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* 暂停后的「继续」按钮：橙色背景，点击一下即可继续计时 */
+.timer-action-btn.is-paused {
+  border-color: rgba(255, 200, 128, 0.85);
+  background: linear-gradient(180deg, rgba(255, 166, 58, 0.97), rgba(232, 116, 16, 0.97));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(232, 116, 16, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.timer-action-btn.is-paused:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 180, 84, 0.98), rgba(240, 128, 28, 0.98));
+  border-color: rgba(255, 214, 158, 0.95);
+}
+
+.timer-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 长按按钮（重置 2 秒 / 暂停 1 秒）：按住时边框线沿按钮四周顺时针走一圈，提前松手则逆时针原路退回 */
+.timer-hold-btn {
+  position: relative;
+  overflow: visible;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.timer-reset-label,
+.timer-start-label {
+  position: relative;
+  z-index: 1;
+}
+
+.timer-reset-ring,
+.timer-pause-ring {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.timer-reset-btn.is-holding .timer-reset-ring,
+.timer-hold-btn.is-holding .timer-pause-ring {
+  opacity: 1;
+}
+
+.timer-reset-ring-progress,
+.timer-pause-ring-progress {
+  fill: none;
+  stroke: #ff4d5f;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 5px rgba(255, 77, 95, 0.85));
+}
+
+/* 暂停进度圈用橙色，与重置（红色）区分 */
+.timer-pause-ring-progress {
+  stroke: #ffb020;
+  filter: drop-shadow(0 0 5px rgba(255, 176, 32, 0.85));
+}
+
+/* 计时开始后：模式切换与倒计时输入行只做视觉隐藏（保留占位），避免卡片与操作按钮位置跳动 */
+.clock-view.is-timer-mode.is-timer-running .timer-mode-switch,
+.timer-clock.is-running .timer-countdown-row {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 计时开始后隐藏底部 Esc 提示（绝对定位，不影响布局） */
+.clock-view.is-timer-mode.is-timer-running .immersion-hint {
+  display: none;
+}
+
+.timer-status {
+  min-width: 122px;
+  padding: 0 4px;
+  color: var(--cv-text-dim);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.timer-clock.is-running .timer-status {
+  color: #9ec5ff;
+}
+
+.timer-clock.is-finished .timer-status {
+  color: #ffd166;
+  font-weight: 600;
+}
+
+.timer-clock.is-finished .flip-card {
+  animation: timerDonePulse 0.9s ease-in-out 2;
+}
+
+@keyframes timerDonePulse {
+  0%,
+  100% {
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.45), 0 0 44px rgba(40, 90, 220, 0.12), inset 0 1px 0 rgba(190, 215, 255, 0.16);
+  }
+
+  50% {
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.45), 0 0 60px rgba(255, 209, 102, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
 }
 
 /* ------------------------------ 日历界面（台历纸页） ------------------------------ */
@@ -4431,9 +5294,22 @@ body.immersion-open {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 34px 16px 18px;
+  /* 底部预留快捷键说明空间 */
+  padding: 34px 16px clamp(40px, 5.6vh, 58px);
   box-sizing: border-box;
+  /* 横向永不出现滚动条（纵向在矮屏时仍可滚动） */
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* 日历底部快捷键说明统一固定在页面底部居中 */
+.calendar-view .immersion-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(10px, 2.2vh, 22px);
+  padding: 0 16px;
+  pointer-events: none;
 }
 
 .calendar-paper {
@@ -4539,16 +5415,17 @@ body.immersion-open {
 .calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding-bottom: 7px;
-  font-family: "Helvetica Neue", Arial, sans-serif;
-  font-size: clamp(8.5px, 1.1vw, 11px);
-  font-weight: 500;
+  padding-bottom: 9px;
+  font-family: "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: clamp(11.5px, 1.45vw, 17px);
+  font-weight: 600;
   letter-spacing: 0.06em;
   color: #575757;
 }
 
 .calendar-weekdays span {
-  padding-left: clamp(5px, 1vw, 11px);
+  padding-left: 0;
+  text-align: center;
 }
 
 .calendar-weekdays .is-weekend {
@@ -4568,14 +5445,17 @@ body.immersion-open {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-start;
   gap: 2px;
-  padding: clamp(4px, 0.85vh, 9px) clamp(4px, 0.9vw, 10px) 3px;
+  padding: clamp(4px, 0.85vh, 9px) clamp(3px, 0.6vw, 8px) 3px;
   box-sizing: border-box;
   border-right: 1px solid #6f6f6f;
   border-bottom: 1px solid #6f6f6f;
   overflow: hidden;
   min-width: 0;
+  /* 表格内文字全部居中 */
+  text-align: center;
 }
 
 .cal-solar {
@@ -4583,6 +5463,7 @@ body.immersion-open {
   align-items: center;
   justify-content: center;
   min-width: 1.5em;
+  text-align: center;
   height: 1.55em;
   font-family: "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(16px, 1.95vw, 23px);
@@ -4599,15 +5480,23 @@ body.immersion-open {
 
 .cal-lunar {
   max-width: 100%;
-  padding-left: 1px;
+  padding-left: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: center;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   font-size: clamp(8.5px, 0.95vw, 11.5px);
   line-height: 1.25;
   letter-spacing: 0;
   color: #7a7a7a;
+}
+
+/* 英文版节日 / 农历文字更长，适当缩小字号 */
+.calendar-view[data-calendar-lang="en"] .cal-lunar {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(8px, 0.82vw, 10.5px);
+  letter-spacing: -0.01em;
 }
 
 .cal-lunar.is-festival {
@@ -4637,6 +5526,303 @@ body.immersion-open {
   color: #ffd166;
 }
 
+/* 不在当前月份时，右下角显示圆形「今天」按钮，点击快速回到当天 */
+.calendar-today-btn {
+  position: absolute;
+  right: clamp(16px, 2.6vw, 34px);
+  /* 位于底部快捷键提示（bottom clamp(10px,2.2vh,22px)、行高约 18px）上方，避免遮挡提示文字 */
+  bottom: calc(clamp(10px, 2.2vh, 22px) + 30px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(46px, 3.6vw, 56px);
+  height: clamp(46px, 3.6vw, 56px);
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(224, 31, 45, 0.3);
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #f8f5ef 68%, #eae4d9 100%);
+  color: #d81e2b;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(13px, 1.1vw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px) scale(0.9);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.calendar-today-btn.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.calendar-today-btn:hover {
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #fffdf9 68%, #f3ede3 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.46), 0 0 0 3px rgba(224, 31, 45, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.calendar-today-btn:active {
+  transform: scale(0.94);
+}
+
+.calendar-today-btn:focus-visible {
+  outline: 2px solid #ffd166;
+  outline-offset: 3px;
+}
+
+/* 弹窗关闭后程序化归还焦点到「跳转」按钮时不显示焦点描边 */
+.calendar-today-btn.is-return-focus:focus,
+.calendar-today-btn.is-return-focus:focus-visible {
+  outline: none;
+}
+
+/* 英文版 Today 字样更长，缩小字号适配圆形按钮 */
+.calendar-view[data-calendar-lang="en"] .calendar-today-btn {
+  font-size: clamp(10.5px, 0.95vw, 12.5px);
+  letter-spacing: -0.01em;
+}
+
+/* 跳转到指定日期：与「今天」同款圆形按钮，位于其上方 30px，始终显示 */
+.calendar-today-btn.calendar-jump-btn {
+  bottom: calc(clamp(10px, 2.2vh, 22px) + 60px + clamp(46px, 3.6vw, 56px));
+}
+
+/* 通过跳转选中的日期格：蓝色内描边 + 浅蓝底，与今日红圈可同时存在 */
+.cal-cell.is-selected {
+  background: rgba(45, 110, 255, 0.1);
+  box-shadow: inset 0 0 0 2px #2d6eff;
+}
+
+.cal-cell.is-selected .cal-solar {
+  font-weight: 700;
+}
+
+/* 日期跳转弹窗：纸感卡片 + 原生日期选择 */
+.calendar-jump-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.calendar-jump-modal[hidden] {
+  display: none;
+}
+
+.calendar-jump-modal.is-open {
+  opacity: 1;
+}
+
+.calendar-jump-card {
+  width: min(360px, 90vw);
+  padding: 22px 22px 18px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f2eb 100%);
+  color: #262626;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 #ffffff;
+  transform: translateY(8px) scale(0.96);
+  transition: transform 0.2s ease;
+}
+
+.calendar-jump-modal.is-open .calendar-jump-card {
+  transform: translateY(0) scale(1);
+}
+
+.calendar-jump-title {
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+/* 阳历 / 农历切换 */
+.calendar-jump-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  background: rgba(38, 42, 48, 0.07);
+}
+
+.calendar-jump-tab {
+  flex: 1;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #666666;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.calendar-jump-tab:hover {
+  color: #222222;
+}
+
+.calendar-jump-tab.is-active {
+  color: #ffffff;
+  border-color: #cf1c29;
+  background: linear-gradient(180deg, #e63946, #cf1f2e);
+  box-shadow: 0 4px 12px rgba(207, 31, 46, 0.28);
+}
+
+.calendar-jump-tab:focus-visible {
+  outline: 2px solid #2d6eff;
+  outline-offset: 2px;
+}
+
+.calendar-jump-pane[hidden] {
+  display: none;
+}
+
+.calendar-jump-lunar {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 8px;
+}
+
+.calendar-jump-select {
+  width: 100%;
+  height: 42px;
+  padding: 0 24px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid rgba(38, 42, 48, 0.26);
+  border-radius: 10px;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23555' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 10px;
+  color: #262626;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light;
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.calendar-jump-select:hover {
+  border-color: rgba(38, 42, 48, 0.45);
+}
+
+.calendar-jump-select:focus-visible {
+  outline: 2px solid #2d6eff;
+  outline-offset: 2px;
+  border-color: #2d6eff;
+}
+
+/* 实时预览：阳历 ↔ 农历对应关系 */
+.calendar-jump-preview {
+  min-height: 18px;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: #6b6b6b;
+}
+
+.calendar-jump-preview.is-invalid {
+  color: #cf1f2e;
+}
+
+.calendar-jump-input {
+  display: block;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid rgba(38, 42, 48, 0.26);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #262626;
+  font-family: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light;
+}
+
+.calendar-jump-input:focus-visible {
+  outline: 2px solid #2d6eff;
+  outline-offset: 2px;
+  border-color: #2d6eff;
+}
+
+.calendar-jump-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.calendar-jump-action {
+  flex: 1;
+  height: 38px;
+  border: 1px solid rgba(38, 42, 48, 0.2);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.04);
+  color: #333333;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.calendar-jump-action:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.calendar-jump-action:active {
+  transform: translateY(1px);
+}
+
+.calendar-jump-action.is-primary {
+  border-color: #cf1c29;
+  background: linear-gradient(180deg, #e63946, #cf1f2e);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(207, 31, 46, 0.32);
+}
+
+.calendar-jump-action.is-primary:hover {
+  background: linear-gradient(180deg, #ec4653, #d82635);
+}
+
+.calendar-jump-action:focus-visible {
+  outline: 2px solid #2d6eff;
+  outline-offset: 2px;
+}
+
 /* ------------------------------ 沉浸式界面响应式 ------------------------------ */
 
 
@@ -4644,7 +5830,7 @@ body.immersion-open {
   .clock-view-inner {
     gap: 10px;
     padding-top: 12px;
-    padding-bottom: 12px;
+    padding-bottom: 36px;
   }
 
   .clock-stage {
@@ -4675,9 +5861,11 @@ body.immersion-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flip-card.is-ticking {
+  .flip-card.is-flipping .flip-flap {
+    visibility: hidden;
     animation: none;
   }
+
 }
 
 
