@@ -4,6 +4,720 @@
 
 ---
 
+## v1.9.81
+
+- 正计时结束后开始按钮文字由「重新开始」改为「开始」（`renderTimerControls` 中 `finished` 标签改为「开始」，title 为「点击重新开始计时」），点击或按开始快捷键仍会清空分段并重新计时。
+- 新增计时器快捷键自定义：「页面工具 → 时钟」新增「计时器快捷键」设置区（开始 / 分段 / 结束三行 + 「恢复默认」按钮 `#timerKeyResetBtn`）；点击绑定按钮（`#timerKeyStartBtn/#timerKeyLapBtn/#timerKeyEndBtn`）进入捕获态（「请按新按键…」），按下新按键即可绑定（`Esc` 或点击外部取消，输入框/修饰键组合忽略）；默认值 `start: Space`、`lap: Enter`、`end: Delete`（显示 Space / Enter / Del）；如新按键已被其他动作占用则自动与对方互换并 Toast 提示「已绑定 …（与「…」互换）」；绑定保存到 `localStorage['inewtab.clockPrefs.v1'].timerKeys`，刷新后保持。
+- 全局键盘逻辑改为按绑定匹配：开始快捷键（默认 Space）开始 / 暂停 / 继续 / 结束后重新开始；分段快捷键（默认 Enter，新增）仅在正计时计时中记录分段（暂停时无操作）；结束快捷键（默认 Del / Delete，兼容 Backspace）长按 1 秒触发倒计时重置或正计时结束，松开对应按键结束长按；输入框聚焦时不触发；T / F / Esc 等全局快捷键保留。按钮 title / aria-label、页面底部快捷键提示（`clockShortcutHint`）随绑定实时更新。
+- 验证：无头 Chromium 实测 38/38 通过（默认显示 Space/Enter/Del、捕获/ Esc 取消/外部点击取消、绑定 K 存盘与 Toast、冲突互换开始↔分段、恢复默认、绑定 K/J/L 刷新后持久化、自定义快捷键开始/暂停/分段/长按结束/重新开始、旧默认键 Space/Enter/Delete 改绑后失效、默认 Space 开始 / Enter 分段 / 长按 Delete 结束、结束后按钮文字「开始」、提示同步、0 JS 异常）；截图确认设置界面布局。
+- 仅打包 `dist/iNewTab-1.9.81.zip` 并删除 1.9.80 旧包。
+
+## v1.9.80
+
+- 分段按钮：`#timerLapBtn` 仅在正计时「计时中」（`status === 'running'`）可用，暂停时禁用（`disabled`，透明度降低、`cursor: not-allowed`），提示改为「计时已暂停，继续计时后才可记录分段」；`recordTimerLap()` 同步收紧为仅 `running` 可记录，避免暂停状态误记录分段。
+- 结束按钮长按 1 秒：正计时「结束」（`#timerResetBtn`）与倒计时「重置」统一复用 `timerResetHold`（1000ms 红色进度圈）：单击 / 普通 Enter / 空格不再生效，必须鼠标（指针）按住满 1 秒（或长按 `Delete` / `Backspace` 键 1 秒）才触发；`onComplete` 按模式分支：倒计时 `resetTimer()`，正计时 `finishStopwatchSession()`（停止计时并把最后一段计入分段）；正计时仅在计时中 / 已暂停时可开始长按，结束 / 待开始状态按钮禁用；提前松手进度圈逆时针退回。
+- 移除全屏状态下隐藏 `.timer-reset-btn.is-end-btn .timer-reset-ring` 的 CSS 规则，正计时结束按钮在全屏时同样显示长按进度圈；按钮 title / aria-label 与帮助文案、`README` 使用说明同步更新为「长按 1 秒结束（或长按 Delete 键）」及「暂停时分段禁用」。
+- 验证：无头 Chromium 实测（鼠标与键盘真实事件）计时中分段可用、暂停后分段按钮 disabled 且点击无效；单击「结束」不生效；鼠标按住 0.45s 显示 `is-holding` 且未结束、约 1.2s 后 finished 且最后一段入列；重新开始后短按 Delete 0.35s 不结束、长按约 1 秒结束并记录最后一段；全屏样式下进度圈 display 非 none；倒计时单击重置无效、长按 1 秒重置成功；0 JS 异常 / console.error；24/24 通过。
+- 仅打包 `dist/iNewTab-1.9.80.zip` 并删除 1.9.79 旧包。
+
+## v1.9.79
+
+- 必应壁纸图库弹窗（`#bingGalleryModal`）新增批量下载：标题栏新增「批量下载」按钮（`#bingGallerySelectBtn`，再次点击「退出选择」）；进入多选模式后卡片右上角显示圆形勾选框（隐藏当前壁纸勾选角标），点击卡片改为勾选/取消（不切换壁纸），工具条 `#bingGallerySelectBar` 实时显示「已选 N 张」，支持「全选 / 取消全选」与「下载所选（N）」（下载中显示 `下载中 x/N…` 并禁用相关按钮）。批量下载逐张 `fetch` 对应 UHD 原图（`item.url`，`_UHD.jpg`）为 Blob 后经临时 `<a download>` 保存，文件名使用图片标题：清理 `\ / : * ? " < > |` 与控制字符、合并空白、去除末尾点/空格、超 80 字符截断；同一批重名自动追加 ` (2)`、` (3)`…；标题为空回退 `必应壁纸-日期`；按 MIME 决定 `.jpg/.png/.webp/.avif` 扩展名；完成后 Toast 反馈成功/部分失败数量。
+- 图片右键下载：在图库任意卡片上右键弹出自定义菜单 `#bingGalleryContextMenu`（显示图片标题 + 「下载原图」菜单项），点击后同样下载该张 UHD 原图并以图片标题命名；菜单自动避开视口边缘，Esc 仅关闭菜单不关闭弹窗，点击外部 / 滚动 / 窗口失焦或缩放时关闭；图库空白处右键不弹出菜单，也不会误触发首页右键菜单或长按进入编辑模式；选择模式下右键同样可下载单张。
+- 关闭弹窗 / 应用壁纸时重置选择模式、清空已选并隐藏右键菜单；更新弹窗提示文案说明批量下载与右键下载用法。
+- 验证：无头 Chromium 实测进入选择模式、勾选/全选/取消全选、选择模式下点击不应用壁纸、批量下载 2 张（同标题自动重命名 ` (2)`、内容对应原图、请求地址为 `_UHD.jpg`、完成 Toast）、退出选择清空状态；右键显示自定义菜单（标题正确、位于视口内、不弹出首页菜单）、Esc 仅关菜单、点击「下载原图」得到 `第二张壁纸.jpg` 且内容为原图、无标题回退 `必应壁纸-2026-12-25.jpg`、空白处右键无菜单；0 JS 异常 / console.error；截图确认选择模式与右键菜单样式。
+- 仅打包 `dist/iNewTab-1.9.79.zip` 并删除 1.9.78 旧包。
+
+## v1.9.78
+
+- 首页分页指示条（`.pager` 内 `.pager-dot::before`）高度由 `7px` 调整为 `4px`（宽度保持普通 7px / 激活 22px，圆角胶囊形），`.pager` 容器高度 24px 与间距不变。
+- 验证：无头 Chromium 实测 `.pager-dot::before` 计算高度为 4px（普通与 `.is-active` 状态一致），`.pager` 高度仍为 24px，0 JS 异常。
+- 仅打包 `dist/iNewTab-1.9.78.zip` 并删除 1.9.77 旧包。
+
+## v1.9.77
+
+- 首页右上角设置按钮（`#openDrawer` / `.icon-glass`）悬浮效果调整：移除 `translateY(-2px)` 上移，改为齿轮图标 `.ico` 旋转（`transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)`，`:hover .ico { transform: rotate(90deg) }`），背景由 `rgba(11, 20, 34, 0.28)` 加深为 `rgba(11, 20, 34, 0.48)`，图标颜色由 `#fff` 略变暗为 `#d7e0ee`；`:active` 改为 `scale(0.95)`。
+- 全屏时钟页面右上角新增齿轮设置按钮 `#clockSettingsBtn`（`.icon-glass.immersion-settings-btn`，复用同款悬浮旋转 / 变暗样式，固定定位 `top: clamp(14px, 2.6vh, 28px); right: clamp(16px, 2vw, 28px); z-index: 8`）；点击关闭全屏时钟并调用 `openDrawer('siteTools', { scrollTo: 'clock' })` 直达设置中心「页面工具 → 时钟」，浏览器全屏状态下按钮同样显示且点击后自动退出全屏打开设置。
+- 台历日历页面右上角同样新增齿轮设置按钮 `#calendarSettingsBtn`（同款样式与位置）；点击关闭日历并直达「页面工具 → 时钟」。
+- 「页面工具」面板在 `scrollTo: 'clock'` 时保持在内容顶部（时钟卡片为面板首项，完整可见）；设置访问密码锁定时仍先显示解锁界面，解锁后按 `pendingDrawerTab` / `pendingDrawerScrollTo` 直达。
+- 验证：无头 Chromium 实测首页齿轮悬浮后按钮 rect 不变（top=20 不动）、背景 alpha 0.28→0.48、图标颜色变为 `rgb(215, 224, 238)`、齿轮 transform 为 90° 旋转矩阵且 transition 0.5s；时钟页面右上角按钮位于 (top≈20.8, right≈1254.4)，悬浮旋转 90°、按钮不上移，点击后抽屉在「页面工具」tab、`#panelSiteTools` 激活、`#homeClockCard` 完整可见（顶部 84px > 内容区顶部 62px）且时钟已关闭；日历页面右上角按钮同样位于右上角、悬浮旋转，点击后同样直达「页面工具」且时钟卡片可见、日历关闭；在浏览器全屏（`document.fullscreenElement === #clockView`）中点击该按钮仍可退出全屏并打开设置；0 JS 异常；截图确认时钟 / 日历右上角齿轮与抽屉页面。
+- 仅打包 `dist/iNewTab-1.9.77.zip` 并删除 1.9.76 旧包。
+
+## v1.9.76
+
+- 分段面板布局：`.timer-lap-panel` 由文档流改为绝对定位悬挂在 `.timer-clock` 下方（`.timer-clock { position: relative }`、面板 `position: absolute; top: calc(100% + clamp(8px, 1.6vh, 14px)); left: 50%; transform: translateX(-50%); z-index: 4; overflow: hidden`），新增分段只向下增长高度，`.clock-style.timer-clock` 与数字表盘 / 控制按钮的位置和高度完全不变；新增 `syncTimerLapPanelFit()` 按面板 top 与视口底部实时设置 `max-height`（`.timer-lap-list` 允许收缩并内部滚动），并在 `renderTimerLapList()` 与窗口 `resize` 时调用，避免面板超出屏幕。
+- 全屏下查看分段详情：浏览器全屏时仅渲染全屏元素内部节点，新增 `mountTimerLapModalInFullscreen()` / `restoreTimerLapModalFromFullscreen()`，`openTimerLapModal()` 在 `isClockFullscreen()` 时把 `#timerLapBackdrop` 与 `#timerLapModal` 临时挂载进 `#clockView`（以注释节点记录原位置），关闭弹窗 / 退出全屏流程（`resetImmersionDom()`、`closeImmersionView()`）时还原回 `body`；全屏中点击「更多」可正常显示详情弹窗，关闭按钮、遮罩、Esc 行为保持正常。
+- 最短 / 最长段落配色：新增 `timerLapExtremes()` 与 `timerLapTone()`（至少 2 段且时长不完全相同才区分，最短在所有段中取最小值、最长取最大值，并列同时着色；全部相等不着色）。紧凑列表 `.timer-lap-row` 与详情弹窗 `.timer-lap-detail-row` 添加 `is-fastest`（整行绿色：紧凑面板 `#3ddc84`，白底弹窗 `#188038`，含段号、用时、备注文字 / 备注输入框文字与占位符）与 `is-slowest`（整行红色：紧凑面板 `#ff6b6b`，白底弹窗 `#d93025`）。
+- Excel 导出保留字体颜色：`buildTimerLapSheetXml()` 为最短段行所有单元格加 `s="1"`、最长段行加 `s="2"`；新增 `timerLapStylesXml()` 生成 `xl/styles.xml`（3 个字体：普通、绿色 `FF188038`、红色 `FFD93025`；cellXfs 0/1/2 分别对应普通 / 绿色 / 红色并 `applyFont="1"`），并写入 `[Content_Types].xml` 的 styles override 与 `xl/_rels/workbook.xml.rels` 的 styles 关系（rId2）。
+- 验证：无头 Chromium 实测 1280×800 下开始正计时并连续记录 5 段：`.timer-clock` 高度始终 310.40px、数字表盘 top/高度不变，分段面板 top 恒为 559.99px、高度由 96.30px 逐段增长到 224.30px（bottom 656.29→784.29），未超出视口且不遮挡控制按钮；紧凑列表与详情弹窗均按实际最短（第 5 段 00:00.116 绿色）与最长（第 4 段 00:00.383 红色）着色，其余保持默认；导出的 `.xlsx` 通过 ZIP/XML 校验并经 openpyxl 读取确认第 4 段整行字体 `FFD93025`、第 5 段整行字体 `FF188038`（含备注列）；真实进入浏览器全屏（`document.fullscreenElement === #clockView`）后点击「更多」，弹窗与遮罩挂载到 `#clockView` 内居中可见（顶部 164px、底部 640px 均在视口内、中心命中弹窗）、5 行齐全且配色正确，全屏中关闭按钮可关闭并还原 DOM 至 `body` 且保持全屏，再次打开后全屏 Esc 退出全屏、再按 Esc 关闭弹窗并还原；0 JS 异常；截图确认紧凑列表、全屏弹窗与配色。
+- 仅打包 `dist/iNewTab-1.9.76.zip` 并删除 1.9.75 旧包。
+
+## v1.9.75
+
+- 页面工具 → 时钟新增「默认打开页面」下拉框（`#homeClockDefaultViewSelect`）：可选「翻页时钟」（`time`，默认）/「计时器」（`timer`），偏好保存在 `localStorage` 的 `inewtab.clockPrefs.v1` 的 `defaultView` 字段；点击首页左上角时间打开全屏时钟时按该设置进入对应页面，全屏内临时切换（`T` 键 / 右下角切换按钮）不会修改默认值。
+- 计时中首页时间右上角红点指示：新增 `#clockTimerDot`（`.clock-timer-dot`，位于 `#clockTime` 右上角，红色 `#ff3b30` 带脉冲动画，`aria-hidden`、`pointer-events: none`）；仅在计时器状态为「计时中」（`timerState.status === 'running'`，正计时与倒计时均适用）时显示，开始计时立即出现，暂停 / 结束 / 重置 / 切换模式 / 倒计时归零后隐藏；由 `syncHomeTimerIndicator()` 在 `renderTimerControls()` 中同步，同时更新 `#clockTime` 的 `aria-label` 与标题提示（计时中显示「计时进行中，点击进入计时器」）。
+- 计时进行中点击首页时间（包括关闭过渡中经 `handleClosingImmersionClick` 重新打开）直接进入计时器页面，不受默认打开页面设置影响；暂停 / 未计时时仍按默认打开页面。
+- 验证：无头 Chromium 实测设置中下拉框存在且默认「翻页时钟」；切到「计时器」后 localStorage 保存 `{"style":"flip","defaultView":"timer"}`，点击首页时间进入计时器（`is-timer-mode`、计时器可见、快捷按钮显示「时间」），全屏内切回时间后关闭重开仍按默认进入计时器；切回「翻页时钟」后进入翻页时钟；启动正计时后首页时间右上角出现红点（`rgb(255, 59, 48)`、约 8.8px、覆盖右上角）且标题/aria 提示计时中，此时默认是翻页时钟仍直接进入计时器并保持计时中；暂停后红点隐藏、点击按默认进入翻页时钟；倒计时计时中同样显示红点；切换模式回到未开始后红点隐藏；0 JS 异常；截图确认设置项与红点位置。
+- 仅打包 `dist/iNewTab-1.9.75.zip` 并删除 1.9.74 旧包。
+
+## v1.9.74
+
+- 正计时新增「分段」功能（位于「开始」与「重置」之间）：
+  - 计时中点击「分段」（`.timer-lap-btn` / `#timerLapBtn`）记录当前段用时（毫秒精度），下方自动出现分段列表容器 `#timerLapPanel`（默认隐藏、有记录后显示），顶部显示「总用时」与「平均每段」，列表按最新在前默认只展示最新 5 条，每条显示段号、该段用时与备注（如有）；
+  - 列表右上角「更多」打开详情弹窗 `#timerLapModal`（白色模态框，遮罩/关闭按钮/Esc/点击遮罩均可关闭，Esc 优先只关闭弹窗不影响全屏时钟）：顶部显示总用时、平均每段、分段数；列出全部段落，每段可填写备注（`input.timer-lap-note-input`），备注同步回紧凑列表；「导出 Excel」按钮生成并下载真实 `.xlsx`（自实现无压缩 ZIP + Office Open XML，包含总用时、平均每段、分段数以及每段序号 / 分段用时 / 累计用时 / 备注，含 XML 转义）；
+  - 正计时下「重置」按钮文字改为「结束」（`#timerResetLabel`），单击立即结束计时并把当前最后一段计入分段（状态变为「正计时 · 已结束」，开始按钮变「重新开始」，列表保留供查看/备注/导出）；再次点击「重新开始」会清空分段重新计时；切换倒计时会清空分段并恢复「重置」长按 1 秒与倒计时输入；分段按钮仅在正计时可见，倒计时隐藏。
+- 修复 CSS：删除误插入的 `.timer-mode-switch { visibility: hidden; ... }` 规则，保证暂停后正计时 / 倒计时切换按钮可见可点击。
+- 验证：无头 Chromium 实测开始后「分段」可用、连续记录 6 段（下方仅显示第 6~2 段）再点「结束」自动追加第 7 段（列表显示第 7~3 段、状态正计时已结束、按钮变重新开始）；「更多」弹窗显示全部 7 段且总用时/平均每段一致；修改备注（含 `<&>` 特殊字符）同步到紧凑列表；导出 `.xlsx` 并通过 ZIP/XML 校验（5 个部件均合法 XML，含总用时、平均每段、第 1~7 段与特殊字符转义备注）；Esc 只关闭弹窗；重新开始清空分段并显示第 1 段；切换倒计时后分段按钮与面板隐藏、重置恢复长按；0 JS 异常；截图确认紧凑列表与详情弹窗布局。
+
+## v1.9.73
+
+- 计时器「开始 / 暂停」按钮彻底去除长按控件残留：`#timerStartBtn` 不再带 `.timer-hold-btn` 类（仅保留重置按钮的长按进度圈），按钮默认 `title` 改为「点击开始计时」；运行中单次点击立即暂停（`pauseTimer()`），暂停后再点击继续；README 中关于计时器暂停需长按 1 秒的旧说明同步改为点击 / 空格立即暂停。
+- 验证：源码与 `dist/iNewTab-1.9.73.zip` 中 `timerStartBtn` 仅绑定 `click`，运行态点击立即暂停并冻结毫秒，再点击继续；`timerPauseHold` / 暂停进度圈无残留；0 JS 异常。
+
+## v1.9.72
+
+- 计时器暂停改为单击即生效：移除暂停长按逻辑（`timerPauseHold`、`TIMER_PAUSE_HOLD_MS`、暂停进度圈 `#timerPauseRingPath` 及相关样式与绑定）；「开始 / 暂停」按钮点击时运行中直接调用 `pauseTimer()`，其余状态调用 `handleTimerStart()`；空格键在计时中单按立即暂停、再按继续；重置按钮仍保持长按 1 秒生效。按钮 `title` 与底部快捷键文案同步改为「点击暂停（或按空格）」「空格 开始 / 暂停」。
+- 计时器内所有按钮、下拉框、输入框完全移除 outline：新增 `.timer-clock button/select/input` 及其 `:focus` / `:focus-visible` 的 `outline: none; outline-offset: 0`；删除原 `.timer-mode-btn/.timer-action-btn/.timer-select/.timer-input` 的 `:focus-visible` 外框与输入框聚焦边框/蓝色光晕规则，其余页面样式不受影响。
+- 验证：无头 Chromium 实测启动后单击暂停按钮 44ms 内进入「正计时 · 已暂停」且数字冻结，再点击继续；空格单按立即暂停/继续；快速点击重置不会误重置；8 个计时器按钮/下拉/输入框（含 `:focus-visible`）计算样式 `outline-style: none`、`outline-width: 0px`；0 JS 异常。
+
+## v1.9.71
+
+- 全屏计时器表盘改为「数字」样式（参考截图）：移除计时器内的翻页卡片结构，改为纯数字 `HH:MM:SS` 排列；数字与毫秒均为纯白色（`#fff`），粗圆体字（`ui-rounded` / SF Pro Rounded / Arial Rounded MT Bold 等回退），圆点冒号为灰蓝色（`#90a7be`），整体字号响应式 `clamp(54px, min(15.5vw, 25vh), 248px)`。
+- 秒的右下角新增毫秒显示 `.000`（`#timerMsNum`，字号为数字的 0.22em、底部对齐、等宽数字，附 `.` 前缀），同时适配正计时与倒计时；倒计时初始显示 `00:05:00.000`。计时器完成时的脉冲动画改为数字光晕。
+- 计时器引擎由 200ms 定时器改为 `requestAnimationFrame` 逐帧刷新（`startTimerLoop` / `stopTimerLoop` / `tickTimerState`），按 `elapsedMs()` 拆分为时/分/秒/毫秒；`renderTimerDigits()` 仅写入发生变化的文本节点，移除旧的 `flipCards.timer` 与 `currentTimerSeconds()`。
+- 验证：无头 Chromium 实测数字与毫秒均为 `rgb(255,255,255)`、字号 198.4px、无翻页卡片；毫秒位于秒组右下侧（底部差 3.9px）；正计时初始 `00:00:00.000`，启动 1.3s 后为 `00:00:01.281` 且 150ms 后毫秒继续变化；倒计时初始 `00:05:00.000`；390×844 窄屏无横向溢出；0 JS 异常；截图确认桌面与移动端布局。
+
+## v1.9.70
+
+- 面板关闭自动清除分类高亮：`hideNavBody()` 调用新增 `clearCategorySelection()`，将 `currentCategory` 置回 `-1`、`currentPage` 置 0，并移除所有 `.cat-tab` 的 `is-active` / `aria-selected="true"`；下次下滑鼠标滚轮重新从第一个分类第一页打开。
+- 向上切换分类落在上一分类最后一页：`selectCategory()` 新增 `lastPage` 选项（按目标分类链接数与当前每页数量计算最后一页）；`wheelNavigate` 重构为通用 `navigateDirection(direction)`：向前到下一页/下一分类第一页，向后到上一页，位于第 1 页再向后则切到上一分类最后一页；从无选中状态向后则选最后一个分类并落在最后一页。
+- 键盘左右方向键统一：`onGlobalKeydown` 与 `onCategoryTabKeydown` 的 `ArrowLeft` / `ArrowRight` 均调用 `navigateDirection()`，与滚轮一样支持分类内翻页、跨分类切页与上一分类末页；忽略按键自动重复 `event.repeat`；焦点在分类标签上时切换后焦点跟随当前高亮标签；`Home` / `End` 保持跳到首/末分类。
+- 验证：无头 Chromium 实测关闭面板后高亮全部清除且下次滚轮打开第 1 分类第 1 页；从第 4 分类滚轮上滑到多页的第 3 分类最后一页（第 2/2 页），继续上滑逐页退回再切到第 2 分类；键盘 → 从未选中打开第 1 分类，→→ 翻页/切分类，多页分类 → 翻到第 2 页、再 → 切下一分类第 1 页，← 回上一分类最后一页；标签聚焦时方向键切换且焦点跟随；0 JS 异常。仅打包 `dist/iNewTab-1.9.70.zip` 并删除 1.9.69 旧包。
+
+## v1.9.69
+
+- 分类栏默认不高亮任何分类：`currentCategory` 初始值改为 `-1`，`buildCategoryTabs()` 仅在已选中（`>= 0`）时给对应 `.cat-tab` 添加 `is-active` / `aria-selected="true"`；未选中时首个标签仅保留 `tabIndex=0` 供键盘聚焦，移除 init 中自动预选密码分类与自动弹出解锁框的逻辑。
+  - 首次向下滚动滚轮高亮第一个分类并展开面板（向上滚动高亮最后一个分类）；点击某个分类高亮该分类；键盘方向键从无选中状态同样可开始选择；`stepCategory()` 与 `onTilePointerDown()` 补齐 `-1` 兜底。
+- 滚轮切换严格单次节流：移除 90ms 步进冷却与 110ms 手势间隔常量，改为 `WHEEL_IDLE_RESET_MS = 100` 的锁定/空闲解锁机制。每次滚轮事件都通过 `armWheelIdleReset()` 重置 100ms 计时器；一次连续滚动（无论一格/多格、鼠标滚轮或触摸板惯性）只触发一次翻页或分类切换，必须停止滚动满 100ms 后才允许下一次切换。
+- 验证：无头 Chromium 实测初始无 `.cat-tab.is-active` 且 `aria-selected` 全为 false；首次滚轮向下高亮第 1 个分类并展开面板；连续 8 次 20ms 间隔滚轮事件仅切换 1 次；滚动期间 30ms 间隔追加事件全部被忽略，停止 150ms 后可再次切换；触摸板小增量累计仅触发 1 次；单次超大 delta 只前进一步；点击分类只高亮被点击项；重载后恢复无高亮；滚轮向上从未选中状态高亮最后一个分类；0 JS 异常。已仅打包 `dist/iNewTab-1.9.69.zip` 并删除 1.9.68 旧包。
+
+## v1.9.68
+
+- 「每日必应壁纸」图库弹窗的「重新抓取」按钮（`#bingGalleryRefreshBtn` / `.bing-gallery-refresh`）及错误态「重新抓取」按钮点击后，通过顶部 Toast 简洁反馈结果：
+  - 成功：顶部居中绿色正常态提示「已更新 15 张必应壁纸」（按实际返回张数）；
+  - 失败：顶部居中错误态提示「抓取失败，请检查网络后重试」；
+  - 抓取中按钮仍保持禁用 + 「抓取中…」+ 图标旋转，完成后恢复；旧壁纸列表与弹窗内错误区块逻辑不变。
+- 验证：无头 Chromium + fetch 模拟实测点击后按钮进入加载态，300ms 后顶部 Toast 文案/样式/位置正确（`left+width/2 = 视口中心`，`top≈10px`）；模拟网络失败时显示红色错误 Toast 并保留 15 张卡片；0 JS 异常；截图确认。
+
+- 打包流程调整：按用户要求，此后仅生成 ZIP，不再打包 CRX；`scripts/package-crx.sh` 已移除签名/CRX 生成步骤（仅保留语法校验与 ZIP 打包），`dist/iNewTab-1.9.68.crx` 已删除，README 安装与打包说明同步更新。
+
+## v1.9.67
+
+- 首页展开的磁贴面板 `.nav-body.is-open` 改为底部对齐：下边框始终位于 `.category-tabs` 上边框上方 **40px**（`NAV_BODY_TABS_GAP = 40`），不再与搜索框下边框保持固定 90px 间距。
+  - 新增 `navSpaceMetrics()` 计算面板可用纵向空间：上界为 `.search-shell` 下边框（面板上边框不得越过），下界为分类栏上边框上方 40px。
+  - 新增 `syncNavBodyPosition()`：按面板实际高度动态写入 `margin-top`，余量留在搜索框与面板之间；内容过高时 `margin-top` 归零使上边框贴住搜索框下边框。`estimateAutoRows()` / `layoutGrid()` 的行数与磁贴尺寸也改为按该可用空间计算，移除 CSS 固定 `margin-top: 90px`。
+  - `layoutGrid()`、空分类渲染、`revealNavBody()`、窗口 resize 及分类栏 `ResizeObserver`（换行导致高度变化时）都会重新布局并同步面板位置。
+- 验证：无头 Chromium 实测 1280×800 / 1280×720 / 1440×900 / 1024×640 / 1280×1080 下 `tabs.top - navBody.bottom` 均为 40px，`navBody.top >= searchShell.bottom`（最小间距 15.75px @1024×640，无重叠），网格底边与面板底边一致；0 JS 异常；截图确认分页点位于 40px 间距带内。
+
+## v1.9.66
+
+- 首页搜索框 `.search-shell` 默认距离视口顶部固定为 **120px**：`.stage` 内边距改为 `padding: 120px 28px 96px`（原 `clamp(102px, 12.6vh, 140px)` 随视口高度浮动），并移除 `max-height: 800px / 720px` 媒体查询里对 `.stage` 的 `padding-top: 84px / 80px` 覆盖，保证各窗口高度下默认顶部距离一致；编辑模式 `--search-offset` 仍在此基础上叠加，默认值 0 不变。
+- 验证：无头 Chromium 实测默认 `.search-shell` 的 `getBoundingClientRect().top === 120`（1280×800 / 1280×720 / 1440×900 均一致）；编辑模式拖动偏移后刷新保持、复位回 120；0 JS 异常。
+
+## v1.9.65
+
+- 背景设置中「遮罩浓度」「聚焦后遮罩浓度」「聚焦后背景模糊」合并到**同一行** `.bg-overlay-settings`，三项统一改为数字输入框：新增 `#overlayInput`（0–100%，整数，默认 0，替代原 `#overlayRange` 滑块与 `#overlayValue`）；`#focusOverlayInput`（0–100%，默认 10）、`#focusBlurInput`（0–20px，默认 2）保持不变并同行排列。
+- 逻辑统一：`normalizeUi` 对 `overlay` 改为 0–100 整数限幅（旧滑块档位值 0–90 原样沿用）；`setBackgroundFocusValue()` 改为通用 `BACKGROUND_VALUE_FIELDS` 配置处理三项（输入中非法标红 `is-invalid` / `aria-invalid`，失焦或提交恢复原值，`overlay` 与 `focusOverlay` 取整、`focusBlur` 保留 1 位小数）；`syncBackgroundFocusControls()` 同步三个输入框；移除旧档位滑块代码（`OVERLAY_STEPS`、`STEPPED_RANGES`、`syncSteppedRange`、`ensureRangeSteps`、`nearestStep*`、`updateSliderFill` 及滑块 DOM / 绑定）；设置中心提示文案同步说明三项默认值与聚焦放大效果。
+- 验证：无头 Chromium 实测三项均为 `type=number` 且桌面端同一行（输入框 top 一致）；输入 35 / 45 / 6.5 后 `--overlay=0.35`、`--focus-overlay=0.45`、`--focus-blur=6.5px` 并持久化，刷新后保持；真实点击聚焦输入非法值 101 后按 Tab 失焦自动恢复原值并清除标红；恢复默认外观回到 0 / 10 / 2；0 JS 异常；截图确认布局。
+
+## v1.9.64
+
+- 「每日必应壁纸」图库弹窗标题行新增「重新抓取」按钮（`#bingGalleryRefreshBtn`，位于关闭按钮左侧 `.bing-gallery-head-actions` 内，带刷新图标）：点击调用 `loadBingGalleryModal({ force: true })`；加载中按钮禁用、文案变为「抓取中…」、图标旋转（`.is-loading`），完成后恢复并刷新 15 天列表与缓存。
+- 图库壁纸统一使用必应 **UHD 高清原图**：新增 `bingUrlbaseFromUrl()` / `bingUhdUrl()` / `bingGalleryThumbUrl()`，`parseBingGalleryPayload()` 解析出 `item.url = urlbase + '_UHD.jpg'`、`item.thumbUrl = urlbase + '_640x360.jpg'`（缩略图仅用于弹窗卡片预览）；`normalizeBingGalleryItems()` 与 `normalizeBingPick()` 将旧缓存 / 已选中的 `1920x1080` 地址自动升级为 `_UHD.jpg`；选择图库壁纸时直接引用远程 UHD 原图，不经过本地压缩，**不受「压缩背景图片」开关影响**。
+- 弹窗提示文案更新为「均为高清原图，不受『压缩背景图片』开关影响」。
+- 验证：无头 Chromium 实测缓存 15 条 `url` 全部 `_UHD.jpg`、缩略图均为 `_640x360.jpg`；标题行按钮可见且位于关闭按钮左侧；点击后请求发出时按钮禁用 / 文案「抓取中…」/ `aria-busy=true`，完成后恢复为「重新抓取」并保持 15 张；开启「压缩背景图片」后从图库选择历史日期，首页背景与预览均为 `https://www.bing.com/th?id=…_UHD.jpg`（非 `data:image`）、`ui.bingPick.url` 为 UHD 地址、`customWallpaper` 未变；模拟旧缓存 1920×1080 地址刷新后自动恢复为 UHD 展示与背景；0 JS 异常；截图确认。
+
+## v1.9.63
+
+- 首页编辑模式支持调整搜索框 `.search-shell` 垂直位置：
+  - 编辑模式下 `.search-shell` 显示蓝色虚线框与「↕ 上下拖动调整位置 · 双击复位」提示、`ns-resize` 光标；按住上下拖动实时通过 CSS 变量 `--search-offset`（`.search-shell { margin-top: var(--search-offset) }`）移动，进入文档流后磁贴面板 `.nav-body` 仍自动保持距搜索框下边框 90px。
+  - 新增 `uiSettings.searchOffset`（默认 0，`normalizeUi` 限幅 `SEARCH_OFFSET_MIN=-80` ~ `SEARCH_OFFSET_MAX=300`）；`clampSearchOffset()` 按舞台顶边内边距、分类栏顶部与搜索框高度动态限制（上不压顶栏、下不挡分类栏并保留至少一行磁贴空间）；拖动结束 / 双击复位 / 恢复默认外观时持久化，`applySearchOffset()` 在 `applyUiState`、窗口 resize 与分类栏尺寸变化时重新应用；`refreshHomeLayoutForSearchOffset()` 在位置变化后重新计算网格行数。
+  - 交互：`bindSearchOffsetEvents()` 绑定 pointerdown/move/up/cancel、编辑模式下捕获阶段拦截搜索框 click（不聚焦输入框 / 不触发搜索聚焦 / 不跳转引擎菜单）、双击（两次未移动点击 ≤320ms）复位、拖动中按 `Esc` 取消并还原、窗口失焦取消；退出编辑模式自动结束拖动；编辑横幅文案补充搜索框拖动说明。
+- 验证：无头 Chromium 实测进入编辑模式显示虚线框与提示；拖动 +120px 后 `.search-shell` 上移 120px、`--search-offset:120px`、磁贴面板间距保持 90px、输入框未聚焦且未进入搜索聚焦、toast 与 `uiSettings.searchOffset=120` 正确；向上拖动限幅到 -49px（搜索框顶部 64px 不压顶栏）；双击复位为 0；拖动 +90px 退出并刷新后保持；拖动中按 Esc 取消还原到 90px 且仍处编辑模式；恢复默认外观回到 0；0 JS 异常；截图确认。
+
+## v1.9.62
+
+- 背景设置新增「压缩背景图片」滑动开关（`#compressWallpaperToggle`，复用 `.switch` 样式，默认关闭）：对应 `uiSettings.compressWallpaper`（`DEFAULT_UI.compressWallpaper = false`，`normalizeUi` 仅 `true` 时开启，恢复默认外观回到关闭）。
+  - 关闭时（默认）：本地上传壁纸经 `readUncompressedWallpaper()` 校验可解码后按原图 data URL 保存，不再压缩；自定义壁纸弹窗提示同步为按原图保存。
+  - 开启时：沿用 `compressWallpaper()` 等比压缩为最大边 2560px 的 JPEG 再保存；提示文案与开关切换 toast 同步更新（`updateCustomWallRow()` / `syncCompressWallpaperToggle()`）。
+- 验证：无头 Chromium 实测默认开关关闭且可见、提示为按原图保存；上传 1.6MB PNG 后存储为 `data:image/png;base64,…` 且长度与原文件 base64 完全一致（2161566）；开启开关后上传同一图片存储为 `data:image/jpeg;base64,…`（533587，明显压缩）；开关状态与提示刷新后保持；0 JS 异常；截图确认布局。
+
+## v1.9.61
+
+- 「每日必应壁纸」图库弹窗尺寸放大并居中：`.link-editor.bing-gallery-modal` 宽 `clamp(680px, 50vw, 980px)`、高 `50vh`（约屏幕一半，flex 布局使 5 列 × 3 行卡片铺满弹窗，小屏 ≤760px 回退为 `calc(100vw - 24px)` 自适应高度）；卡片改为自适应行高保持 16:10 左右比例。
+- 必应图库改为**增量抓取 + 过期清理**：
+  - `fetchBingGalleryToday()` 新的一天只请求缺失的新壁纸：第一页请求条数按缓存最新日期到今天的差值计算（通常 `idx=0&n=1` 仅 1 次请求，本地已有前 14 天不重复抓取），仅当按最新日期统计的连续 15 天窗口覆盖不足（首次使用或多日未打开）时才补抓 `idx=7&n=8` 第二页；合并去重后按日期从新到旧只保留最近 15 天，超过窗口的旧壁纸自动删除。
+  - 若用户当前正选中（`ui.bingPick`）的壁纸被移出 15 天窗口，则保留并写入缓存 `pinned` 列表、标记 `pinned: true`；弹窗顶部新增「已固定的历史壁纸」条（`#bingGalleryPinned`）显示该卡片与「已固定」角标及当前选中勾选；`releaseUnusedBingPinned()` 在用户换掉壁纸（切换其他壁纸 / 选中其他历史日期 / 恢复默认等调用 `persistUiNow()` 的时机）与初始化时自动删除该固定记录。
+  - 当天已成功抓取的缓存继续直接复用不请求接口；抓取失败仍不写缓存、下次继续抓取，弹窗保留「重新抓取」。
+- 验证：无头 Chromium 实测 1440×900 弹窗 720×450 居中（宽高恰为视口一半）、15 张 5 列、小屏 390px 宽无横向溢出；模拟新的一天（缓存 15 天为昨日及之前、选中最早一张）刷新后仅 1 次接口请求（`idx=0&n=1`）、新缓存为今日起连续 15 天、旧选中图移入 `pinned` 且 `pinned: true`、首页背景保持该图、弹窗显示 15 张 + 顶部「已固定的历史壁纸」带「已固定」及选中勾选；选择其他历史日期后 `pinned` 清空，切到其他壁纸后同样清空；同日刷新 0 次请求；0 JS 异常。
+
+## v1.9.60
+
+- 点击「每日必应」缩略图不再直接切换壁纸，改为打开「每日必应壁纸」图库弹窗（`#bingGalleryModal` / `#bingGalleryBackdrop`）：
+  - 展示最近 **15 天**必应壁纸，按日期从新到旧排序（`enddate` 作为日期标签，`dateKey` 降序），CSS Grid **每行 5 张**（`.bing-gallery-grid`）；每张卡片左下角显示图上标题与简介（`.bing-card-title` / `.bing-card-desc`），左上角日期角标、当前选中项右上角勾选；点击卡片调用 `applyBingGallerySelection()` 设为背景壁纸并关闭弹窗，选中当日最新图时 `ui.bingPick = null`（继续跟随每日更新），选中历史日期则保存 `ui.bingPick`（`normalizeBingPick` 校验并写入 `uiSettings`）；主磁贴缩略图、首页背景与背景预览均使用当前选中图。
+  - 抓取：`fetchBingGalleryPage(idx, count)` 依次尝试 `www.bing.com` / `cn.bing.com` / `global.bing.com` 的 `HPImageArchive.aspx`（8 秒超时），`fetchBingGalleryToday()` 依次抓取 `idx=0&n=8` 与 `idx=7&n=8` 两页（必应单次最多 8 张，重叠 1 张合并去重后刚好 15 天），`parseBingGalleryPayload()` 解析全尺寸 `_1920x1080` 与缩略图 `_640x360`（`urlbase`）；成功结果连同当天日期写入 `localStorage['inewtab.bingGallery.v1']`，当天内直接使用缓存不再调用接口；失败或不足 15 张不写缓存，下次打开继续抓取；弹窗内显示加载骨架 / 错误提示与「重新抓取」按钮；成功后同步更新当日壁纸 `inewtab.bingWallpaper.v1` 并在需要时刷新首页背景与预览。
+  - 初始化 `loadBingGalleryCache()` 读取缓存并在无当日缓存时触发一次后台抓取；Esc / 遮罩 / 关闭按钮 / 关闭设置中心均可关闭弹窗。
+- 验证：无头 Chromium 实测真实接口抓取 15 天（2026-12-28 → 2026-12-14，降序、5 列、缩略图加载成功、标题简介位于左下角）、点击磁贴仅弹窗不换壁纸且不重复请求、选择历史日期后首页背景 / 预览 / 磁贴缩略图同步并持久化 `bingPick`、重新打开高亮选中项、选择当日最新恢复 `bingPick=null`、同日再次打开 0 次接口请求、模拟断网时展示错误且不写缓存、恢复后点击「重新抓取」成功加载并缓存，0 JS 异常；截图确认图库样式。
+
+## v1.9.59
+
+- 编辑模式提示条 `.edit-banner` 定位：新增 `syncEditBannerBottom()`，按 `categoryTabs.getBoundingClientRect().top` 计算 `bottom = innerHeight - rect.top + 4`，使提示条下边框始终位于 `.category-tabs` 上边框上方 **4px**；进入编辑模式、窗口 resize 及 `ResizeObserver(categoryTabs)` 时同步更新（适配分类栏换行与移动端底部间距）；CSS 默认 `bottom` 由 22px 改为 64px 作为兜底。
+- 验证：无头 Chromium 实测 1440×900 与 390×844 下进入编辑模式后 `.category-tabs` 上边框与 `.edit-banner` 下边框间距均为 4px，0 JS 异常。
+
+## v1.9.58
+
+- 首页右键菜单「更换壁纸」改为「背景设置」，点击后 `openDrawer('appearance', { scrollTo: 'background' })` 直达「外观设置 → 背景设置」（`switchDrawerTab` 扩展 `scrollTo === 'background'`，额外支持锁屏解锁后按 `pendingDrawerScrollTo` 跳转）；不再触发 `cycleWallpaper()`。
+- 设置中心「外观设置」面板标题「背景显示」统一更名为「背景设置」（`#backgroundSection` 卡片标题、帮助弹窗文案、README）。
+- 验证：无头 Chromium 实测右键菜单第一项文案为「背景设置」、无「更换壁纸」，点击后设置中心打开并切到外观设置，`#backgroundSection` 滚动到 `.admin-content` 顶部且当前壁纸未被切换，0 JS 异常。
+
+## v1.9.57
+
+- 搜索引擎拖动改为「悬停让位、松手落位」：拖动期间不再实时改动 DOM 顺序，`engineDragState` 记录原始 `rows/rowIndex/origRects/step/dropIndex`；`updateEngineDropPreview()` 按指针越过其他行垂直中线计算落点，并用 `translateY` 预览——向下拖动时被经过的下方行整体上移一档（`-step`）、向上拖动时经过的上方行整体下移一档（`+step`），原行半透明占位同步平移到目标空位，行带 `transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)` 过渡与 `.is-shifting` 高亮；`finishEngineDrag()` 松手后才按 `dropIndex` 重排 DOM 并保存，`Esc`/取消或关闭时 `clearEngineDropPreview()` 清除位移与样式；落位特效 `engineDropLand` 保留。
+- 验证：无头 Chromium 实测拖动首行越过第二行时 DOM 顺序不变、第二行上移约 63.7px、原行占位下移对应距离；越过第三行时两行同时上移、占位下移两档；松手后顺序变为 `google → baidu → bing` 并播放落位特效；向上拖动时上方行下移让位，按 Esc 取消后顺序与 transform 全部还原；0 JS 异常；截图确认让位效果。
+
+## v1.9.56
+
+- 搜索引擎列表拖动跟随鼠标：`engineDragState` 记录 `startX/startY/ghost`，新增 `createEngineDragGhost()` 克隆当前 `.engine-manage-row` 为 `.engine-drag-ghost`（固定定位、同宽高、`pointer-events: none`、`aria-hidden`、z-index 9999），拖动中按指针位移更新 `transform: translate(dx, dy) scale(1.02)`，原行保留为半透明占位（`.is-dragging`）并继续按位置换位；松手 / 取消 / Esc 时移除副本；新增 `.engine-manage-row.engine-drag-ghost` 白色背景、蓝色描边与悬浮阴影样式。
+- 验证：无头 Chromium 实测拖动中副本存在且坐标随鼠标位移（5,12 → 20,30）、原行占位、跨行后顺序换位且有 FLIP 动画、松手副本移除并播放落位特效、Esc 取消移除副本，0 JS 异常；截图确认悬浮行样式。
+
+## v1.9.55
+
+- 背景显示壁纸区调整：`WALLPAPERS` 移除「雪山银河」（`galaxy`），替换为「每日必应」（`bing`）并排在最后、紧邻「自定义壁纸」左侧；旧版 `uiSettings.wallpaperId === 'galaxy'` 自动迁移为 `bing`（`normalizeUi`）。
+- 每日必应壁纸：`BING_WALLPAPER_ENDPOINTS` 依次请求 `https://www.bing.com` / `https://cn.bing.com` / `https://global.bing.com` 的 `HPImageArchive.aspx?format=js&idx=0&n=1&mkt=…`，`parseBingWallpaperPayload()` 解析 `images[0].url / urlbase` 并统一 HTTPS；`localDateStamp()` 按本地日期缓存到 `localStorage['inewtab.bingWallpaper.v1']`，`fetchBingWallpaperToday()` 当天已缓存不发请求、失败保留旧缓存 / `assets/wallpapers/galaxy.jpg` 兜底，`refreshBingWallpaper()` 刷新缩略图并在选中每日必应时同步首页背景与 `#bgPreviewImage` 预览；初始化与点击每日必应时触发；壁纸块新增「每日更新」角标（`.wallpaper-tile.is-daily`）。
+- 自定义壁纸改为弹窗：原内联 `.custom-wall-panel` 从背景显示卡片移出，迁入 `#customWallModal`（复用 `.link-editor.cat-mini-modal` 弹窗样式，含 `#customWallBackdrop`、`#customWallClose`、`#customWallCancelBtn`）；点击「自定义壁纸」磁贴或 `customWallRow` 的「更换」调用 `openCustomWallModal()`；上传本地图片或应用图片链接成功后自动关闭弹窗；支持 Esc（`handleAppModalEscape`）、点击遮罩、关闭按钮关闭；关闭设置中心时一并收起。
+- 验证：无头 Chromium 实测必应接口返回与缓存一致（当日 `OHR.GwaliorTemple…`）、磁贴顺序与缩略图正确、选中每日必应后 `#bgPreviewImage` 与激活背景层均为当日壁纸、自定义壁纸弹窗开关 / 非法链接标红 / 链接应用 / 加载本地文件 / 更换按钮 / 遮罩关闭均正常、旧 `galaxy` 迁移到每日必应、0 JS 异常。
+
+## v1.9.54
+
+- 所有拖动排序场景（首页磁贴编辑模式拖动、设置中心网站管理列表行拖动、外观设置搜索引擎列表拖动）加入换位与落位特效：
+  - 换位：`cancelSortFlips()/snapshotSortRects()/animateSortFlip()` 在每次插入导致顺序变化时用 FLIP（`translate` 旧位置 → 0，260ms `cubic-bezier(0.2, 0.8, 0.2, 1)`，WAAPI id `sortFlip`）让被挤动 / 换位元素平滑滑到新位置；磁贴换位时图标弹跳高亮（`.is-swapping` / `tileSwapBump`）、原槽位脉冲（`tileSlotPulse`）；搜索引擎行换位时蓝色光环脉冲（`.is-swapping` / `engineSwapPulse`）；网站管理表格行换位时整行蓝色波纹（`flashNavRow()` WAAPI `rowFlash`）。
+  - 落位：松手后目标元素播放落位特效——磁贴 `.is-dropped` / `tileDropLand`（放大回弹 + 蓝色光环）；搜索引擎行 `.is-dropped` / `engineDropLand`（缩放回弹 + 边框/背景高亮）；网站管理行 `flashNavRow(..., 'drop')`（更强蓝色波纹 + 轻微上浮回弹 `rowDropBounce`）。提交排序并重渲染后通过 `pulseTileLanding()` / `pulseEngineRowDrop()` / `pulseNavRowDrop()` 在新节点上补播；未改变顺序时原地播放；`prefers-reduced-motion` 下跳过。
+
+## v1.9.53
+
+- 首页 `.grid-area` 所在磁贴面板（`.nav-body`）展开 / 收起动画默认总时长由 0.8 秒改为 **0.5 秒**（先快后慢 `cubic-bezier(0.25, 0.46, 0.45, 0.94)`，分页点 `.pager` 同步改用 CSS 变量 `--nav-anim`，默认 0.5s）。
+- 外观设置卡片顺序调整：搜索引擎卡片移至页面布局之上（顺序为 网站 Logo → 搜索引擎 → 页面布局 → 背景显示），标题「搜索引擎设置」改为「搜索引擎」。
+- 外观设置 → 页面布局新增「展开 / 收起动画时长」数字输入框（`#navAnimInput`，单位秒，范围 0.1–3，步进 0.1，默认 0.5），对应 `uiSettings.navAnimSec`（`normalizeUi` 限幅并保留 1 位小数）；`navAnimMs()` 供 `revealNavBody()` / `hideNavBody()` 的 WAAPI 使用，`applyNavAnimDuration()` 同步 `--nav-anim`；输入非法数值时标红，失焦 / 变更时恢复原值；「恢复默认外观」回到 0.5 秒。
+
+## v1.9.52
+
+- 所有页面禁止双击 / 多击鼠标选中元素：`body` 全局 `user-select: none`（输入框与可编辑区保留 `text`），并在 `document` 捕获阶段拦截 `mousedown`（`event.button === 0 && event.detail > 1`）时 `preventDefault()`，覆盖首页、设置中心、弹窗、锁屏与沉浸时钟；输入框内双击同样不再选中文字，但可正常输入与拖选。
+
+## v1.9.51
+
+- 设置中心小标题（`.admin-content .panel-heading h3`、`.admin-content .section-head h3`，如「网站 Logo」「页面布局」「时钟」等）前添加伪元素蓝色竖条（`::before`，宽 2px、高 1em 与字体高度一致、`#2f78ff`），标题文字同步改为蓝色 `#2f78ff`；`.admin-top` 顶栏文字样式不变。
+
+## v1.9.50
+
+- 设置中心「网站管理」工具栏移除「编辑导航」按钮（含其 DOM、`els.navEditModeBtn` 引用与点击事件）；进入编辑模式仍可通过页面右键菜单「编辑导航」、右击磁贴或空白处长按右键约 0.6 秒。
+
+## v1.9.49（2026-12-28）
+
+**移除背景模糊与聚焦透明度调节；聚焦后遮罩浓度 / 模糊改为同一行数字输入框；搜索框聚焦时背景放大 1.2 倍。**
+
+### 变更
+- `newtab.html`：背景显示移除「聚焦背景透明度」（`#focusRange` / `#focusValue`）与「背景模糊」（`#blurRange` / `#blurValue`）滑块，保留「遮罩浓度」10 档滑块；新增 `.bg-focus-settings` 同一行两个数字输入框：`#focusOverlayInput`（聚焦后遮罩浓度，0–100%，默认 10）与 `#focusBlurInput`（聚焦后背景模糊，0–20px，默认 2），附说明文案。
+- `css/newtab.css`：
+  - 根变量改为 `--focus-overlay: 0.1` 与 `--focus-blur: 2px`（移除 `--bg-blur` / `--focus-alpha`）。
+  - `.bg-layer` 普通状态固定 `filter: blur(0px) saturate(1.05)`、`transform: scale(1.02)`；`body.search-focus .bg-layer` 为 `filter: blur(var(--focus-blur, 2px)) saturate(1.05)`、`transform: scale(1.2)`，并给 `filter` / `transform` 增加平滑过渡。
+  - `.focus-veil` 聚焦态透明度改用 `var(--focus-overlay, 0.1)`；背景预览同步模拟聚焦态（图片放大 1.2 倍、模糊 `--focus-blur`、聚焦遮罩 `--focus-overlay`）。
+  - 新增 `.bg-focus-settings` / `.bg-focus-field` / `.bg-focus-input` 等一行两列数字输入框样式。
+- `js/newtab.js`：
+  - `DEFAULT_UI` 移除 `blur`、`focusTransparency`，新增 `focusOverlay: 10`、`focusBlur: 2`；`normalizeUi()` 忽略旧字段并对新字段做 0–100 / 0–20 范围校验与默认值回退。
+  - `STEPPED_RANGES` 仅保留 `overlayRange`；`applyOverlayAndBlur()` 写入 `--overlay`、`--focus-overlay`、`--focus-blur`；新增 `syncBackgroundFocusControls()` 与 `setBackgroundFocusValue()`（输入时即时生效并防抖保存，非法值标红并在失焦 / 变更提交时恢复原值）；`renderAppearanceControls()` 与 `bindAppearanceEvents()` 接入两个新输入框。
+- 同步更新 README 与版本号至 `1.9.49`。
+
+### 验证
+- 无头 Chromium 14 项断言全过：旧模糊 / 聚焦透明度控件已移除且保留遮罩滑块；两个数字输入框默认 10 / 2、同一行对齐且无溢出；普通背景 `blur(0px)`、缩放 1.02、聚焦遮罩隐藏；预览模拟聚焦态（1.2 倍、2px、0.1）；点击聚焦搜索框后首页背景缩放 1.2、模糊 2px、遮罩 0.1；失焦后恢复 1.02 / 0px / 隐藏；改为 35% 与 5.5px 后预览与聚焦态同步生效；非法值 150 标红不生效并在失焦后恢复 35；刷新后 35 / 5.5 持久化；旧存储 `blur:18 / focusTransparency:0` 被忽略并回退默认 10% / 2px、原遮罩浓度 30% 保留；0 JS 异常；截图确认设置卡片与聚焦 / 失焦效果。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.49.crx/.zip（旧 1.9.48 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.48（2026-12-28）
+
+**自定义壁纸支持本地上传（含推荐尺寸提示）与图片链接；名言警句支持内容字数档位与包裹符号（默认「」）。**
+
+### 变更
+- 外观设置 → 背景显示：
+  - `newtab.html`：壁纸区新增 `.custom-wall-panel`（`#customWallPanel`）：`#uploadWallBtn` 上传本地图片按钮 + 推荐尺寸提示「推荐尺寸：1920×1080 及以上（16:9 横图效果最佳）」；`#wallpaperUrlInput` 图片链接输入框 + `#wallpaperUrlApplyBtn`「应用链接」按钮；自定义行增加 `#customWallLabel`、`#customWallStatus` 显示来源（本地图片 / 图片链接 / 未设置）。
+  - `css/newtab.css`：新增 `.custom-wall-*` 面板、上传行、尺寸提示、URL 输入行与出错高亮样式。
+  - `js/newtab.js`：新增 `normalizeWallpaperUrl()` / `isWallpaperUrl()`，`normalizeUi()` 允许 `customWallpaper` 为 `data:image/…` 或 `http(s)` 链接（非法回退 `null`）；新增 `verifyWallpaperImageUrl()`（8 秒超时、加载校验）与 `handleWallpaperUrlApply()`（校验链接、显示「应用中…」、失败标红 toast 并保留原壁纸、成功后保存并应用，支持回车）；`updateCustomWallRow()` 同步来源标签 / 状态与链接输入框；本地图片上传逻辑与压缩保持不变，`#uploadWallBtn` 与 `#replaceWallBtn` 均可触发文件选择。
+- 页面工具 → 名言警句：
+  - `newtab.html`：新增 `#homeQuoteLengthSelect`（20 / 25 / 30 / 35 / 40 字，默认 20）与 `#homeQuoteWrapSelect`（`「」` 默认 / `“”` / `『』` / 自定义）；自定义时显示 `#quoteWrapCustomRow` 及左右符号输入框 `#homeQuoteWrapOpenInput` / `#homeQuoteWrapCloseInput`（各最多 2 个字符）；首页与预览包裹符号默认改为「」并增加 ID；内容提示与占位文案改为动态。
+  - `css/newtab.css`：新增 `.quote-wrap-custom-control`、`.quote-wrap-symbol-input`、`.quote-wrap-sep` 样式。
+  - `js/newtab.js`：`quote` 偏好新增 `maxLength`（默认 20，校验为 20/25/30/35/40）、`wrapStyle`（默认 `corner`）、`wrapOpen` / `wrapClose`（默认 「 / 」）；`sanitizeQuoteList()` 按存储上限 40 字保留，`getQuoteList()` 按当前字数档位过滤自定义名言（无可用项回退内置）并缓存列表引用；`parseQuoteLines(raw, maxLength)` 按当前档位校验并提示字数；`renderQuoteCount()` 提示超出当前档位未显示的自定义句数；`renderQuoteLengthUi()` 同步选择框、占位与提示；`resolveQuoteWrap()` / `applyQuoteWrapMarks()` / `syncQuoteWrapControls()` 实现预设与自定义包裹符号并同步首页与预览；切换字数或包裹符号即时保存并在刷新后恢复。
+- 同步更新 README 与版本号至 `1.9.48`。
+
+### 验证
+- 无头 Chromium + 本地 HTTP 图片服务 24 项断言全过：自定义壁纸面板控件与推荐尺寸提示存在；非法链接 / 404 链接被拒绝并标红且不改状态；有效图片链接应用成功、状态为「当前：图片链接」、首页背景图层与预览同步、刷新后保持；本地上传后状态为「当前：本地图片」、链接输入框清空、数据以 data:image 保存；名言字数选项与默认 20、包裹符号选项与默认「」；默认首页与预览均显示「」；切换 “”、『』、自定义《》三处（首页 / 预览 / 设置）同步；25 字名言在 25 档保存成功，切到 20 档后回退内置并提示「超过 20 字未显示」、保存被拒绝并提示行号，切到 30 档恢复显示；30 字名言在 30 档保存成功；刷新后字数 / 包裹符号 / 自定义名言全部恢复；非法偏好回退默认 20 与「」；0 JS 异常。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.48.crx/.zip（旧 1.9.47 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.47（2026-12-27）
+
+**名言复制 tooltip 改为悬停立即显示，并移除「点击换一句」提示。**
+
+### 变更
+- `js/newtab.js`：
+  - 删除 `QUOTE_COPY_TIP_DELAY_MS`、`showTimer` 及未使用的 `clearQuoteCopyTipTimers()`；`bindQuoteCopyTipEvents()` 的 `pointerenter` 直接调用 `showQuoteCopyTip()`，悬停即刻显示「复制」tooltip（移出后 260ms 宽限隐藏、名言与 tooltip 间移动不中断、点击复制变「已复制」等逻辑保持不变）。
+  - `applyQuoteDisplayText()` 不再设置 `title = '点击换一句'`，改为移除 `title` 属性，无障碍标签精简为「名言警句：…」/「名言警句预览：…」。
+- `newtab.html`：`#quoteWidget`、`#quoteWidgetPreview` 移除 `title="点击换一句"` 属性，悬停不再弹出浏览器原生提示。
+- `css/newtab.css`：`.quote-copy-tip` 淡入淡出时长由 0.2s 缩短为 0.16s，出现更干脆。
+- 同步更新 README 与版本号至 `1.9.47`。
+
+### 验证
+- 无头 Chromium：悬停 60ms 内 tooltip 即带 `is-visible` 且 `visibility: visible`、约 0.25 秒后完全不透明；`#quoteWidget` / `#quoteWidgetPreview` 均无 `title` 属性，页面无「点击换一句」提示；tooltip 位于名言正下方 8px 且水平居中；点击复制后 `navigator.clipboard.readText()` 等于当前名言、文案变「已复制」、约 1.8 秒后恢复「复制」；移出后延迟隐藏；点击名言仍切换下一句；0 JS 异常。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.47.crx/.zip（旧 1.9.46 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.46（2026-12-27）
+
+**首页名言警句新增悬停 1 秒复制 tooltip。**
+
+### 变更
+- `newtab.html`：右上角名言容器外包一层 `.quote-anchor`（`#quoteAnchor`），名言按钮下方新增 `<span class="quote-copy-tip" id="quoteCopyTip">复制</span>`（绝对定位于名言正下方，不影响与设置按钮的 50px 间距）。
+- `css/newtab.css`：新增 `.quote-anchor` 定位锚点与 `.quote-copy-tip` 样式（深色圆角胶囊 + 顶部小箭头，默认透明隐藏；`.is-visible` 淡入，`.is-copied` 绿色文字「已复制」）。
+- `js/newtab.js`：
+  - 新增 `QUOTE_COPY_TIP_DELAY_MS = 1000`、`QUOTE_COPY_TIP_HIDE_DELAY_MS = 260`、`QUOTE_COPY_TIP_COPIED_MS = 1800` 与 `quoteCopyTipState`。
+  - `bindQuoteCopyTipEvents()`：悬停判定绑定在 `#quoteAnchor` 上（名言与 tooltip 视为同一区域），`pointerenter` 1 秒后显示 tooltip，提前移出或从名言移到 tooltip 的间隙内有 260ms 宽限；`pointerleave` 后延迟隐藏。
+  - 点击 tooltip 调用 `copyQuoteTextToClipboard()`（优先 `navigator.clipboard.writeText()`，失败回退 `textarea + execCommand('copy')`）复制当前名言（含 API 返回的句子），成功后文字立即变为「已复制」并停留约 1.8 秒后恢复「复制」；复制失败时 toast 提示且不切换名言；点击 tooltip 不影响名言「点击换一句」。
+  - 名言文字切换时重置「已复制」文案；设置中心关闭名言显示时立即隐藏 tooltip 并清理定时器。
+- 同步更新 README 与版本号至 `1.9.46`。
+
+### 验证
+- 无头 Chromium 17 项断言全过：初始隐藏且文字「复制」、与设置按钮 50px 间距不变；悬停 500ms 未显示、约 1.3 秒后显示；tooltip 顶边距名言底边 8px 且水平居中；鼠标移到 tooltip 上保持显示；点击后文字变「已复制」且 `navigator.clipboard.readText()` 返回当前名言；点击 tooltip 不切换名言、点击名言仍切换下一句；移出后在「已复制」停留期仍可见、约 1.8 秒后隐藏并恢复「复制」；悬停 450ms 移出不显示；390×844 下 tooltip 完整位于视口内且无横向溢出；0 JS 异常；截图确认桌面「复制 / 已复制」与窄屏效果。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.46.crx/.zip（旧 1.9.45 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.45（2026-12-27）
+
+**名言警句支持填入 API 接口；计时器重置按钮新增悬浮红色背景与长按 Delete 键重置。**
+
+### 变更
+- 名言 API 接口：
+  - `newtab.html`：`#homeQuoteCard` 新增 `.quote-api-block`：启用开关 `#homeQuoteApiToggle`、接口地址 `#homeQuoteApiInput`、`#homeQuoteApiTestBtn`（保存并测试）、状态提示 `#homeQuoteApiStatus`、来源标记 `#quoteApiSourceText` 与说明文案。
+  - `css/newtab.css`：新增 `.quote-api-*` 样式（输入行、状态加载 / 成功 / 失败配色、代码片段提示等）。
+  - `js/newtab.js`：`quote` 偏好新增 `apiEnabled`（默认 `false`）、`apiUrl`（默认 `''`，仅接受 `http://` / `https://`，非法回退空），`sanitizeQuotePrefs()` 兼容旧数据；新增 `fetchQuoteFromApi()`（8 秒超时、`cache: no-store`、HTTP 错误与网络错误提示）、`quoteTextFromApiPayload()`（支持纯文本与 JSON，按 `hitokoto/quote/content/text/sentence/q/joke/data/result/results/items` 等字段递归查找，兼容嵌套与数组）、`requestQuoteFromApi()` / `ensureQuoteApiLoaded()` / `handleQuoteApiCommit()`；启用后点击首页名言、预览或「预览下一句」请求接口取新句并同步两处，失败自动回退内置 / 自定义名言并保留错误状态；切换关闭 / 清空地址 / 更换地址都会重置 API 状态并恢复本地名言。
+- 计时器：
+  - `css/newtab.css`：`.timer-action-btn.timer-reset-btn:hover:not(:disabled)` 与 `.timer-reset-btn.is-holding` 背景变为红色 `#e5484d`、白色文字、红色边框与阴影。
+  - `js/newtab.js`：全屏计时器界面内长按 `Delete` / `Backspace` 键（忽略输入框聚焦与组合键 / 自动重复）复用 `timerResetHold` 实现 1 秒长按重置，松键提前结束按逆时针退回；切换时间 / 计时器与关闭沉浸视图时取消长按控件；重置按钮提示补充 Delete 键说明。
+- 同步更新 README（名言 API、计时器重置键与快捷键表）与版本号至 `1.9.45`。
+
+### 验证
+- 无头 Chromium + 本地 HTTP 测试服务器：29 项断言全过。
+  - 名言 API：默认关闭且控件齐全；`/seq` 保存测试成功取第 1 句并同步首页 / 预览 / 持久化；点击预览取第 2 句、预览下一句取第 3 句（请求计数递增）；嵌套 JSON `data.content`、纯文本、数组 `q` 字段解析成功；HTTP 500 显示错误并回退本地且双处一致；非法 URL 拒绝且偏好不变；关闭开关恢复本地、再开启重新取句；清空地址关闭 API；刷新后启用自动取句、失败端点刷新回退本地；空 JSON 给出「未找到名言文本字段」错误。
+  - 计时器：重置按钮默认非红色，悬浮后背景 `rgb(229, 72, 77)`，移开恢复；Delete 按住 430ms 进度圈进行中且按钮变红（holding），短按 <1s 不重置且进度圈退回；按住 1s 重置为未开始 / 00:00:00；重复键不打断；Backspace 同样可重置；输入框聚焦时 Delete 不重置；鼠标长按重置仍可用。
+  - 0 JS 异常；截图确认 API 设置界面（默认 / 启用成功）与重置按钮悬浮红色状态。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.45.crx/.zip（旧 1.9.44 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.44（2026-12-27）
+
+**设置中心「页面工具 → 名言警句」新增 `.quote-widget` 效果预览，支持自定义背景颜色、边框与文字阴影。**
+
+### 变更
+- `newtab.html`：
+  - `#homeQuoteCard` 顶部新增 `.quote-preview` 预览区（`#quotePreviewStage`），内部仅放置一个复用 `.quote-widget` 样式的预览按钮 `#quoteWidgetPreview`（引号 `.quote-mark` + `#quotePreviewText`），点击预览可切换下一句。
+  - 样式设置新增：背景颜色行（开关 `#homeQuoteBgToggle`、取色器 `#homeQuoteBgInput`、色值 `#homeQuoteBgValue`）、边框行（开关 `#homeQuoteBorderToggle`、颜色 `#homeQuoteBorderInput` 与取值显示、粗细选择 `#homeQuoteBorderWidthSelect` 1–4px）、文字阴影行（`#homeQuoteShadowSelect`：无 / 轻微（默认）/ 中等 / 明显）。
+- `css/newtab.css`：
+  - `.quote-widget` 默认外观改为**无背景颜色、无边框、无毛玻璃与盒阴影**，仅保留轻微文字阴影（`--quote-text-shadow` 默认 `0 1px 8px rgba(0,0,0,0.32)`）；通过 CSS 变量 `--quote-bg`、`--quote-border-width`、`--quote-border-color`、`--quote-text-shadow` 应用自定义样式。
+  - 新增 `.quote-preview-*` 预览舞台样式（深色渐变背景便于预览白色文字，预览内 `.quote-widget` 不受首页窄屏媒体查询压缩），以及 `.quote-style-*`、`.quote-border-width` 设置行样式（关闭时颜色输入与宽度选择禁用并降低透明度）。
+- `js/newtab.js`：
+  - `quote` 偏好新增 `bgEnabled`（默认 `false`）、`bgColor`（默认 `#0b1422`）、`borderEnabled`（默认 `false`）、`borderColor`（默认 `#ffffff`）、`borderWidth`（默认 `1`，限定 1–4）、`textShadow`（默认 `soft`，可选 `none/soft/medium/strong`）；`sanitizeQuotePrefs()` 校验并回退非法值，向后兼容旧配置。
+  - 新增 `applyQuoteWidgetStyle()` 同时作用于首页 `#quoteWidget` 与预览 `#quoteWidgetPreview`；`updateQuoteText()` 同步更新两处文字、单 / 双行标记与无障碍标签；`applyQuotePrefs()` 隐藏首页时不影响预览；新增 `syncQuoteStyleControls()` 同步开关 / 颜色 / 粗细控件状态；新增各控件事件即时保存并预览。
+- 同步更新 README 与版本号至 `1.9.44`。
+
+### 验证
+- 无头 Chromium 24 项断言全过：默认无背景（`rgba(0,0,0,0)`）、无边框（`0px`）、轻阴影 `rgba(0,0,0,0.32) 0 1px 8px`、无毛玻璃 / 盒阴影；设置卡片默认控件关闭且颜色 / 粗细禁用、阴影为轻微；预览区仅含 1 个 `.quote-widget`、与首页同文同款且完整位于预览舞台内；开启背景并改为 `#ff3366`、开启边框并改为 `#00e0a0` + 3px、阴影 none/strong/medium 均同步到首页与预览；双行同步；刷新后持久恢复；点击预览与「预览下一句」两处同步切换；隐藏首页名言不影响预览；非法存储值回退默认；390×844 设置抽屉无横向溢出；0 JS 异常；截图确认默认 / 自定义设置界面。README/CHANGELOG 更新，打包 dist/iNewTab-1.9.44.crx/.zip（旧 1.9.43 已删，1.9.18_副本.zip 未动），清理临时文件与进程。
+
+---
+
+## v1.9.43（2026-12-27）
+
+**调整首页右上角名言警句容器与设置按钮的间距为 50px。**
+
+### 变更
+- `css/newtab.css`：`.topbar-right` 的 `gap` 由 `12px` 改为 `50px`；移除 `@media (max-width: 720px)` 中 `.topbar-right { gap: 8px; }` 覆盖，窄屏同样保持 50px 间距。
+- 同步更新 README 与版本号至 `1.9.43`。
+
+### 验证
+- 无头 Chromium：1440×900、1024×768、390×844 下实测 `#quoteWidget` 右边缘到 `#openDrawer` 左边缘的水平间距均为 50px；设置按钮保持右上角原位置、名言容器在其左侧；0 JS 异常。
+
+---
+
+## v1.9.42（2026-12-27）
+
+**消除磁贴面板显示 / 隐藏动画期间页面右侧出现的滚动条。**
+
+### 变更
+- `css/newtab.css`：`.stage` 新增 `overflow: clip`，裁剪 `.nav-body` 通过 `translateY` 移出视口底部时产生的可滚动溢出；面板滑动与淡入淡出动画保持不变，固定定位的 `.category-tabs` 与分页点不受影响，弹窗仍完整显示。
+- 同步更新 README 与版本号至 `1.9.42`。
+
+### 验证
+- 修复前实测 1440×900 弹出动画中 `documentElement.scrollHeight` 由 900 增至 1005、收起时增至 1278，`clientWidth` 由 1440 变为 1425（出现 15px 右侧滚动条）。
+- 修复后无头 Chromium 22 项断言全过：1440×900 / 1024×768 / 1366×650 / 390×844 四档视口下，初始、弹出中段、弹出完成、收起中段、收起完成时 `innerWidth === clientWidth`、`scrollHeight === clientHeight`、无横向溢出，分类栏始终可见；右键「添加网站」弹窗完整显示且面板保持展开；0 JS 异常；截图确认动画中段与窄屏效果。
+
+---
+
+## v1.9.41（2026-12-27）
+
+**移除首页分类栏下方滑块，并修复面板展开时右键菜单操作导致面板收起 / 重播动画的问题。**
+
+### 变更
+- `js/newtab.js` / `css/newtab.css`：
+  - 移除分类切换滑块：删除 `CATEGORY_INDICATOR_*` 常量、`positionCategoryIndicator()`、`#categoryIndicator`（`.cat-tab-indicator`）的创建与所有调用（分类选中、`resize` 重新定位等），以及对应 CSS 样式；分类激活态仅保留文字高亮。
+  - `showContextMenu()` 为右键菜单「编辑导航 / 退出编辑模式」「添加网站」按钮添加 `data-keep-nav-open` 属性；`onDocumentClickHideNavBody()` 在面板已展开时忽略这些菜单按钮上的点击，使 `enterEditMode()` 中 `revealNavBody()` 因 `navBodyOpen === true` 直接返回，不收起也不重播 0.8 秒展开动画；非编辑状态下打开添加网站弹窗后，弹窗及其遮罩内的点击同样不收起面板。
+- 同步更新 README（移除滑块描述、补充右键菜单保持面板展开说明）与版本号至 `1.9.41`。
+
+### 验证
+- 无头 Chromium：确认 DOM 中无 `#categoryIndicator` / `.cat-tab-indicator`，切换分类无滑块；面板展开时右键菜单点击「编辑导航」直接进入编辑模式（`is-editing`、编辑横幅可见、`is-open` 保持、无新增动画且无收起类）；点击「添加网站」打开弹窗期间 `#navBody` 保持 `is-open`、opacity 1、无动画，点击弹窗输入框不收起，保存后仍保持展开；点击分类栏以外空白处仍按 0.8 秒动画收起；0 JS 异常。
+
+---
+
+## v1.9.40（2026-12-27）
+
+**新增首页「名言警句」容器（设置按钮左侧），支持页面工具开关、自定义内容、txt 导入、字体大小、颜色、单/双行显示与更多实用功能。**
+
+### 变更
+- `newtab.html`：
+  - 顶栏右侧新增 `.topbar-right` 包裹 `#quoteWidget.quote-widget`（`button`，含 `.quote-mark` 引号装饰 + `#quoteText` 文字 + `.quote-mark-end`）与原有 `#openDrawer.icon-glass.open-drawer`，名言容器位于设置按钮左侧。
+  - 「页面工具」面板新增 `#homeQuoteCard` 卡片：显示开关 `#homeQuoteVisibleToggle`、字体大小 `#homeQuoteSizeInput`（0.6–1.6 rem，默认 0.95）、文字颜色 `#homeQuoteColorInput` + `#homeQuoteColorValue`、显示行数 `#homeQuoteLinesSelect`（单行 / 双行）、轮换方式 `#homeQuoteModeSelect`（每日一句 / 每次打开随机）、自定义内容 `#quoteCustomInput` 文本域与计数 `#quoteCountText`、错误提示 `#quoteManageError`、保存 `#quoteSaveBtn`、导入 `#quoteImportBtn`/`#quoteImportFile`、恢复默认 `#quoteResetBtn`、预览下一句 `#quoteNextBtn` 及字段说明。
+- `css/newtab.css`：
+  - 新增 `.topbar-right`、`.quote-widget`（毛玻璃胶囊、与齿轮按钮同高 40px、默认 0.95rem、最大宽 `min(42vw, 26em)`）、`.quote-mark`（Georgia 引号装饰）、`.quote-text`（单行 `nowrap + ellipsis`；`[data-lines="2"]` 为 `-webkit-line-clamp: 2`、`text-wrap: balance`、`max-width: 12em`）与换句淡入动画 `quoteTextIn`；宽度 ≤720px 时收紧间距、隐藏引号装饰，避免溢出。
+  - 新增页面工具「名言警句内容管理」样式（`.quote-manage-block/head/title/count/textarea/error/actions`），沿用既有表单与按钮风格。
+- `js/newtab.js`：
+  - 内置 `QUOTE_BUILTIN` 50 条名言（每条 8–20 字，含标点均 ≤20）；新增 `QUOTE_FONT_MIN/MAX/DEFAULT`、`QUOTE_MAX_LENGTH=20`、`QUOTE_MAX_COUNT=500`、`QUOTE_IMPORT_MAX_BYTES=512KB`、`QUOTE_DEFAULTS`（开启、0.95rem、`#ffffff`、单行、每日一句、空自定义）。
+  - `homeDisplayPrefs` 新增 `quote` 字段：`sanitizeQuoteColor/List/Prefs` 校验；`loadHomeDisplayPrefs()` 读取 `raw.quote`、`saveHomeDisplayPrefs()` 一并持久化。
+  - 展示逻辑：`getQuoteList()`（自定义非空用自定义，否则内置 50）、`quoteDayKey/getQuoteList/updateQuoteText()`（`mode:'next'` 切换下一句；`daily` 按日期 `hashString(dayKey) % len` 固定、跨天 `tickClock()` 自动更新；`random` 每次加载/切换模式随机且避免连续重复；`aria-label`/`title` 同步）、`applyQuotePrefs()`（应用显示开关、`fontSize`、`color`、`data-lines`）、`renderQuoteCount()`（当前内置 50 / 自定义 N 句）；`applyHomeDisplayPrefs()` 同步调用。
+  - 内容管理：`parseQuoteLines()` 统一处理 BOM/CRLF/空行/重复行/空白折叠，按 Unicode 字符计数超过 20 字报错并给出第几行与字数，最多 500 句；`handleQuoteSave()`（空内容保存 = 清空自定义回内置）、`handleQuoteImportFile()`（仅 .txt / text/plain，≤512KB，UTF-8 FileReader，成功替换自定义并回填文本域，失败保留原内容并提示）、`handleQuoteReset()`、`setQuoteFontSize()`（越界提示与失焦回填，复用时钟大小输入风格）；`bindSiteToolsEvents()` 绑定开关、字号、取色器实时应用、行数、轮换方式、保存/导入/恢复默认/预览下一句与首页名言容器点击切换；`renderHomeDisplayControls()` 同步控件与计数。
+- `README.md`：新增右上角名言警句说明、页面工具表格行、本地存储说明，版本号同步 v1.9.40。
+- 验证（无头 Chromium v130，40 项断言全过，0 JS 异常）：初始名言显示在设置按钮左侧 12px（同排垂直居中 40px 高）、宽度 179px 位于视口内且不与搜索框重叠；默认 0.95rem/白色/单行/每日一句；刷新同句、点击切换下一句并带 `is-switching` 动画、aria-label 同步；设置中心页面工具名言卡片存在且默认值一致；开关关闭立即隐藏并刷新保持、再开启恢复；字号 1.25rem→20px、非法值报错且提交时回填当前值；颜色 `#ffd166`→`rgb(255,209,102)` 与色值标签同步；双行模式 `data-lines="2"`、`white-space: normal`、`line-clamp: 2`（20 字长句实测两行高 47.5px = 2×23.76px）；轮换方式 random 持久化；自定义文本域保存去重 2 句并持久化、点击名言 / 预览下一句循环切换；超 20 字（21 字）保存报第 1 行错误且原内容不变；恰好 20 字可保存；txt 导入（BOM / CRLF / 空行 / 重复行）成功 2 句并回填文本域、首页显示新句；txt 第 2 行 21 字整份拒绝并保留原自定义；非 .txt / 空文件 / 501 行超限分别拒绝；空文本域保存与恢复默认按钮均恢复内置 50 句；刷新后字号 / 颜色 / 双行 / 自定义内容保留；1024×768 与 390×844 名言容器在视口内无横向溢出、设置卡片无横向溢出；截图确认首页默认样式、自定义金色双行长句、设置卡片与窄屏效果。
+- 打包 `dist/iNewTab-1.9.40.crx` / `.zip`，删除旧 1.9.39 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.39（2026-12-27）
+
+**分页 `.pager` 固定在 `.category-tabs` 上方 40px；磁贴面板弹出 / 收起动画统一为 0.8 秒先快后慢，首页非编辑状态点击分类栏外收起面板；收起时向下滑动并淡出。**
+
+### 变更
+- `newtab.html`：`#pager` 移入 `#categoryTabs` 内部（`<nav class="category-tabs">` 的直接子元素），`.nav-body` 仅保留 `.grid-area`（`#siteGrid`）。
+- `css/newtab.css`：`.pager` 改为相对固定分类栏的绝对定位：`position:absolute; left:50%; bottom:calc(100% + 41px); transform:translateX(-50%); height:24px; margin:0`（实测分页点底边距分类栏顶边 40px）；默认 `opacity:0; visibility:hidden; pointer-events:none`，`.pager.is-visible` 显示并带 0.8 秒同缓动淡入淡出；`body.search-focus` 隐藏列表加入 `.pager`；`.nav-body.is-closing { pointer-events:none }`；移除矮屏中旧 `.pager` 上下边距规则。
+- `js/newtab.js`：
+  - 新增 `NAV_BODY_ANIM_MS = 800`、`NAV_BODY_EASE = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'`（先快后慢，约 0.4 秒时进度 0.75）；`revealNavBody()` 弹出改 0.8 秒并给 `.pager` 加 `is-visible`；新增 `hideNavBody()` 向下滑向可视底部 + 透明度 1→0（0.8 秒同缓动，`fill:'forwards'` 防止结束到下一帧间闪回，结束移除 `is-open/is-closing` 后 `cancel()` 清理），立即移除 `.pager.is-visible` 与 `aria-hidden="true"`。
+  - 新增 `onDocumentClickHideNavBody(event)` 并在 `init()` 以捕获阶段绑定 `document.addEventListener('click', ..., true)`：`editMode` 或面板未展开时忽略；`event.target.closest('.category-tabs')`（含其中分页点）不收起；其余点击调用 `hideNavBody()`。
+  - `buildCategoryTabs()` 用 `replaceChildren(frag, els.pager)` 保留分页容器；`renderEmptyHomeCategories()` 用 `replaceChildren(els.pager)` 保留分页容器。
+  - `categoryTabsBottomReserve()` 改为「分类栏高度 + bottom + 40px + 分页点高度 24px + 12px 留白」，`estimateAutoRows()` / `layoutGrid()` 移除原 `pagerBlock` 重复扣减并直接按该预留计算，确保磁贴底边不压住分页点。
+- `README.md`：导航说明同步 0.8 秒先快后慢弹出 / 收起、点击分类栏外收起（编辑模式除外）、分页点固定在分类栏上方 40px，版本号 v1.9.39。
+- 验证（无头 Chromium v130，40 项断言全过，0 JS 异常）：`.pager` 为 `#categoryTabs` 子节点（不在 `.nav-body` 内）、`position:absolute`，分页点底边与分类栏顶边差恒为 40px、水平居中、高 24px（1440×900、1024×768、1366×650、390×844 均 40.0）；初始 `.pager` 隐藏，展开后 `is-visible` 淡入；弹出动画单条 800ms `cubic-bezier(0.25, 0.46, 0.45, 0.94)`，约 0.4 秒时 `progress≈0.75`（先快后慢），结束落位顶部差 90px、`opacity=1/transform=none`；首页点击分类栏外（`body`、搜索框）触发 800ms 下移淡出（约 0.4 秒时 `progress≈0.79`、opacity≈0.21；结束时 `is-open/is-closing` 清除、`visibility:hidden/opacity:0`），分页点同时淡出并在 0.8 秒后隐藏；点击分类标签与分页点（含多页分类点切换第 2 页）不收起且分页点位置不变；编辑模式下点击分类栏外不收起，退出编辑模式后点击恢复收起；搜索聚焦隐藏分页点与面板、失焦保持隐藏；`prefers-reduced-motion` 下即时显示 / 隐藏无动画；四档视口下网格底边不高于分页点顶边、无横向溢出。
+- 打包 `dist/iNewTab-1.9.39.crx` / `.zip`，删除旧 1.9.38 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.38（2026-12-27）
+
+**首页外观调整：`.nav-body` 默认隐藏，仅 `.category-tabs` 固定在浏览器可视页面最底部；点击分类后 `.nav-body` 从底部弹出（1 秒动画），最终顶部距 `.search-shell` 下边框 90px；移除首页两侧翻面按钮。**
+
+### 变更
+- `newtab.html`：`.category-tabs` 移出 `.nav-body`，成为 `.hero` 的兄弟节点、位于 `main.stage` 内；`#navBody`（`class="nav-body"`）改为仅包裹 `.grid-area`（`#siteGrid`）与分页 `#pager`，新增 `id="navBody"` 与 `aria-hidden="true"`；删除两侧 `#prevCategory` / `#nextCategory`（`.page-arrow prev/next`）按钮。
+- `css/newtab.css`：
+  - `.nav-body` 默认 `opacity:0; visibility:hidden; pointer-events:none; margin-top:90px`（顶部距搜索框下边框 90px），`.nav-body.is-open` 恢复可见可点；`grid-area` 去 `margin-top`，网格顶端与 `.nav-body` 顶端对齐。
+  - `.category-tabs` 改为 `position:fixed; left:50%; bottom:24px; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px)` 固定在最底部（≤720px 矮屏 `bottom:16px`）；`body.search-focus` 隐藏对象改为 `.category-tabs / .nav-body / .edit-banner`；新增 `body.is-loading .category-tabs { opacity:0 }`；移除 `.nav-body` 的 base opacity 过渡避免与 1 秒弹出动画冲突；删除全部 `.page-arrow` 样式与响应式 `.category-tabs` / `.grid-area` 旧边距。
+- `js/newtab.js`：
+  - 新增 `NAV_BODY_REVEAL_MS = 1000`、`navBodyOpen`、`navBodyAnimation`、`els.navBody`；新增 `revealNavBody()`：首次调用加 `.is-open`、`aria-hidden="false"`，以 `element.animate` 从可视底部（`translateY(innerHeight - rect.top + 16)`、`opacity:0`）上移到落位并用 1 秒 `cubic-bezier(0.25, 0.46, 0.45, 0.94)` 缓动，结束清除动画引用；`prefers-reduced-motion` 直接显示。
+  - `selectCategory(..., { reveal })`：点击分类标签、分类键盘方向键（`onCategoryTabKeydown`）、`stepCategory`（首页 `←`/`→` 与滚轮 / 触摸板）以及密码分类解锁成功均带 `reveal:true`；`enterEditMode()` 与 `afterNavMutation()`（抽屉未打开时）自动展开；已展开后切换分类不重播动画；`init()` 初始保持隐藏。
+  - 新增 `categoryTabsBottomReserve()`（分类栏高度 + `bottom` + 16px 留白），`estimateAutoRows()` / `layoutGrid()` 的底部预留取 `max(stagePadBottom, reserve)`，避免分页点与固定分类栏重叠（390px 窄屏分类栏换行同样不遮挡）。
+  - 移除两侧翻面按钮全部相关代码：`els.prevCategory/nextCategory`、`updateArrowsVisibility()`、`bindNavigationEvents()` 中按钮点击 / 鼠标靠近边缘显隐 / `mouseenter` / `mouseleave` 监听、`openDrawer()` 与 `renderEmptyHomeCategories()` 中的调用、`onDocumentClickExitEdit` 选择器中的 `.page-arrow`。
+- `README.md`：导航与分类说明更新默认隐藏 / 底部分类栏 / 1 秒弹出 / 90px 落位与翻面按钮移除，版本号同步 v1.9.38。
+- 验证（无头 Chromium v130，41 项断言全过，0 JS 异常）：初始 `.nav-body` `visibility:hidden/opacity:0`、`aria-hidden=true`，`.category-tabs` 固定可视底部 24px（≤720px 为 16px）水平居中且无溢出，`nav-body` 顶端与 `.search-shell` 下边框差恒为 90px（1440×900、1024×768、1366×650、390×844 实测 90.0）；`grid`/`pager` 位于 `nav-body` 内；`.page-arrow`、`#prevCategory`、`#nextCategory` 数量为 0；点击分类后仅 1 个 1000ms 动画，30ms 时面板仍在视口底部以下、约 490ms 时位于起点与终点之间（top≈377.5、opacity≈0.74）、约 1 秒后落位 opacity=1/transform=none、动画清空，顶部差 90px；已展开后切换分类不重播；搜索聚焦隐藏 / 失焦恢复展开态；三档桌面视口与 390×844 下分页点均在分类栏上方、无横向溢出；刷新后重新隐藏；滚轮 / 键盘 `→` / 右键菜单进入编辑模式均触发 1 秒弹出并落位 90px；截图确认初始（仅底部分类栏）、动画中、落位后与窄屏形态。
+- 打包 `dist/iNewTab-1.9.38.crx` / `.zip`，删除旧 1.9.37 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.37（2026-12-27）
+
+**计时器「重置」长按时间由 2 秒改为 1 秒。**
+
+### 变更
+- `js/newtab.js`：`TIMER_RESET_HOLD_MS` 由 `2000` 改为 `1000`（暂停长按保持 1 秒不变）；相关注释同步为「长按 1 秒生效」。
+- `newtab.html`：`#timerResetBtn` 的 `title` / `aria-label` 改为「长按 1 秒重置计时器」，设置中心快捷键说明改为「重置需长按 1 秒（红色进度圈）」。
+- `css/newtab.css`：长按按钮注释改为「重置 1 秒 / 暂停 1 秒」；进度圈仍由 JS 按按钮时长驱动，无需改动画。
+- `README.md`：计时器说明、设置中心说明与版本号同步为 1 秒 / v1.9.37。
+- 验证（无头 Chromium v130，15 项断言全过，0 JS 异常）：重置按钮文案为 1 秒；开始计时后长按 400ms 松手不重置且继续计时；长按 1150ms（约 1 秒）即归零回到「未开始」、数字 `00:00:00`、长按态清除；800ms 不足 1 秒不重置且按住期间进度圈可见（进度约 0.75）；1080ms 触发重置；暂停长按仍为 1 秒，暂停后长按重置回 idle。
+- 打包 `dist/iNewTab-1.9.37.crx` / `.zip`，删除旧 1.9.36 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.36（2026-12-26）
+
+**优化站点图标链接显示：编辑站点时不再把图标地址回显为 `data:image/svg+xml;base64,…` 长串。**
+
+### 变更
+- `js/newtab.js`：
+  - 新增 `EDITOR_ICON_URL_PLACEHOLDER` / `EDITOR_ICON_LOCAL_PLACEHOLDER`、`svgDataUrlToCode()`（`data:image/svg+xml`（base64 或 URL 编码，支持中文 UTF-8）解码回 SVG 代码，仅 `<svg` 结构有效时才回显，换行折叠为空格）、`editorIconSourceText()`（https 地址原样回显；本地 SVG 图标回显 SVG 代码；本地位图返回空串）、`syncEditorIconSourcePlaceholder()`（本地位图不回显时输入框 placeholder 改为「当前为本地图标，可上传新图标、填入 https:// 地址或粘贴 SVG 代码替换」，其余恢复默认）。
+  - `openLinkEditor()` 图标地址输入框由直接写入 `found.link.icon`（含 `data:` 长串）改为 `editorIconSourceText()`；`setEditorIcon()` 同步 placeholder；`handleEditorIconUrlApply()` 应用成功后输入框统一回显 `editorIconSourceText(value)`（粘贴 SVG 代码或 `data:image/svg+xml;base64,…` 均显示为可读 SVG 代码，粘贴本地位图 data URL 则清空并显示本地图标提示），校验错误文案改为「仅支持 https:// 图片地址或 SVG 代码」；仍兼容粘贴 `data:` 地址作为输入，只是不再回显 base64。
+- `newtab.html`：`#linkIconUrlInput` placeholder 去掉 `data:image/…`，字段提示同步为「支持上传 SVG、PNG、ICO、JPG、JPEG、WebP、GIF；也可填入 https:// 图标地址或粘贴 &lt;svg&gt;…&lt;/svg&gt; 代码；本地图标保存在本机，不回显 base64 长串」。
+- 验证（无头 Chromium v130，25 项断言全过，0 JS 异常）：本地 SVG 图标回显单行 SVG 代码（含中文「测」）且无 `data:image`/`base64`、预览仍为原 data URL；本地位图输入框为空 + 本地图标占位提示；远程 https 地址原样回显；粘贴 SVG 代码应用后输入框显示清洗后的 SVG 代码（`onclick` 被移除）、保存后存储仍为 `data:image/svg+xml;base64` 且重新打开回显代码；粘贴 `data:image/svg+xml;base64` 地址应用后回显 SVG 代码；上传 PNG 后输入框清空并切本地占位、预览为 `data:image/png;base64`；清除图标后恢复默认占位；无效地址错误文案更新；编辑弹窗内不再出现 `data:image` 文案；刷新后自定义站点渲染正常；截图确认 SVG 代码与本地图标占位两种形态。
+- 打包 `dist/iNewTab-1.9.36.crx` / `.zip`，删除旧 1.9.35 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.35（2026-12-25）
+
+**首页编辑模式删除网站免确认窗口由 10 分钟调整为 5 分钟。**
+
+### 变更
+- `js/newtab.js`：`NAV_DELETE_CONFIRM_WINDOW_MS` 由 `10 * 60 * 1000` 改为 `5 * 60 * 1000`；相关注释同步。
+- `newtab.html` / `README.md`：编辑模式横幅、删除确认弹窗说明与 README 文案统一改为「确认删除后 5 分钟内再次删除网站将不再弹出确认提示」。
+- 验证（无头 Chromium v130，18 项断言全过）：4 分 59 秒内再次删除免确认直接生效；5 分 01 秒后重新弹出确认并更新时间戳；首次确认、取消 / `Esc` / 遮罩、编辑弹窗删除、设置中心直删等回归均通过；0 JS 异常。
+- 打包 `dist/iNewTab-1.9.35.crx` / `.zip`，删除旧 1.9.34 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.34（2026-12-25）
+
+**首页编辑模式删除网站新增确认提示；确认后 10 分钟内再次删除免确认。**
+
+### 变更
+- `newtab.html` / `css/newtab.css`：新增删除确认弹窗 `#navDeleteConfirmBackdrop` + `#navDeleteConfirm`（`.link-editor.nav-delete-confirm`，`role="alertdialog"`）：标题「确认删除网站」、警示文案 `#navDeleteConfirmText`（展示被删站点名称）、说明「确认删除后 10 分钟内再次删除网站将不再弹出确认提示」、取消 `#navDeleteCancelBtn` / 确认删除 `#navDeleteConfirmBtn` / 关闭与遮罩点击取消；弹窗打开时保持首页编辑模式与横幅，聚焦取消按钮；编辑模式横幅文案同步说明该规则。
+- `js/newtab.js`：
+  - 新增 `NAV_DELETE_CONFIRM_KEY = 'inewtab.navDeleteConfirmAt.v1'`、`NAV_DELETE_CONFIRM_WINDOW_MS = 10 * 60 * 1000`，`readNavDeleteConfirmAt()` / `writeNavDeleteConfirmAt()` / `hasRecentNavDeleteConfirm(now)` 读写上次确认删除时间（localStorage，失败时退回内存）；`Date.now() - confirmedAt < 10 分钟` 视为免确认窗口。
+  - `deleteLinkById(id, { skipConfirm })`：仅 `editMode` 下且不在免确认窗口内时 `await openNavDeleteConfirm(found.link)`；取消 / `Esc` / 遮罩 / 关闭均不删除，确认后执行原删除逻辑并在保存成功后记录确认时间（免确认删除不刷新时间戳）。
+  - 弹窗打开时 `onGlobalKeydown` 拦截全部按键（`Esc` 取消）并屏蔽首页快捷键；`handleAppModalEscape` / `exitEditMode` / `closeDrawer` 清理弹窗；`onDocumentClickExitEdit` 将 `#navDeleteConfirm` 视为交互区域，点击弹窗内部不退出编辑模式。
+  - 首页磁贴 ❌ 与编辑弹窗「删除该站点」入口（编辑模式下）均走确认；设置中心网站管理表格删除（非编辑模式）保持直接删除。
+- 验证（无头 Chromium v130，18 项断言全过）：首次删除弹窗展示站点名且未删除、焦点在取消；弹窗内点击不退出编辑；取消 / `Esc` / 遮罩均保留站点且不写时间戳、不退出编辑模式；确认后删除、Toast、写时间戳；10 分钟内再次删除直接生效且时间戳不变；9 分 59 秒仍免确认；10 分 01 秒后重新弹出确认且再次确认更新时间戳；编辑弹窗内删除同样确认、取消保留；设置中心表格删除仍直接执行不写时间戳；0 JS 异常；截图确认弹窗样式。
+- 打包 `dist/iNewTab-1.9.34.crx` / `.zip`，删除旧 1.9.33 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.33（2026-12-25）
+
+**移除倒计时文字下划线，保留事件名 / 剩余天数的蓝色高亮与剩 3 天内变红。**
+
+### 变更
+- `css/newtab.css`：删除 `.calendar-countdown-main .calendar-countdown-seg, .calendar-countdown-sub` 的 `text-decoration-line / thickness / offset / skip-ink` 规则，主副文案不再绘制下划线；保留 `.calendar-countdown-hl { color: #2d6eff }` 与 `.calendar-countdown.is-urgent .calendar-countdown-hl { color: #cf1f2e }`，分段结构、配色与其余文字黑色不变。
+- 验证（无头 Chromium v130）：主文案各分段与副文案 `text-decoration-line: none`，事件名 / 数字仍为蓝 `rgb(45,110,255)`、剩 3 天及以内变红 `rgb(207,31,46)`、其余保持黑 `rgb(31,31,31)`，布局不溢出；0 JS 异常；截图确认无下划线。
+- 打包 `dist/iNewTab-1.9.33.crx` / `.zip`，删除旧 1.9.32 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.32（2026-12-25）
+
+**倒计时内容增加与字体粗细相称的连续下划线；事件名与剩余天数默认蓝色，剩 3 天及以内时这两处变红。**
+
+### 变更
+- `js/newtab.js`：新增 `countdownHeadlineParts(active, isEn)` 将主文案拆为带 `hl` 标记的分段（保留原有词间空格），`countdownHeadline()` 仍拼接纯文本用于 `title` / `aria-label`；新增 `renderCountdownHeadline(parts)` 用 `<span class="calendar-countdown-seg">`（高亮段附 `.calendar-countdown-hl`）渲染主文案，`renderCalendarCountdown()` 与「暂无节日」状态均改走分段渲染：
+  - 中文未来：`距离 `/`元旦`(高亮)/` 还有 `/`7`(高亮)/` 天`；今天：`今天是 `/`事件名`(高亮)。
+  - 英文未来：`7`(高亮)/` days until `/`事件名`(高亮)；今天：`Today is `/`事件名`(高亮)。
+  - `is-urgent`（剩余 ≤ 3 天含今天）仅作用于高亮分段，不再把整条主 / 副文案改红。
+- `css/newtab.css`：
+  - `.calendar-countdown-main .calendar-countdown-seg` 与 `.calendar-countdown-sub` 统一 `text-decoration-line: underline; text-decoration-thickness: 0.1em; text-underline-offset: 0.16em; text-decoration-skip-ink: none`；`0.1em` 随字号变化（主文案 32px → 3.2px，副文案 13.68px → 1.368px），`skip-ink: none` 保证空格与字母之间的下划线连续不断。
+  - `.calendar-countdown-hl { color: #2d6eff }`（事件名与剩余天数蓝色，下划线随文字同色），`.calendar-countdown.is-urgent .calendar-countdown-hl { color: #cf1f2e }`（仅这两处变红）；非高亮文字与副文案始终 `#1f1f1f`。
+- 验证（无头 Chromium v130，16 项断言全过）：默认节日「距离 元旦 还有 7 天」分段为 `距离 |元旦| 还有 |7| 天`，事件名与 7 为蓝 `rgb(45,110,255)`、其余黑 `rgb(31,31,31)`，各分段矩形首尾相接无断点、下划线 3.2px / offset 5.12px / skip-ink none 且高亮段下划线同文字色；副文案下划线 1.368px 黑色；自定义事件 +4 天蓝色、+3 天与 +2 天事件名与数字变红且其余保持黑色、副文案保持黑色；今天（0 天）只高亮事件名变红；英文 `10 days until …` / `2 days until …` 蓝红切换正确；标题 / 无障碍文案仍为纯文本、1440×900 与 1024×768 均不溢出；截图确认连续粗下划线（含「元旦」前后空格）与蓝 / 红两态。
+- 打包 `dist/iNewTab-1.9.32.crx` / `.zip`，删除旧 1.9.31 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.31（2026-12-25）
+
+**切月翻页动画覆盖整张 `.calendar-paper` 纸页容器（含顶部装订区）。**
+
+### 变更
+- `css/newtab.css`：
+  - `.calendar-turn` 由原先只覆盖纸页内容区（`top: 3rem`）改为 `inset: 0`、`border-radius: 3px`，完全贴合 `.calendar-paper` 容器尺寸，翻页折线从整张纸页的四个角起止；`.calendar-rings`（`z-index: 3`）仍位于遮罩（`z-index: 2`）上方，金属线圈不会被翻页纸层压住。
+  - `.calendar-turn-clone` 由 `inset: 0` 改为 `top: 3rem; left: 0; right: 0; bottom: 0`，克隆的 `.calendar-sheet` 内容与 DOM 中真实纸页保持相同偏移、宽度、高度与内边距（实测与真实 `.calendar-sheet` 矩形完全一致）。
+  - `.calendar-turn-old::before` / `.calendar-turn-under::before` 补齐纸页顶部 14px 装订边条渐变与阴影，随折线裁剪 / 覆盖，避免动画起止时顶边闪烁。
+- 验证（无头 Chromium v130）：遮罩矩形与 `#calendarPaper` 位置尺寸逐像素一致（720×579，含顶部 48px 装订区），克隆内容与真实 `.calendar-sheet` 矩形一致；`prev` / `next` 两方向均验证，圆角 3px、层级 2 < 线圈 3、顶边条存在；方向、递增 / 递减折线、快速连点单遮罩、切语言 / 关界面清理回归通过，0 JS 异常；受控逐帧截图确认翻页覆盖整张纸页（含装订区）且线圈保持在最上方。
+- 打包 `dist/iNewTab-1.9.31.crx` / `.zip`，删除旧 1.9.30 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.30（2026-12-25）
+
+**全屏日历切月翻页动画按方向区分：返回上一个月时由左上角纸张向右下角覆盖。**
+
+### 变更
+- `js/newtab.js`：
+  - 拆分出 `cloneCalendarSheet({ keepTodayVisible })` 复用纸页克隆（剥离 id、`inert`、按钮 `tabindex`、可选保留「今天」按钮显隐）；`captureCalendarPageSnapshot()` 改为调用它。
+  - `startCalendarPageTurn(snapshot, direction = 'next')`：
+    - `next`（下个月）：沿用旧页从右下角揭起，折线 `x+y=T` 由 `W+H` 递减到 `0`，T 为 `S0 * (1 - p)`。
+    - `prev`（上个月）：覆盖层改为**重绘后的新页克隆**（覆盖区 `x+y<=T`，保留「今天」按钮状态避免闪烁），并在其下方增加 `.calendar-turn-under` 承载重绘前的当前页快照（未覆盖区 `x+y>=T`），折线由 `0` 递增到 `W+H`，T 为 `S0 * p`；折起纸背 `.calendar-turn-flap` 与投影沿用同一几何，动画结束移除遮罩后与 DOM 新页无缝衔接；遮罩带 `data-direction="prev|next"` 与 `.is-prev` 类。
+  - 方向判定：`shiftCalendarMonth(delta)` 按 `delta < 0 ? 'prev' : 'next'`（上月按钮、`↑` / `←` 均为 `prev`）；`goToCalendarToday()` 比较目标月与当前浏览月，从未来月回今天为 `prev`、从过去月回今天为 `next`；`confirmCalendarJump()` 按跳转目标月早晚选择 `prev` / `next`。
+- `css/newtab.css`：新增 `.calendar-turn-under`（纸页纹理、默认 `display:none`，仅 `.calendar-turn.is-prev` 下显示并参与裁剪）；`.is-prev` 层叠顺序调整为 under(2) < shadow(3) < old/覆盖页(4) < flap(6)，保证投影落在被覆盖页上、覆盖页压在其上。
+- 验证（无头 Chromium v130）：76 项断言全过——上月按钮 / 左方向键 / 从未来月点「今天」/ 跳转到更早月份均为 `prev`，折线从左上（fold≈0）单调递增到右下（>850）；下月按钮 / 下方向键 / 从过去月点「今天」/ 跳转到更晚月份均为 `next`，折线反向递减；`prev` 覆盖层文本为新月份、底层文本为被覆盖月份、层级正确（2<3<4<6）；快速连点仅保留一层遮罩、切换语言 / 关闭日历 / 重新打开无残留、中英文均正确、0 JS 异常。受控逐帧截图确认左上角起卷 → 斜向覆盖 → 落定新页的过程。
+- 打包 `dist/iNewTab-1.9.30.crx` / `.zip`，删除旧 1.9.29 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.29（2026-12-25）
+
+**首页搜索框改为绿色主题、切换引擎显示网站图标；重做搜索引擎设置（添加 / 修改弹窗、图标支持、拖动排序同步首页）。**
+
+### 变更
+- **首页搜索框绿色主题（`css/newtab.css`）**：`.search-box` 边框 `#36c97b`、聚焦 `#169a52` + 绿色光晕、输入光标 `#1fae60`、清除按钮绿色系、切换按钮悬停与焦点绿色、引擎菜单 / 搜索建议悬停淡绿、预览搜索条绿色边框；`.search-submit` 改为 `background-color: #1fae60` + `linear-gradient(180deg,#35c978,#1ea85c)`，`:hover` 变暗为 `#178f4e` + `linear-gradient(180deg,#2ab96c,#16894a)`（实测默认 `rgb(31,174,96)` → 悬停 `rgb(23,143,78)`）。
+- **搜索切换按钮显示图标（`assets/icons/engines/bing.svg|google.svg|baidu.svg`、`js/newtab.js`）**：内置引擎新增 `icon` 资源路径；`setEngineGlyphContent()` 统一渲染图标：图片地址用 `<img>`、SVG 代码用内联 `<svg>`（`createSanitizedSvgNode()` 移除 script / 事件属性），无图标回退首字标识；覆盖首页切换按钮、`#bgPreviewGlyph`、下拉选项、设置列表、搜索建议图标。`.engine-glyph.has-icon` 等样式将圆形徽标改白底并居中显示图标。
+- **搜索引擎设置重做（`newtab.html` / `css/newtab.css` / `js/newtab.js`）**：
+  - 移除原 `engineSelect` 的 `.setting-line` 容器、内联添加表单与 `engineAdd*` 元素；搜索卡片新增右上角「添加」按钮、列表带左侧拖拽手柄，行内保留「设为默认 / 删除」。点击整行（或键盘 Enter / 空格）打开修改弹窗。
+  - 新增 `#engineEditModal`：添加 / 修改共用，字段名称（≤16）、网址（http(s)，`%s` 可省略自动末尾拼接）、图标（`<textarea>` + 实时圆形预览）。图标允许 `.ico/.png/.jpg/.jpeg/.svg` 图片地址（`http(s)` 或扩展内相对路径）或完整 `<svg>…</svg>` 代码；拒绝 `data:` 与其它格式；**原样保存并直接按地址显示，不转换为 data URL**。内置图标路径可直接修改 / 清空恢复默认。
+  - 数据模型：`ui.engineOverrides`（内置引擎名称 / 图标 / 网址覆盖，`normalizeEngineOverride`）、`ui.engineOrder`（顺序）；`engineListFrom(custom, removed, overrides, order)` 统一合并；新增/修改/删除、`normalizeUi`、`resetAppearance` 均保持；`Esc` / 遮罩 / 关闭按钮关闭弹窗并阻止拖拽中 Esc 误触。
+  - **拖动排序**：`.engine-drag-handle` 按下后真实指针拖动（`onEngineDragPointerDown/Move/Up/Cancel`、`reorderEngineRowAtPoint`），拖动中 `.is-dragging` + `body.is-engine-dragging`，松手写入 `ui.engineOrder`、`buildEngineMenu()` 重建首页下拉、`persistUiNow()` 持久化并 Toast；拖动结束抑制误触编辑弹窗；页面刷新、恢复默认外观均保持顺序。
+  - 网址规范化放宽 `%s` 非必需（内置引擎即为末尾拼接形式），修复修改内置引擎原名/网址无法保存的问题；自定义引擎继续支持 20 个上限、同名拦截、至少保留 1 个。
+- **验证（无头 Chromium v130）**：主题 / 弹窗 / 校验 26 项、真实鼠标拖拽 / 持久化 / 恢复默认 13 项、当前默认引擎修改联动 2 项，共 41 项断言全过；1024×768 与 600×700 下卡片与弹窗无横向溢出；截图确认绿色搜索框、引擎网站图标、设置列表、添加 / 修改弹窗与拖拽排序；0 JS 异常。
+- 打包 `dist/iNewTab-1.9.29.crx` / `.zip`，删除旧 1.9.28 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.28（2026-12-25）
+
+**移除倒计时加号圆标；倒计时文字默认黑色，展示事件剩余 3 天及以内自动变红。**
+
+### 变更
+- `newtab.html`：删除 `.calendar-countdown-add`（含内部加号 SVG）整个节点，顶部 `.calendar-countdown` 内仅剩 `.calendar-countdown-body`（主文案 / 副文案）。
+- `css/newtab.css`：删除 `.calendar-countdown-add` / `.calendar-countdown-add svg` 规则；`.calendar-countdown` 去掉 `gap` 并改为左右对称 `padding: 0.625rem 1.5rem`；`.calendar-countdown-main` 与 `.calendar-countdown-sub` 默认 `#1f1f1f`（实测 `rgb(31, 31, 31)`），新增 `.calendar-countdown.is-urgent .calendar-countdown-main, .calendar-countdown.is-urgent .calendar-countdown-sub { color: #cf1f2e }`（实测 `rgb(207, 31, 46)`），无颜色过渡保证切换即时。
+- `js/newtab.js`：新增 `CALENDAR_COUNTDOWN_URGENT_DAYS = 3`；`renderCalendarCountdown()` 对当前展示事件（自定义事件或回落节日）按 `active.days <= 3`（含 0 天今天）切换 `.calendar-countdown.is-urgent`，无事件时同时移除 `is-urgent`；跨天 tick、手动选择、增删改、恢复默认、切换语言都会经该函数即时更新颜色。
+- 验证（无头 Chromium v130，11 项断言全过）：无标签 / 无加号 / 无 SVG 且仅 1 个子元素；左右内边距对称 24px、内容不截断；今天 0 天、剩 2 天、剩 3 天红色（主副均 `rgb(207,31,46)`）；剩 4 天、剩 10 天黑色（主副均 `rgb(31,31,31)`）；取消手动选择回默认按当前事件重新判定；中英文切换后颜色与布局正常；截图确认黑色 / 红色两态。
+- 打包 `dist/iNewTab-1.9.28.crx` / `.zip`，删除旧 1.9.27 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.27（2026-12-25）
+
+**顶部倒计时移除「倒计时」标签，倒计时内容整体改为红色。**
+
+### 变更
+- `newtab.html`：移除顶部倒计时条内的 `<span class="calendar-countdown-tag" id="calendarCountdownTag">倒计时</span>`，`.calendar-countdown` 仅保留 `.calendar-countdown-body`（主 / 副文案）与 `.calendar-countdown-add` 加号圆标。
+- `css/newtab.css`：删除 `.calendar-countdown-tag` 及其英文模式规则；`.calendar-countdown` 改为 `justify-content: center`、`gap: 0.75rem`、`padding: 0.625rem 1rem 0.625rem 1.5rem`（无标签后左右视觉平衡）；`.calendar-countdown-main` 颜色 `#cf1f2e`（实测 `rgb(207, 31, 46)`），`.calendar-countdown-sub` 颜色 `#d23b46`（实测 `rgb(210, 59, 70)`）。
+- `js/newtab.js`：移除 `els.calendarCountdownTag` 引用与 DOM 写入；`aria-label` 仍以「倒计时 / Countdown」开头保持无障碍语义，标题 / 提示逻辑不变。
+- 验证（无头 Chromium v130）：标签节点不存在、可见文案仅主副内容、中英文主副颜色正确、无标签后左侧内边距 24px（含 1px 边框实测 body 左缩进 25px）、内容不截断、加号与弹窗交互正常（自定义事件主副均为红色）；8 项断言全过，截图确认中英文效果。
+- 打包 `dist/iNewTab-1.9.27.crx` / `.zip`，删除旧 1.9.26 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.26（2026-12-25）
+
+**倒计时支持手动选择顶部展示事件（默认展示时间最近的一条）；过期条目置灰，满 7 天自动删除。**
+
+### 变更
+- **展示选择（`js/newtab.js` / `newtab.html` / `css/newtab.css`）**：
+  - 新增 `SELECTED_KEY = 'inewtab.calendarCountdownSelected.v1'`（localStorage 保存手动选中的倒计时 id；空 / 缺失表示自动模式）；`resolveDisplayedCountdown(today)`：手动选中且未过期优先，否则默认按日期最近（同日按 `createdAt`、`id`）选出未过期事件；`getActiveCountdown()` 改用该结果，无未过期自定义事件时仍回落到最近的中国节日。
+  - 弹窗列表每条未过期倒计时新增「展示 / 展示中」按钮（英文 `Show / Showing`，`aria-pressed`），当前展示条目整行淡红高亮 + 实心红按钮 `.is-displayed`；`selectCustomCountdown(id)` 切换手动选择，再次点击已手动选中的条目取消；列表标题右侧新增 `#countdownResetBtn`「恢复默认 / Use default」，仅在手动选择时显示，`restoreDefaultCountdownDisplay()` 清除选择并回到最近事件；选择 / 取消均有 Toast 提示并即时刷新顶部倒计时与持久化。
+  - 选中的事件被删除（`deleteCustomCountdown`）或过期（`resolveDisplayedCountdown`）时自动清除选择并回落默认；新增更近事件不抢占已手动选中的展示；中英文文案由 `syncCountdownModalLang()` 同步。
+- **过期置灰与自动清理**：
+  - `CALENDAR_COUNTDOWN_RETENTION_DAYS = 7`，新增 `pruneExpiredCountdowns(now)`：`calendarDayDiff(today, date) <= -7` 的条目自动从列表 / localStorage 删除（保存失败则回滚），并清理指向它们的手动选择；在模块启动、`renderCalendarCountdown()`（含跨天 tick）、`renderCountdownList()`、`openCountdownModal()`、`confirmCountdownAdd()` 中调用；弹窗打开期间跨天清理会同步刷新列表与编辑态。
+  - 过期未满 7 天的条目整行置灰（`.is-past` 名称与说明文字 `#9c9c9c`、浅灰底，保留编辑 / 删除，不提供「展示」按钮，仍参与 3 条列表高度与滚动条计数）。
+  - 编辑校验与自动清理边界对齐：新增仍限今天及之后；编辑已有倒计时允许保留 / 改为今天或最近 6 天内历史日期（预览显示「已过去 N 天」），过期满 7 天（`days <= -7`）在预览中标红并在保存时拒绝；`confirmCountdownAdd()` 与 `updateCountdownPreview()` 使用同一阈值 `-CALENDAR_COUNTDOWN_RETENTION_DAYS + 1`。
+- **验证（无头 Chromium v130）**：新增选择 / 恢复默认 / 持久化 / 删除清除 / 过期清理 / 边界校验 / 中英文 / 布局无溢出 29 项断言全过；v1.9.25 倒计时编辑与滚动条回归（历史日期用例改为昨天）21/21 通过；截图确认置灰、展示中高亮、恢复默认按钮与 4 条滚动条；0 JS 错误。
+- 打包 `dist/iNewTab-1.9.26.crx` / `.zip`，删除旧 1.9.25 安装包（`1.9.18_副本.zip` 未动）。
+
+## v1.9.25（2026-12-25）
+
+**日历切月新增右下角翻页动画；已添加倒计时支持点击编辑内容与日期，超过 3 条显示滚动条。**
+
+### 变更
+- **切月翻页动画（`js/newtab.js` / `css/newtab.css`）**：新增 `captureCalendarPageSnapshot()` / `startCalendarPageTurn()` / `cancelCalendarPageTurn()`，`shiftCalendarMonth()`、`goToCalendarToday()`、`confirmCalendarJump()` 在重绘前克隆旧纸页（剥离 id、`inert`、禁用交互），以 `.calendar-turn` 遮罩层播放 560ms 翻页：
+  - 几何：折线 `x+y=T`（`T` 从 `W+H` 缓动到 0，easeInOutCubic）从右下角扫向左上角；旧页被折线裁剪，被揭起的右下角区域沿折线镜像为纸背 `.calendar-turn-flap`（135° 渐变随 `--fold-pos` 同步折痕高光与暗边），折线处投影 `.calendar-turn-shadow` 落在已露出的新页上，旧页折痕侧 `.calendar-turn-shade` 补卷曲暗部；纸背滑出左上角时自然收尽并整体移除遮罩。
+  - 流畅与鲁棒：每帧仅更新 `clip-path`、`--fold-pos` 与投影透明度，rAF 驱动、首帧对齐时间戳；`renderCalendarView()` / `closeImmersionView()` / `resetImmersionDom()` 取消旧动画，快速连点切月仅保留一层遮罩；`prefers-reduced-motion` 下跳过动画；克隆层不产生重复 id、不影响 `#calendarGrid` 与按钮可访问性。
+- **倒计时编辑（`newtab.html` / `js/newtab.js` / `css/newtab.css`）**：
+  - 列表条目主体改为 `<button class="calendar-countdown-item-edit">`，整行可点击进入编辑态（`.is-editing` 高亮当前条目）；`startCountdownEdit()` 回填名称与日期、标题变「编辑倒计时 / Edit countdown」、主按钮变「保存 / Save」、显示「取消编辑 / Cancel edit」（`#countdownEditCancel`，恢复新增模式并清空表单）。
+  - `confirmCountdownAdd()` 同时处理新增与编辑：编辑保存时原地更新 `customCountdowns` 并持久化、保留原 `createdAt`、重新校验重复；新增仍限今天及之后，编辑允许保留 / 改为任意 1900–2100 有效日期（历史日期预览标注「已过去 N 天」且列表带 `is-past`）；保存失败回滚。删除正在编辑的条目自动恢复新增模式；`openCountdownModal()` / `closeCountdownModal()` 重置编辑态；中英文案随 `syncCountdownModalLang()` 同步。
+  - 列表滚动条：条目固定高 47px、间距 6px，`.calendar-countdown-list` `max-height: calc(47px * 3 + 6px * 2)`，恰好完整显示 3 条；超过 3 条溢出滚动，`::-webkit-scrollbar` / `scrollbar-width: thin` 细滚动条常显（轨道与滑块圆角灰阶样式），`overscroll-behavior: contain`。
+
+### 验证
+- 无头 Chromium v130：翻页回归 23 项、倒计时编辑/滚动条回归 21 项全过；1024×768 与 1366×650 下弹窗无溢出、翻页遮罩与纸页内容区尺寸完全一致（720×476 / 720×381，顶边 48px）；放慢 3 倍逐帧截图确认右下角揭页、纸背镜像、折痕阴影与收尽过程，0 JS 错误。
+- 打包 dist/iNewTab-1.9.25.crx / .zip，删除旧 1.9.24 安装包（dist 中用户自留 1.9.18_副本.zip 未动）。
+
+## v1.9.24（2026-12-25）
+
+**顶部倒计时高度增加一倍并同步放大字体（改用 rem），台历纸页与表格相应缩小。**
+
+### 变更（`css/newtab.css`）
+- **倒计时高度翻倍**：新增 `--cal-countdown-h: clamp(5.75rem, 7.2vw, 7rem)`（与 `--cal-topbar-size: clamp(2.875rem, 3.6vw, 3.5rem)` 完全对应 2 倍：1440 宽 103.68px、1024 宽 92px、1366 宽 98.35px）；`.calendar-countdown` 的 `min-height` 改用该变量，宽度上限改为 `min(36rem, calc(100vw - 2rem))`，内边距与圆角胶囊保持。
+- **字体放大并改用 rem**：标签 `clamp(0.75rem, 0.9vw, 0.875rem)`（原 `10.5–11.5px`）、主文案 `clamp(1.0625rem, 1.55vw, 1.375rem)`（原 `12–15px`，1440 宽为 22px = 1.375rem）、副文案 `clamp(0.75rem, 0.95vw, 0.875rem)`（原 `10–11.5px`）；加号圆标 2rem、图标 0.875rem；`--cal-topbar-top` / `--cal-nav-gap` / `--cal-nav-reserve` 等同步改为 rem。
+- **台历缩小**：新增 `--cal-paper-w: 45rem`（720px，原 760px）；`--cal-row-h: clamp(3.625rem, 8vh, 4.3125rem)`（58–69px，原上限 84px；矮屏媒体查询覆盖为 `clamp(2.8125rem, 7vh, 3.75rem)`）；`--cal-month-size: clamp(2.25rem, 5.3vw, 3.625rem)`（原上限 66px）；月份标签 `clamp(0.9375rem, 2.1vw, 1.375rem)`、星期 `clamp(0.6875rem, 1.25vw, 0.875rem)`、阳历 `--cal-solar-fs: clamp(0.9375rem, 1.75vw, 1.3125rem)`、农历 `--cal-lunar-fs: clamp(0.5rem, 0.85vw, 0.6875rem)`（英文 0.75vw / 0.625rem 上限）；纸页顶部内边距 3rem、单元格内边距与月份行下间距同步收紧。矮屏（`max-height:700px` 且 `min-width:721px`）太阳历 1.125rem / 农历 0.625rem、阳历数字高度 1.3em，避免任何日期格文字被裁切。
+- **场景预留**：`.calendar-scene` 顶部内边距由 `top + --cal-topbar-size` 改为 `top + --cal-countdown-h + 1.875rem`（矮屏 +2.5rem），保证翻倍后的倒计时与台历挂环/纸页不重叠；按钮 50px 间距、末两行对齐沿用变量自动适配新行高。
+
+### 验证（无头 Chromium，22 项断言全过，0 JS / 控制台错误）
+- 1440×900：倒计时 103.68×360.46px、`min-height` = 2×按钮 51.84px；主/副/标签字号 22 / 13.68 / 12.96px；纸页 720×578.99px（旧 760×634.55）；月份 58px、行高 69px、星期 14px、阳历 21px；倒计时到挂环间距 62.76px、纸页到提示 71.36px；所有日期格无裁切。
+- 多分辨率：1024×768（92px 高，间距 35.7px）、1366×650（98.35px，16px）、1280×720（92.16px，22.13px）、1280×700（16.01px）、900×800、800×700、600×700 均满足高度=2×按钮、倒计时居中不截断、上下不重叠、无滚动条、格内不裁切，按钮仍对齐表格末两行并保持 50 / 16 / 12px 间距。
+- 回归：添加自定义倒计时「旅行出发」后主副文案完整、弹窗与持久化正常、焦点归还；英文模式 1440 / 1024 下 `10 days until 旅行出发` 不截断；按一次 Esc 待确认无滚动条、连按两次关闭焦点回日期无白框；截图确认中文 / 英文视觉比例。
+
+---
+
+## v1.9.23（2026-12-25）
+
+**调整台历「今天 / 跳转」按钮位置：`#calendarTodayBtn` 对齐表格最后一行、`#calendarJumpBtn` 对齐倒数第二行，均位于台历右侧外侧 50px，与右上角「下个月」按钮同一列。**
+
+### 变更
+- **DOM 位置**：`#calendarTodayBtn`、`#calendarJumpBtn` 从 `#calendarView`（视口绝对定位）移入 `.calendar-sheet` 末尾，`.calendar-sheet` 改为 `position: relative` 作为定位容器；弹窗、倒计时、切月与焦点逻辑不变。
+- **水平 50px、同列**：`.calendar-sheet > .calendar-today-btn { left:auto; right: calc(0px - var(--cal-nav-gap) - var(--cal-topbar-size)); }`，按钮左边缘位于台历（`calendar-sheet`）右缘外侧 `--cal-nav-gap` 处；常规宽度 50px，与 `.calendar-next-btn` 左边缘完全同列；`≤980px` 时随 `--cal-nav-gap` 同比缩小（16 / 12px）保证不出视口。
+- **行对齐**：新增 `--cal-sheet-pad-b`（sheet 底部内边距）与 `--cal-row-h`（表格行高，`clamp(50px, 8.4vh, 84px)`；`max-height:700px` 且 `min-width:721px` 时 `clamp(44px, 7.8vh, 62px)`，由 `.calendar-view` 覆盖供 `.calendar-grid` 与按钮共用）。「今天」顶边 `calc(100% - padB - (rowH + btnSize) / 2)` 使其中心对齐第 6 行中心；「跳转」顶边再减一个 `rowH`，中心对齐第 5 行中心。移除 `.calendar-jump-btn` 原先 `bottom` 偏移规则。
+- **可见性保持**：「今天」仍在非当前月份时显示（`.is-visible` 淡入），当前月份隐藏；「跳转」始终显示；英文 `Today / Go` 不变。
+
+### 验证（无头 Chromium，25 项断言全过，0 JS / 控制台错误）
+- 1440×900：切到上个月后，`today.cy - 最后一行 cy = -0.01px`、`jump.cy - 倒数第二行 cy = -0.02px`；`today.left = jump.left = next.left = 1150`，距台历右缘 50.00px；按钮间距等于行高（75.59px）不重叠；按钮均在纸页外且在视口内；场景无滚动条。
+- 1024×768 / 1366×650 / 1280×700：间距均 50.00px、对齐误差 ≤0.02px、同列在视口内、无滚动条；900×800 / 800×700 / 600×700：间距自动变为 16 / 16 / 12px，仍对齐末两行并留 12px 视口边距。
+- 回归：当前月「今天」隐藏；点击「今天」回到 2026-12 并自动隐藏；点击「跳转」打开弹窗、Esc 仅关弹窗并归还焦点无描边；倒计时弹窗正常；按一次 Esc 待确认无滚动条、连按两次关闭后焦点归还日期；英文模式文案与位置正确；截图确认 1440 / 1024 / 900 视觉。
+
+---
+
+## v1.9.22（2026-12-25）
+
+**调整切月按钮位置：与月份放在同一行，左右按钮分别距 `calendar-sheet` 容器 50px。**
+
+### 变更
+- **DOM 结构**：`#calendarPrevBtn` / `#calendarNextBtn` 从 `.calendar-topbar` 移入 `.calendar-sheet` 内新增的 `.calendar-head-row`（`按钮 + .calendar-head + 按钮`），`.calendar-topbar` 仅保留居中倒计时。
+- **同一行对齐**：`.calendar-head-row` 使用横向 flex（`align-items:center; gap:var(--cal-nav-gap)`），按钮使用 `position:static; flex:none`，不再相对视口定位；垂直中心与月份行完全一致（与月份数字中心误差约 1px）。
+- **距 sheet 容器 50px**：`.calendar-sheet` 增加 `--cal-sheet-pad-x`；`.calendar-head-row` 左右负外边距 `calc(0px - var(--cal-sheet-pad-x) - var(--cal-nav-gap) - var(--cal-topbar-size))` 向两侧展开，按钮外缘正好落在 `calendar-sheet` 外侧 `--cal-nav-gap`（默认 `50px`）处，同时 `.calendar-head` 的左右内边距补回 `sheet 内边距 + 原标题内边距`，月份 / 年月文字位置保持不变；原 `.calendar-head` 底部间距移至 `.calendar-head-row` 的 `margin-bottom`。
+- **窄屏适配**：`.calendar-paper` 宽度改为 `min(760px, 93vw, calc(100vw - 2 × reserve))`（以两个 `calc(100vw - var(--cal-nav-reserve))` 相减书写，兼容不支持乘法的 calc）；`@media (max-width: 980px)` 下 `--cal-nav-gap: clamp(8px, 2vw, 16px)`，按钮始终完整显示在视口内。
+
+### 验证（无头 Chromium，25 项断言全过，0 JS / 控制台错误）
+- 1440×900：`sheet.left - prev.right = 50.00`、`next.left - sheet.right = 50.00`；两按钮与月份数字垂直中心误差 1px；按钮为圆形、不进入纸页内容；顶部仅倒计时且中心 720，不遮挡台历；无滚动条。
+- 1024×768、1366×650、1280×700：左右间距均精确 50px，与月份同行，按钮在视口内，无滚动条（含 Esc 待确认）；1024×768 按一次 Esc 无滚动条，连按两次 Esc 关闭并归还焦点无白框。
+- 900×800 / 800×700 / 600×700：间距自动收窄为 16 / 16 / 12px，按钮距视口左右各 12px，无横向溢出，无滚动条。
+- 回归：左右按钮切月（2026-12 → 2026-11 → 2026-12）、倒计时点击弹窗与添加自定义事件持久化、T 中英切换后按钮 `title` 与倒计时文案均正常；截图确认 1440 / 1024 / 900 视觉。
+
+---
+
+## v1.9.21（2026-12-25）
+
+**全屏日历新增顶部工具条：左上「上个月」/ 右上「下个月」圆形按钮，顶部居中「倒计时」（默认最近的中国节日，点击可添加 / 删除自定义日期倒计时）。**
+
+### 变更
+- **顶部工具条**：`#calendarView` 内新增 `.calendar-topbar`（绝对定位顶部，三列网格：左 / 居中 / 右）。左右按钮 `#calendarPrevBtn` / `#calendarNextBtn` 复用「今天」按钮的圆形纸感样式（`.calendar-today-btn.calendar-nav-btn.is-visible` + 内联 SVG 箭头），点击分别调用 `shiftCalendarMonth(-1)` / `shiftCalendarMonth(1)`，中英文 `title` / `aria-label` 由 `syncCalendarTopbarLang()` 同步（`上个月 / 下个月` ↔ `Previous month / Next month`）。
+- **倒计时展示**：`#calendarCountdown`（`role=button`、`tabindex=0`）居中显示「倒计时」红色标签 + 主文案 + 副文案 + 加号圆标；默认通过 `findNearestChineseFestival()` 从今天（含当天）起逐日扫描 `getCalendarInfo()`，取最近的中国节日（元旦 / 劳动节 / 国庆节 / 清明 / 除夕 / 全部农历节日），主文案 `距离 X 还有 N 天`（当天 `今天是 X`），副文案为阳历日期，农历节日追加 `农历X月Y日`；英文模式标签 `Countdown`、节日名用 `CAL_FESTIVAL_EN`、文案 `N days until X` / `Today is X`、日期 `Jan 1, 2027`。
+- **自定义倒计时**：点击倒计时 div（或聚焦后按 `Enter` / `空格`）打开 `#countdownModal`（复用 `.calendar-jump-modal` 纸感卡片样式）：事件名称（`maxlength=24`，首尾与连续空白折叠）+ 目标日期（`min` 为今天、`max=2100-12-31`）+ 实时预览（`距离 YYYY年M月D日 还有 N 天` / `就是今天` / 过去日期红字提示）+ 已添加列表（按日期升序，显示剩余天数，过去项标注 `已过去 N 天`，每项带「删除」）。确认时校验空名称、非法 / 过去日期、重复名称+日期、上限 50 个；保存到 `localStorage['inewtab.calendarCountdowns.v1']`（`[{ id, name, date, createdAt }]`），成功 / 删除均 toast 并即时刷新顶部。
+- **展示优先级**：`getActiveCountdown()` 优先取最近一个未过去的自定义倒计时（副文案带 `· 自定义` / `· Custom`），全部过期或删除后自动回落到最近的中国节日。
+- **弹窗与键盘**：`countdownModalOpen` 在 `onGlobalKeydown()` 最前拦截——`Esc` 仅关闭弹窗，其余按键完全交给表单（输入框内 `T` / 方向键不切换语言或月份、不触发 Esc 待确认）；`Enter` 在输入框内由表单 `submit` 提交；取消 / 点击遮罩关闭；关闭后焦点归还倒计时 div 且不显示焦点描边（`.is-return-focus`）；与日期跳转弹窗互斥，关闭沉浸界面时同步关闭。`tickClock()` 跨天时自动刷新倒计时；`setCalendarLanguage()` 同步弹窗文案。
+- **布局**：`.calendar-view` 新增 `--cal-topbar-top` / `--cal-topbar-size`，`.calendar-scene` 顶部预留 `calc(top + size + 42px)`（矮屏媒体查询同步），保证顶部工具条不遮挡台历挂环且常规分辨率不产生滚动条。
+
+### 验证（无头 Chromium，52 项断言全过，0 JS / 控制台错误）
+- 1440×900：左右按钮同尺寸圆形、位于顶部两角且与倒计时顶线对齐；倒计时精确居中（中心 720）、默认 `距离 元旦 还有 7 天 / 2027年1月1日`；三元素不重叠、不遮挡台历，场景无滚动条。
+- 切月：点击左按钮 2026-12 → 2026-11（「今天」按钮出现），右按钮切回、再切跨年到 2027-01；点击「今天」回到当前月，方向键切月回归正常。
+- 弹窗与自定义：空名称、过去日期被拦截；当天事件保存为 `今天是 今天 开始`（空白折叠）；添加 +10 天 / +40 天事件按日期升序列出，顶部保持更近的 +10 天事件，重复添加被拦截；删除 +10 天后顶部自动切到 +40 天，删除全部回落到元旦；`localStorage` 持久化，刷新页面后仍显示。
+- 弹窗交互：`Esc` 只关弹窗不进入 Esc 待确认、点击遮罩关闭、`Enter` 打开；关闭后焦点归还倒计时且 `outline` 为 none，失焦后 `.is-return-focus` 移除。
+- 1024×768 与 1366×650 / 1280×700 / 1280×720 / 1440×900 布局探测：顶部三元素不重叠、居中、不遮挡台历、无滚动条（含 Esc 待确认状态）；连按两次 `Esc` 关闭后焦点回日期无白框、重新打开保留自定义事件。
+- 英文模式（`T`）：按钮 `aria`、`Countdown` 标签、`7 days until New Year's Day`、弹窗与列表标签（`Event name / Target date / Saved countdowns / Delete`）、添加 `Trip 2027` 后的 `15 days until Trip 2027 / Jan 9, 2027 · Custom` 均正确；弹窗内输入框按 `T` / 方向键不切语言或月份。截图确认中文 / 英文界面与弹窗视觉。
+
+---
+
+## v1.9.20（2026-12-24）
+
+**站点 ID 统一改为数字表示（内置站点 1–138，新增站点从当前最大数字 ID 递增）。**
+
+### 变更
+- `js/nav-data.js`：138 个内置站点 `id` 由 `common-1`、`ai-1` 等改为数字字符串 `"1"`–`"138"`（分类 ID 保持不变）；追加导出 `LEGACY_LINK_ID_MAP`（旧 ID → 新数字 ID）供历史数据迁移。
+- `normalizeNavStore()`：加载 `navCustom` 时自动迁移历史数据——`removed`、`overrides` 键、`order` 列表与 `custom[].id` 中的旧内置 ID 走 `LEGACY_LINK_ID_MAP` 映射，旧自定义 ID（`custom-*` 等非数字 ID）按当前最大数字 ID 顺序分配互不冲突的新数字 ID；重复数据仍去重。
+- 新增 `nextNumericLinkId()`：新建站点时取内置站点、自定义站点、覆盖 / 排序 / 删除记录中的最大数字 ID + 1，不再生成 `custom-xxxx-xxxx` 形式的站点 ID（自定义搜索引擎的 ID 不受影响）。
+- 设置中心「网站管理」ID 列、首页磁贴 `data-link-id`、站点编辑 / 删除 / 覆盖 / 排序 / 图标定位等全部沿用数字 ID，逻辑不变。
+
+### 验证（无头 Chromium）
+- 全新环境：网站管理表格全部 138 个站点 ID 为纯数字 `1`–`138`；新增站点保存后 ID 为 `139`，首页新磁贴 `data-link-id="139"`，刷新与重新打开设置中心保持一致；再新增第二个站点 ID 为 `140`。
+- 迁移：写入旧格式 `navCustom`（`common-13` 删除、`common-1` 改名、`order.common` 以 `common-3` 开头、`custom` 含 `custom-abc-123`），刷新后仍生效且所有站点 ID 为数字（旧自定义站点分配为 `139`）；执行一次排序保存后存储中 `removed` / `overrides` / `order` / `custom` 全部为数字 ID，再次刷新顺序与改名保持；第二次加载不会重复分配 ID。
+- 拖拽排序回归：编辑模式拖动磁贴与网站管理拖动手柄均正常保存数字 ID 顺序；0 JS / 控制台错误。
+
+---
+
+## v1.9.19（2026-12-24）
+
+**新增：首页编辑模式与设置中心「网站管理」支持拖动图标 / 行排序；添加网站弹窗提供「自动抓取」按钮。**
+
+### 变更
+- **自定义排序数据模型**：`navStore` 新增 `order: { [categoryId]: [linkId, ...] }`，`normalizeNavStore()` 校验去重，`buildNavCategories()` 合并内置 + 自定义站点后按 `order` 稳定排序（未列出的站点保持原相对顺序追加在后）；`hasNavCustomizations()` 纳入排序，恢复默认导航时一并清除。
+- **通用排序映射**：`buildReorderedCategoryIds(categoryId, oldVisibleIds, newVisibleIds)` 把「当前可见项的新顺序」映射回分类完整顺序（分页 / 筛选 / 搜索结果之外的站点位置不变）；`commitCategoryOrder()` 写入 `navStore.order`、持久化 `navCustom` 并调用 `afterNavMutation()` 刷新首页与设置中心。
+- **首页编辑模式拖拽**：`buildTile` 禁用磁贴原生拖拽；`bindSortableEvents()` 绑定指针事件（鼠标 / 触摸统一）。按住磁贴移动超过 6px 开始拖拽：生成 `.tile-drag-ghost` 悬浮副本跟随指针并放大 1.05，原磁贴 `.is-dragging` 半透明占位；`reorderTileAtPoint()` 按最近行 + 行内水平中线实时插入；松手计算新顺序并保存，拖拽后的 `click` 通过 `suppressGridClick` 拦截避免误开编辑弹窗；拖拽中按 `Esc`、窗口失焦 / 缩放 / `pointercancel` 取消并还原顺序且不退出编辑模式。编辑模式提示条文案补充「拖动图标可调整顺序」。
+- **设置中心 · 网站管理拖拽**：表格新增首列「排序」（表头 + 每行 `.nav-drag-handle` 六点手柄图标），`onTablePointerDown` / `reorderTableRowAtPoint()` 支持按住手柄上下拖动行（仅在同分类行之间交换位置），松手保存并 toast「已调整站点顺序」；空状态列 `colSpan` 改为 9。
+- **添加网站自动抓取**：`openLinkEditor()` 添加模式不再隐藏 `#linkAutoFetchBtn`（原先仅编辑已有站点显示），首页右键「添加网站」与设置中心「添加网站」均可一键抓取图标 / 名称 / 描述，抓取逻辑与提示不变。
+- 样式：`.tile-drag-ghost`、`.tile.is-dragging`、`body.is-tile-dragging`、`.nav-table .cell-sort`、`.nav-drag-handle`、`tr.is-dragging` 等。
+
+### 验证（无头 Chromium，1440×900；本地 HTTP 测试站点）
+- 首页：非编辑模式拖动不生效；右键进入编辑模式后提示条含拖动说明；拖拽第 1 个磁贴到第 3 个位置出现跟随副本 / 占位样式，松手顺序变为 `common-2, common-3, common-1…`，未误开编辑弹窗、无残留节点；`chrome.storage.local.navCustom.order.common` 已保存，刷新后顺序保持；拖拽中按 Esc 取消还原且仍处编辑模式。
+- 网站管理：表头首列为「排序」、每行有手柄；拖动同分类第一行到第二行下方后顺序互换并持久化，刷新后保持且首页同步。
+- 添加网站：首页右键「添加网站」弹窗显示「自动抓取」按钮；填入本地测试网址点击后成功抓取 `<title>` 名称、meta 描述与 SVG 图标（转为 `data:image/svg+xml;base64,…`），提示保存后生效；保存后首页出现新磁贴并带抓取图标；编辑已有站点时按钮同样可用。
+- 23 项断言全部通过，0 JS / 控制台错误；截图确认编辑模式提示、网站管理排序列与添加网站弹窗。
+
+---
+
 ## v1.9.18（2026-12-21）
 
 **日期跳转支持阳历 / 农历两种格式：弹窗内切换，农历可选年 / 月 / 日（含闰月与大小月），实时预览对应日期。**
@@ -157,15 +871,15 @@
 
 ## v1.9.9（2026-12-21）
 
-**首页顶部：移除 `.clock` 左边框，品牌区与时钟之间改用与 `.clock-divider` 同款的独立分隔线。**
+**首页顶部：移除 `.clock` 左边框，网站区与时钟之间改用与 `.clock-divider` 同款的独立分隔线。**
 
 ### 变更
-- 删除 `.clock` 的 `border-left: 2px solid rgba(255,255,255,.62)`、`margin-left: 8px`、`padding-left: 16px` 与边框辉光；品牌区与时钟之间新增 `<span class="clock-divider brand-divider" aria-hidden="true"></span>`，样式与时间 / 日期之间的 `.clock-divider` 完全一致（`3px × 26px`、`border-radius: 2px`、`rgba(255,255,255,.42)`、`box-shadow: 0 1px 6px rgba(0,0,0,.28)`），由 `.brand-group` 的 `gap: 12px` 控制两侧间距。
-- 隐藏规则细化为：仅隐藏时间或日期时只隐藏 `.clock` 内部的 `.clock-divider`（品牌分隔线保留，与原「时钟仍显示时品牌竖线保留」一致）；两者都隐藏时同时隐藏 `.clock` 与 `.brand-divider`，并收起 `.brand-group` 间距。
+- 删除 `.clock` 的 `border-left: 2px solid rgba(255,255,255,.62)`、`margin-left: 8px`、`padding-left: 16px` 与边框辉光；网站区与时钟之间新增 `<span class="clock-divider brand-divider" aria-hidden="true"></span>`，样式与时间 / 日期之间的 `.clock-divider` 完全一致（`3px × 26px`、`border-radius: 2px`、`rgba(255,255,255,.42)`、`box-shadow: 0 1px 6px rgba(0,0,0,.28)`），由 `.brand-group` 的 `gap: 12px` 控制两侧间距。
+- 隐藏规则细化为：仅隐藏时间或日期时只隐藏 `.clock` 内部的 `.clock-divider`（网站分隔线保留，与原「时钟仍显示时网站竖线保留」一致）；两者都隐藏时同时隐藏 `.clock` 与 `.brand-divider`，并收起 `.brand-group` 间距。
 
 ### 验证（无头 Chromium）
-- `.clock` 计算样式 `border-left: 0px none`；品牌分隔线存在且与内部 `.clock-divider` 的宽 / 高 / 圆角 / 背景色 / 阴影完全一致；位于品牌与时钟之间无重叠（brand right 145 ≤ divider 157–160 ≤ clock 172）。
-- 仅隐藏时间：品牌分隔线保留、内部竖线隐藏、日期可见；仅隐藏日期：品牌分隔线保留、内部竖线隐藏、时间可见；全部隐藏：时钟与品牌分隔线均为 `display:none`、间距 0px；恢复后全部显示。
+- `.clock` 计算样式 `border-left: 0px none`；网站分隔线存在且与内部 `.clock-divider` 的宽 / 高 / 圆角 / 背景色 / 阴影完全一致；位于网站与时钟之间无重叠（brand right 145 ≤ divider 157–160 ≤ clock 172）。
+- 仅隐藏时间：网站分隔线保留、内部竖线隐藏、日期可见；仅隐藏日期：网站分隔线保留、内部竖线隐藏、时间可见；全部隐藏：时钟与网站分隔线均为 `display:none`、间距 0px；恢复后全部显示。
 - 1440×900 与 1024×768 顶栏无横向溢出、时钟不与右上角按钮重叠；11 项断言全过，0 个 JS / 控制台异常；截图确认新分隔线视觉效果。
 
 ## v1.9.8（2026-12-21）
@@ -222,21 +936,21 @@
 
 ## v1.9.4（2026-12-21）
 
-**全屏时钟：时间翻页时背景同步翻页、计时器 / 时间按钮移至右下角、删除 24 小时 / 日期 / 秒数控制、F 键切换全屏；首页品牌：Logo 点击刷新、标题颜色取色器、Logo 背景色与透明度、增强分隔竖线。**
+**全屏时钟：时间翻页时背景同步翻页、计时器 / 时间按钮移至右下角、删除 24 小时 / 日期 / 秒数控制、F 键切换全屏；首页网站：Logo 点击刷新、标题颜色取色器、Logo 背景色与透明度、增强分隔竖线。**
 
 ### 变更
 - **全屏时钟背景翻页**：新增 `#clockFlipBg` 背景层（位于时钟内容下层），时间模式下秒卡片翻页（0.42s）时同步触发整页上下半屏 3D 翻转（上半蓝光面板 `rotateX(0 → -90deg)` 落下、下半面板 `rotateX(90 → 0deg)` 落位，带中线亮边）；表盘模式、计时器模式不触发；切换表盘或进入计时器时立即停止未结束的背景动画。
 - **计时器 / 时间按钮移至右下角**：`#clockStyleQuickBtn` 改为 `.clock-mode-fab` 固定悬浮在页面右下角（玻璃胶囊样式，计时器模式下高亮）；删除中间工具栏与 24 小时、显示日期、秒数、全屏四个按钮；24 小时制、日期与秒数固定显示；全屏时钟偏好仅保留「翻页 / 表盘」样式。
 - **F 键切换全屏**：全屏时钟打开时按 `F`（不区分大小写）切换浏览器全屏 / 非全屏；输入框聚焦、组合键与长按重复不触发；Esc 提示文字补充「F 键切换全屏」；退出全屏不会误触发 Esc 双按守卫。
 - **首页 Logo 点击刷新**：点击 `#brandLogoBtn` 改为刷新当前页面（`location.reload()`），不再打开设置中心外观面板；按钮提示更新为「点击刷新页面」。
-- **品牌区竖线增强**：品牌区与时钟之间的竖线由 1px / 24% 白色改为 2px / 62% 白色并带轻微辉光。
-- **品牌标题颜色**：外观设置「品牌 Logo」卡片新增两个取色器（`input[type=color]`）与十六进制值显示，分别设置上方标题「iNewTab」与下方标题「小艾导航」颜色（默认 `#ffffff` / `#c9d1dc`）；即时生效并持久化。
+- **网站区竖线增强**：网站区与时钟之间的竖线由 1px / 24% 白色改为 2px / 62% 白色并带轻微辉光。
+- **网站标题颜色**：外观设置「网站 Logo」卡片新增两个取色器（`input[type=color]`）与十六进制值显示，分别设置上方标题「iNewTab」与下方标题「小艾导航」颜色（默认 `#ffffff` / `#c9d1dc`）；即时生效并持久化。
 - **Logo 背景色与透明度**：新增 Logo 背景色取色器（默认 `#000000`）与透明度滑块（0–100%，默认 100% 完全透明；0% 为完全不透明，对应 `rgba(r,g,b,1)`）；同步应用到首页 Logo 按钮与设置中心 Logo 预览；`uiSettings` 新增 `brandTitleColor / brandSubtitleColor / brandBgColor / brandBgTransparency`，非法值归一化回默认；「恢复默认外观」同步重置。
 
 ### 验证（无头 Chromium）
 - 背景翻页与秒卡片同步（窗口内翻转样本一致、上下半屏 3D 旋转与透明度、翻页结束后透明度归零 / 动画复位）；表盘与计时器模式不触发；冻结 130ms 中间帧截图确认背景翻页。
 - 旧控件与工具栏已删除；右下角按钮在时间 / 计时器模式均位于视口右下角、1440×900 与 1024×768 不与提示 / 表盘标签 / 内容重叠且无溢出；F 键进入 / 退出全屏、输入框聚焦与长按重复忽略、Esc 守卫不受影响。
-- 品牌默认样式与增强后的 2px 分隔线、标题上下颜色独立应用、Logo 背景色与透明度（25% → rgba 0.75、0% 不透明、100% 完全透明）、预览同步、刷新持久化与面板回显、恢复默认、点击 Logo 刷新且不打开设置中心；面板 1440 / 1024 无横向溢出。
+- 网站默认样式与增强后的 2px 分隔线、标题上下颜色独立应用、Logo 背景色与透明度（25% → rgba 0.75、0% 不透明、100% 完全透明）、预览同步、刷新持久化与面板回显、恢复默认、点击 Logo 刷新且不打开设置中心；面板 1440 / 1024 无横向溢出。
 - 回归：时钟 / 日期独立开关与带秒格式冒号特效仅作用于分秒冒号保持正常；74 项断言全过，0 个 JS / 控制台异常。
 
 ## v1.9.3（2026-12-21）
@@ -244,11 +958,11 @@
 **首页左上角时钟与日期改为独立开关；带秒格式的冒号特效只作用于分与秒之间的冒号。**
 
 ### 变更
-- **独立显示开关**：移除网站工具面板原来的「左上角时钟与日期」总开关卡片（`#clockSection` / `#clockToggle`），改为「时钟」「日期」卡片顶部各自的开关 `#homeClockVisibleToggle` / `#homeDateVisibleToggle`（默认均开启）。任一项关闭只隐藏对应内容与中间竖线，另一项保持显示；两项都关闭时整个左上角时钟区域隐藏并收起品牌区间距。`uiSettings` 新增 `showDate` 布尔值（默认 `true`），与原有 `showClock` 分别保存；旧版本只有 `showClock` 时，`showClock: false` 迁移为时间与日期均隐藏、`showClock: true` 迁移为均显示。「恢复默认外观」同步恢复两项为显示。
+- **独立显示开关**：移除页面工具面板原来的「左上角时钟与日期」总开关卡片（`#clockSection` / `#clockToggle`），改为「时钟」「日期」卡片顶部各自的开关 `#homeClockVisibleToggle` / `#homeDateVisibleToggle`（默认均开启）。任一项关闭只隐藏对应内容与中间竖线，另一项保持显示；两项都关闭时整个左上角时钟区域隐藏并收起网站区间距。`uiSettings` 新增 `showDate` 布尔值（默认 `true`），与原有 `showClock` 分别保存；旧版本只有 `showClock` 时，`showClock: false` 迁移为时间与日期均隐藏、`showClock: true` 迁移为均显示。「恢复默认外观」同步恢复两项为显示。
 - **冒号特效作用范围**：仅对首页时钟生效的「冒号闪烁 / 冒号呼吸」通过 `.clock-colon.is-colon-active` 选取目标冒号——无秒格式（24 小时制、12 小时制、中文时段及其不补零变体）作用于「时:分」的冒号；带秒格式（24 小时制带秒、12 小时制带秒、中文时段带秒）只作用于「分:秒」之间的冒号，时与分之间的冒号保持静止（透明度恒为 1、无动画）。切换样式或特效时即时更新；其它特效（辉光、霓虹、彩虹、扫光、心跳）或日期特效不影响冒号。
 
 ### 验证（无头 Chromium）
-- 面板已无旧总开关、两张卡片各有独立开关且默认开启；仅关时钟（时间与分隔线隐藏、日期显示）、仅关日期（日期与分隔线隐藏、时钟显示）、两者都关（整个区域 `display:none`、品牌区间距为 0）、重新开启恢复完整显示；刷新后开关状态与 `uiSettings.showClock/showDate` 持久化一致；旧数据迁移两种分支正确。
+- 面板已无旧总开关、两张卡片各有独立开关且默认开启；仅关时钟（时间与分隔线隐藏、日期显示）、仅关日期（日期与分隔线隐藏、时钟显示）、两者都关（整个区域 `display:none`、网站区间距为 0）、重新开启恢复完整显示；刷新后开关状态与 `uiSettings.showClock/showDate` 持久化一致；旧数据迁移两种分支正确。
 - 4 种无秒样式启用了冒号动画的是 colon1，3 种带秒样式启用了冒号动画的只有 colon2；`colon-blink` / `colon-fade` 的 `animationName` 只在目标冒号上出现，带秒样式下 colon1 无动画且 opacity 恒为 1，colon2 在 1 / 0 之间切换；切回无秒样式后动画回到 colon1；`glow` 等非冒号特效不触发冒号动画。
 - 68 项断言全过，0 个 JS / 控制台异常；1440×900 与 1024×768 面板无横向溢出；全屏时钟打开、计时器切换与双击 Esc 返回回归正常。
 
@@ -271,7 +985,7 @@
 
 ## v1.9.1（2026-12-21）
 
-**设置中心「网站工具」拆分首页左上角时钟与日期的独立设置：字体大小、样式与特效。**
+**设置中心「页面工具」拆分首页左上角时钟与日期的独立设置：字体大小、样式与特效。**
 
 ### 新增功能
 - **时钟、日期设置分开**：`panelSiteTools` 保留「显示左上角时钟与日期」总开关，新增「时钟」「日期」两张独立设置卡片；时钟与日期各自拥有：字体大小、样式（下拉框）、特效（下拉框）。
@@ -345,14 +1059,14 @@
 | ![书签备份](preview/screenshot-admin-backup.png) | ![密码锁屏](preview/screenshot-admin-lock.png) |
 
 
-## 功能清单
+功能清单
 
 ### 1. 外观（Infinity 风格）
 - 全屏自然风光壁纸、居中白底橙边胶囊搜索框（占位“空格聚焦，回车搜索…”，右侧橙色“搜索”按钮）、圆形磁贴、**分类导航（`category-tabs`）与磁贴网格（`grid-area`）包在同一个 `.nav-body` 容器中、位于搜索框下方 200px 处**、仅指示当前分类网址翻页的底部分页圆点、右上角齿轮设置入口（已移除旧版左下备份胶囊与右下风车换壁纸按钮）。
 - **搜索框聚焦专注模式**：聚焦搜索框时整页转为黑色背景，顶部栏、分类导航、磁贴、分页与左右箭头淡出隐藏，仅保留搜索框（以及搜索引擎菜单 / 搜索建议下拉）；黑色背景透明度可在「设置中心 → 外观设置 → 背景显示 → 聚焦背景透明度」调整（固定 10 档：0%–90%，每档 10%，默认 60%；0% 为纯黑，数值越大越透出壁纸）；点击黑色空白、按 `Esc` 或焦点移出搜索框即恢复。
 - **单色矢量图标**：右上角齿轮及设置中心、右键菜单、编辑模式中的图标统一为阿里矢量图风格的单色 SVG（`currentColor` 跟随文字颜色）。
 - **分类导航固定位置**：导航栏始终固定在搜索框下方同一位置（顶部对齐 + 吸顶），切换分类、列表行数变化或滚动页面时不会上下跳动。
-- **左上角品牌 Logo 可自定义**：点击左上角 Logo 直达「设置中心 → 外观设置 → 品牌 Logo」；支持上传本地图片（SVG / PNG / ICO / JPG / JPEG / WebP / GIF）或填写图片地址（`https://…` / `data:image/…`）。位图自动等比压缩到 256px 内保存为 data URL，SVG / ICO 原样保存并校验可加载；**一次设置，首页左上角、设置中心侧边栏、外观设置预览图与页面图标（favicon）同步更新**，刷新后保留；首页 Logo 按钮无默认内边距与边框，图片以 `object-fit: cover` 铺满 38×38 圆角方形区域。**默认 Logo 文件为 `assets/icons/logo.png`**（红色兔子，256×256 RGBA），扩展清单图标（16/32/48/128）也由该文件缩放生成（`assets/icons/logo16/32/48/128.png`）。
+- **左上角网站 Logo 可自定义**：点击左上角 Logo 直达「设置中心 → 外观设置 → 网站 Logo」；支持上传本地图片（SVG / PNG / ICO / JPG / JPEG / WebP / GIF）或填写图片地址（`https://…` / `data:image/…`）。位图自动等比压缩到 256px 内保存为 data URL，SVG / ICO 原样保存并校验可加载；**一次设置，首页左上角、设置中心侧边栏、外观设置预览图与页面图标（favicon）同步更新**，刷新后保留；首页 Logo 按钮无默认内边距与边框，图片以 `object-fit: cover` 铺满 38×38 圆角方形区域。**默认 Logo 文件为 `assets/icons/logo.png`**（红色兔子，256×256 RGBA），扩展清单图标（16/32/48/128）也由该文件缩放生成（`assets/icons/logo16/32/48/128.png`）。
 - 5 张内置壁纸（山湖碧水 / 云岭日落 / 海岸晨曦 / 雪山银河 / 绿野山谷），支持上传本地图片作为壁纸（自动等比压缩到最大边 2560px 的 JPEG 并保存到本机）。壁纸选择器固定**单行显示**（缩略图等宽铺满一行），超过 6 张时自动折叠其余项并提供「展开全部（+N）/ 收起」切换；自定义壁纸行仅在已上传本地壁纸时显示。
 - **背景显示**（设置中心 → 外观设置 → 背景显示）：壁纸选择与三项滑块集成在同一张卡片中，顶部带**背景效果预览**（选中壁纸 + 与首页一致的图片模糊 / 遮罩浓度 / 暗角 / 聚焦黑色蒙层与搜索框示意），更改壁纸、遮罩浓度、聚焦背景透明度或背景模糊时预览实时同步变化。三项滑块均为**固定 10 个档位**（滑轨下方带 10 个档位圆点，键盘 ←/→/Home/End 逐档移动）：遮罩浓度 0%–90%（每档 10%，默认 0%）、聚焦背景透明度 0%–90%（每档 10%，默认 60%）、背景模糊 0–18px（每档 2px，默认 0px）；恢复默认外观后为 0% / 60% / 0px。旧版保存的非档位数值载入时自动吸附到最近档位。
 - **搜索引擎设置**（外观设置，与「页面布局」为同级独立卡片）：内置必应（默认，大写 `B`）/ Google / 百度（DuckDuckGo 已移除）；卡片内含默认搜索引擎下拉、引擎列表（图标、名称、默认 / 自定义标签、搜索地址、设为默认、删除）与添加自定义引擎表单；删除到只剩 1 个时删除按钮禁用并提示「至少保留一个搜索引擎」。
@@ -413,7 +1127,7 @@
   - 点击红色 ❌ **直接删除**该站点（含其自定义名称、图标等本地覆盖数据），立即生效并保存；
   - 直接点击磁贴（图标）→ 打开站点编辑弹窗，可编辑**名称 / 图标 / 描述 / 网址 / 分类**：图标支持本地上传（SVG / PNG / ICO / JPG / JPEG / WebP / GIF）、填入图片地址（`https://…` / `data:image/…`），或**直接粘贴 SVG 代码**（如 `<svg ...>...</svg>`，自动校验并转换为本地 `data:image/svg+xml;base64` 保存；会剥离 `script` / `foreignObject` / `iframe` / `on*` 事件属性与 `javascript:` 链接），也可「恢复默认图标」；
   - 编辑模式下再次右击磁贴，可直接打开该站点的编辑弹窗；
-  - **编辑站点弹窗「自动抓取」**：进入编辑模式点击站点后，弹窗底部「删除该站点」右侧提供 `自动抓取` 按钮。点击后按当前网址抓取网页并自动填入：**图标**（`<link rel="icon">` / `apple-touch-icon`，失败时回退 `/favicon.ico`，下载后转为本地 `data:image` 保存）、**名称**（`og:site_name` → `application-name` → `<title>` → 域名，最多 30 字）、**描述**（`meta description` → `og:description` → `twitter:description`，最多 80 字）；抓取期间按钮显示「抓取中…」并禁用，完成后提示结果（部分成功会说明未获取到的项），保存后生效；未填写网址、网址格式无效或抓取失败（超时/HTTP 错误/无有效内容）时在顶部 Toast 给出简短红色提示；抓取中关闭/取消弹窗会中止请求且不再弹出提示。添加网站弹窗与未编辑状态不显示该按钮；
+  - **编辑站点弹窗「自动抓取」**：进入编辑模式点击站点后，弹窗底部「删除该站点」右侧提供 `自动抓取` 按钮。点击后按当前网址抓取网页并自动填入：**图标**（`<link rel="icon">` / `apple-touch-icon`，失败时回退 `/favicon.ico`，下载后转为本地 `data:image` 保存）、**名称**（`og:site_name` → `application-name` → `<title>` → 域名，最多 30 字）、**描述**（`meta description` → `og:description` → `twitter:description`，最多 80 字）；抓取期间按钮显示「抓取中…」并禁用，完成后提示结果（部分成功会说明未获取到的项），保存后生效；未填写网址、网址格式无效或抓取失败（超时/HTTP 错误/无有效内容）时在顶部 Toast 给出简短红色提示；抓取中关闭/取消弹窗会中止请求且不再弹出提示。添加网站弹窗同样显示该按钮（v1.9.19 起添加与编辑时均可使用）；
   - 底部提示条「完成」按钮、`Esc`、点击页面空白处均可退出编辑模式（点击分页圆点、分类标签等控件不会误退）；进入编辑模式不再在顶部弹 Toast 提示，仅保留底部提示条；
   - 编辑模式下按 `空格` / `/` 进入搜索聚焦模式时会自动退出编辑模式；删除后磁贴仍保持编辑模式，方便连续整理。
 - **添加网站**：右键菜单「添加网站」或设置中心导航管理「添加网站」，填写名称、网址（自动补全 `https://`）、描述、分类、图标。
@@ -438,15 +1152,15 @@
 
 ### 7. 设置中心（后台管理风格）
 - 入口：右上角齿轮按钮、左上角 Logo（直达外观设置）、右键菜单「设置中心 / 壁纸与外观」。
-- 布局：左侧深色侧边栏（品牌 Logo、导航管理 / 书签备份 / 外观设置 / 网站工具 / 访问密码、版本信息）+ 右侧顶栏（面包屑 `首页 / 当前模块`、锁定、回到首页；**不再提供右上角关闭按钮**）+ 浅灰蓝背景上的白色卡片；所有 Toast 提示统一显示在距浏览器窗口顶部 **10px** 处（`z-index: 10000`，始终位于页面最顶层，高于设置中心、编辑弹窗、导入确认框等所有层）且只显示 **1 秒**，密码错误/密保错误提示统一为醒目红色。
+- 布局：左侧深色侧边栏（网站 Logo、导航管理 / 书签备份 / 外观设置 / 页面工具 / 访问密码、版本信息）+ 右侧顶栏（面包屑 `首页 / 当前模块`、锁定、回到首页；**不再提供右上角关闭按钮**）+ 浅灰蓝背景上的白色卡片；所有 Toast 提示统一显示在距浏览器窗口顶部 **10px** 处（`z-index: 10000`，始终位于页面最顶层，高于设置中心、编辑弹窗、导入确认框等所有层）且只显示 **1 秒**，密码错误/密保错误提示统一为醒目红色。
 - **导航管理**：
   - 工具栏：`添加网站`、搜索框（按名称、描述、网址、分类实时筛选，回车或点击搜索）、分类筛选、刷新列表、`编辑导航`、`恢复默认导航`（需确认，清空全部自定义并恢复 10 分类 138 站点）；
   - 表格列：`ID / 图标 / 分类 / 站点名称 / 描述 / 网址 / 状态 / 操作`，自定义新增站点带「新增」标签；
   - 每页 **20 条**，底部分页显示总数（筛选时同时显示全部数量）与 `第 x / y 页`，支持上一页 / 下一页；无结果时给出空状态提示；
   - 每行可直接 `编辑`（打开站点编辑弹窗）或 `删除`。
 - **书签备份**：状态卡（书签数 / 文件夹数 / 最新备份大小 / 上次与下次保存时间）、待备份提醒、立即保存 / 导出书签（HTML 默认 / JSON 可选下拉）/ 覆盖导入、自动保存频率、历史备份列表（恢复 / 按当前格式导出 / 删除）。
-- **外观设置**：品牌 Logo、页面布局（下拉：自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个）、搜索引擎设置（与页面布局同为独立卡片，含默认引擎、增删引擎 / 设为默认 / 参数校验）、背景显示（效果预览、单行壁纸选择、遮罩浓度 / 聚焦背景透明度 / 背景模糊）、浏览器接管（新标签页、启动时打开、主页按钮）；「恢复默认外观」会保留已添加/删除的搜索引擎配置。
-- **网站工具**（一级菜单，与外观设置并列）：左上角时钟开关（控制首页左上角时间与日期显示，24 小时制），关闭后首页隐藏时钟并持久化。
+- **外观设置**：网站 Logo、页面布局（下拉：自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个）、搜索引擎设置（与页面布局同为独立卡片，含默认引擎、增删引擎 / 设为默认 / 参数校验）、背景显示（效果预览、单行壁纸选择、遮罩浓度 / 聚焦背景透明度 / 背景模糊）、浏览器接管（新标签页、启动时打开、主页按钮）；「恢复默认外观」会保留已添加/删除的搜索引擎配置。
+- **页面工具**（一级菜单，与外观设置并列）：左上角时钟开关（控制首页左上角时间与日期显示，24 小时制），关闭后首页隐藏时钟并持久化。
 - **仅面向桌面端**：已移除全部移动端适配代码——9 段 `max-width` 媒体查询、触屏左右滑动切换分类逻辑、`MOBILE_BREAKPOINT` 分支、`viewport` meta 与 `inputmode` / `enterkeyhint` 移动端输入提示；仅保留桌面端高度适配与 `prefers-reduced-motion` 降级。
 - **访问密码**：见下节。
 - 顶栏 `回到首页` 或点击遮罩关闭设置中心（回到首页后**不会自动聚焦搜索框**）（右上角关闭按钮已移除，**且已禁用 Esc 退出到首页**，锁屏状态下按 Esc 同样不会关闭）；关闭后若开启了访问密码，解锁状态立即失效，下次进入需重新验证。
@@ -465,7 +1179,7 @@
 - 存储：使用 Web Crypto **PBKDF2-SHA256**（120,000 次迭代、16 字节随机盐）派生 256 位哈希，仅把 `{ enabled, salt, hash, iterations, recovery }` 保存在本机 `chrome.storage.local` 的 `uiSettings.security` 中（`recovery = { question, salt, hash, iterations }`，未设置时为 `null`），不保存明文密码/答案、不上传网络。
 - 注意：这是**设置中心入口的本地隐私锁**，不是数据加密；本地存储的导航、备份、设置仍以明文存于扩展存储中。忘记密码时优先通过密保找回重置；未设置密保则只能在 `chrome://extensions` 移除并重新加载扩展（或清除扩展数据）来重置，这会同时清除本地书签备份、自定义导航、自定义 Logo 与外观设置。密码开启时不会锁定已有数据，仅拦截设置中心入口。
 
-## 安装（Chrome / Edge / Chromium，版本 ≥ 116）
+安装（Chrome / Edge / Chromium，版本 ≥ 116）
 
 1. 打开 `chrome://extensions`（Edge 为 `edge://extensions`），开启右上角 **开发者模式**。
 2. 点击 **加载已解压的扩展程序**，选择本目录：`/Users/zhangjian/Documents/Code/iNewTab`。
@@ -480,7 +1194,7 @@
 - 打开 `chrome://extensions` 并开启右上角**开发者模式**，把 `dist/iNewTab-1.8.0.crx` 直接拖进页面确认安装（Chromium / Chrome for Testing 可直接安装；正式版 Chrome 可能限制非商店来源的 CRX，此时请改用上面的「加载已解压的扩展程序」，或用 `dist/iNewTab-1.8.0.zip` 上传到 Chrome Web Store / Edge 加载项）。
 - **CRX 的扩展 ID 为 `ganogoocebhehefmicmbegbecndllfoa`**（由签名私钥决定），与以源码目录加载的未打包扩展 ID（`cohbeoajmpclpifckffeimapelkcnima`）不同，二者的本地设置 / 备份数据互不相通。若更希望未打包调试版也与 CRX 使用同一 ID，可把 `manifest.json` 的 `key` 替换为 `keys/inewtab-signing-key.pem` 对应的公钥（但旧 ID 下已保存的设置不会自动迁移）。
 
-## 在 VS Code 中开发与调试
+在 VS Code 中开发与调试
 
 项目已内置 `.vscode/` 配置，直接打开本目录即可使用（`open -a "Visual Studio Code" /Users/zhangjian/Documents/Code/iNewTab`）：
 
@@ -491,23 +1205,23 @@
 - 调试实例使用独立浏览器配置，其书签与备份数据和你日常 Chrome 完全隔离，不会动到真实书签。
 - 这些配置只作用于本项目，想撤销直接删除 `.vscode/` 与 `.gitignore` 即可。
 
-## 使用说明
+使用说明
 
-- **右上角齿轮**：打开设置中心（默认「导航管理」）；**左上角 Logo**：直达外观设置中的品牌 Logo 区域。
+- **右上角齿轮**：打开设置中心（默认「导航管理」）；**左上角 Logo**：直达外观设置中的网站 Logo 区域。
 - **切换分类**：点击分类标签、左右箭头、键盘左右键，或在页面上用鼠标滚轮 / 触摸板双指滑动 / 触屏左右滑动；**翻页**：点击底部圆点（仅当前分类的网址分页）。
 - **整理导航**：在页面上右键 →「编辑导航」，或在空白处长按右键约 0.6 秒，或直接在磁贴上右击进入编辑模式；点击图标编辑，点击右上角红色 ❌ 删除；底部「完成」、`Esc` 或点击空白处退出；按空格聚焦搜索框时也会自动退出编辑模式。
 - **添加站点**：右键页面 →「添加网站」，或在设置中心导航管理点击「添加网站」；保存后立即出现在对应分类中。
 - **设置中心顶栏**：`锁定`（仅开启访问密码后显示）立即锁屏；`回到首页` 关闭设置中心并回到新标签页；点击遮罩关闭（右上角关闭按钮已移除，**Esc 不再退出设置中心**）。
 - **书签备份**：进入「书签备份」可查看书签数、文件夹数、最新备份大小、上次 / 下次保存时间，并执行立即保存、导出书签（默认 HTML，可切 JSON）、覆盖导入（HTML / JSON，红色警告 + 5 秒倒计时确认）、修改频率、恢复或删除历史备份。
 
-## 数据与隐私
+数据与隐私
 
 - 权限：`bookmarks`（读写书签树）、`alarms`（定时备份）、`storage` / `unlimitedStorage`（保存快照、外观设置、导航自定义与密码哈希）、`declarativeNetRequest`（仅用于把占位主页地址重定向到本扩展页面）。
 - 主机权限：`http://inewtab.invalid/*` 与 `https://inewtab.invalid/*`（保留的无效占位域名，用于主页重定向，永不解析、不联网）；以及 `http://*/*` 与 `https://*/*`（**仅用于“自动抓取”功能**：点击编辑站点弹窗中的「自动抓取」时，由你输入的网址读取该网页 HTML 与网站图标；平时不会自动访问任何网站，也不会上传数据）。
 - 所有备份、设置、自定义导航与密码哈希只存在本机 `chrome.storage.local` 中（键：`bookmarkBackups` / `backupSettings` / `backupMeta` / `backupDirty`、`uiSettings`、`navCustom`）；扩展不发起任何网络请求，不使用远程字体、图标或分析脚本。外观设置里的远程 Logo / 图标地址仅在渲染时由浏览器直接加载该图片。
 - 卸载扩展会一并清除其本地数据并恢复原有主页设置；需要长期保留请先「导出书签」（HTML 或 JSON）。
 
-## 打包发布（CRX / ZIP）
+打包发布（CRX / ZIP）
 
 ```bash
 cd /Users/zhangjian/Documents/Code/iNewTab
@@ -519,9 +1233,9 @@ bash scripts/package-crx.sh
 - 调用本机 Chromium / Chrome 的 `--pack-extension` 生成 **CRX3**（头部含签名公钥与 RSA-SHA256 签名），同时用 Python `zipfile` 生成压缩包根目录即 `manifest.json` 的 ZIP（用于 Chrome Web Store / Edge 加载项上传）。
 - 产物输出到 `dist/iNewTab-<版本>.crx` 与 `dist/iNewTab-<版本>.zip`（v1.8.0 约 3.1MB，CRX 内含 162 个文件）。
 - 签名私钥位于 `keys/inewtab-signing-key.pem`（首次运行脚本时若不存在会自动生成，权限 600）；`keys/` 与 `dist/` 已加入 `.gitignore`。**后续每个版本必须继续使用同一把私钥打包，才能保持扩展 ID（`ganogoocebhehefmicmbegbecndllfoa`）不变并覆盖升级；私钥丢失后无法再为同一 ID 发布更新，请自行离线备份，切勿上传或提交。**
-- 校验记录（v1.8.0）：CRX 头部版本 3、公钥与签名私钥匹配、`crx_id` 与公钥推导 ID 一致、RSA-SHA256 签名 `Verified OK`、ZIP 162 项通过 CRC 校验且不含预览图 / 文档 / 私钥，运行时引用的 141 个本地资源全部存在；解压后的包在无头 Chromium 中可正常加载（页面就绪、布局下拉 5 项、网站工具 / 背景预览存在、占位主页 `http://inewtab.invalid/` 正确重定向到 `chrome://newtab/`，无 JS 异常）。
+- 校验记录（v1.8.0）：CRX 头部版本 3、公钥与签名私钥匹配、`crx_id` 与公钥推导 ID 一致、RSA-SHA256 签名 `Verified OK`、ZIP 162 项通过 CRC 校验且不含预览图 / 文档 / 私钥，运行时引用的 141 个本地资源全部存在；解压后的包在无头 Chromium 中可正常加载（页面就绪、布局下拉 5 项、页面工具 / 背景预览存在、占位主页 `http://inewtab.invalid/` 正确重定向到 `chrome://newtab/`，无 JS 异常）。
 
-## 目录结构
+目录结构
 
 ```
 iNewTab/
@@ -539,19 +1253,19 @@ iNewTab/
 ├── js/newtab.js           # 页面逻辑：导航渲染与布局/滚轮手势切换/搜索/备份中心/外观与 Logo/背景预览/导航管理与编辑/右键菜单/密码
 ├── js/nav-data.js         # 内置导航分类/站点数据（名称、完整名、URL、本地图标路径）
 ├── assets/
-│   ├── icons/             # 品牌 Logo（logo.png 及 logo16/32/48/128 PNG，扩展图标）、默认站点地球图 globe.svg 等
+│   ├── icons/             # 网站 Logo（logo.png 及 logo16/32/48/128 PNG，扩展图标）、默认站点地球图 globe.svg 等
 │   ├── favicons/          # 131 个本地站点图标（64×64 PNG，按域名命名）
 │   └── wallpapers/        # 5 张内置壁纸（1920px 宽 JPEG）
 └── preview/               # 界面截图（仅文档展示，不进入安装包）
 ```
 
-## 更新导航数据
+更新导航数据
 
 导航数据在 `js/nav-data.js`：`NAV_CATEGORIES` 每项为 `{ id, name, links: [{ id, name, fullName, url, icon }] }`，`name` 是磁贴短标签、`fullName` 是源站完整显示名并用作悬停提示。新增站点时把图标放到 `assets/favicons/<域名>.png` 并填写 `icon: 'assets/favicons/<域名>.png'`；不填 `icon` 或图片加载失败时会显示默认地球图片。修改后刷新扩展并重新打开新标签页即可。
 
 也可以不改代码：直接在页面上右键 →「添加网站」/「编辑导航」，或在设置中心「导航管理」里增删改站点，数据保存在本机 `chrome.storage.local` 的 `navCustom` 中。
 
-## 已验证内容
+已验证内容
 
 在隔离配置的无头 Chromium 130 中实际加载扩展并运行自动化检查（真实鼠标 / 键盘事件 + 页面脚本）：
 
@@ -559,8 +1273,8 @@ iNewTab/
   - **页面布局改为下拉选择**：`#layoutSelect` 提供「自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个」；自适应按窗口可用宽度（约每 210px 一列，限制 5–8 列）与高度自动决定行列，固定每行 N 个时行数仍按高度自适应，每页数量 = 列数 × 行数；网格宽度按每列 108px 基准计算并在窄窗口等比收缩，磁贴尺寸同时受行高与列宽约束（40–88px）；旧版 `2x5` / `3x5` 自动迁移为「每行5个」；同步移除旧版布局按钮及 `renderLayoutOptions` 按钮态逻辑。
   - **移除全部移动端适配**：删除 CSS 中 9 段 `max-width` 媒体查询（980 / 820 / 720 / 640 / 380 等），保留桌面高度媒体查询（`max-height` + `min-width: 721px`）与 `prefers-reduced-motion`；JS 移除 `MOBILE_BREAKPOINT`、移动端 4 列分支、触屏左右滑动（`touchstart/touchend/touchcancel`）代码；HTML 移除 `viewport` meta 与 `inputmode` / `enterkeyhint`，并清理 `-webkit-tap-highlight-color`。
   - **壁纸单行显示与折叠**：`.wallpaper-grid` 改为不换行 flex 单行（6 张缩略图等宽同排），超过 6 张时只显示前 6 张并在标题栏出现「展开全部（+N）」，点击展开为多行、按钮变为「收起」；选中项、切换动画与自定义壁纸上传/删除逻辑保持。
-  - **设置中心结构调整**：新增一级菜单「网站工具」（与外观设置并列），内置「左上角时钟」卡片（`#clockToggle` 从外观设置迁出）；「背景与显示」更名为「背景显示」，集成壁纸选择、三档滑块与**实时预览**（200px 高；图片层 `blur(var(--bg-blur)) saturate(1.05)`、遮罩层 `rgba(5,11,21,var(--overlay))`、暗角层与首页一致、聚焦蒙层 `opacity: var(--focus-alpha)` + 搜索框示意）；预览壁纸随当前壁纸切换/上传/删除同步更新，搜索图标随默认搜索引擎同步；「搜索引擎设置」从旧背景卡片中抽出为独立 `.panel-card`，与「页面布局」卡片同级并列（默认引擎、引擎列表与添加表单合一）；「恢复默认外观」保留并仍重置壁纸/滑块/布局/Logo/时钟。
-  - **验证**（无头 Chromium 1440×900 最终 36 项断言全过 + 1024×768 补充实测）：布局下拉 5 个选项与默认「自适应」；1440 宽自适应 6 列、1024 宽自适应 5 列；每行 5/6/7/8 个切换后 `--cols`、网格列数、首行磁贴数、持久化值一致且无横向/纵向溢出，旧 `2x5` 迁移为 `5`；侧边栏 5 项、外观设置直接子卡片为 Logo / 页面布局 / 搜索引擎设置 / 背景显示 / 浏览器接管 / 恢复默认，时钟开关仅位于网站工具面板并可隐藏/恢复首页时钟且持久化；壁纸 6 张单行等宽（宽 177–178px、顶部坐标一致）；切换壁纸（云岭日落）后预览与首页背景同步，遮罩 30% → 预览 tint `rgba(5, 11, 21, 0.3)`、模糊 4px → 预览与首页滤镜均 `blur(4px) saturate(1.05)`、聚焦透明度 90% / 0% → 预览蒙层 `0.1` / `1`；默认引擎切换 Google 后预览图标同步为 `G`；样式中无 `max-width` 媒体查询、无 viewport meta 与 inputmode/enterkeyhint；临时副本追加 2 张壁纸验证 8 张时折叠为 6 张 +「展开全部（+2）」、展开后 8 张分两行、收起恢复；运行期间无 JS 异常。
+  - **设置中心结构调整**：新增一级菜单「页面工具」（与外观设置并列），内置「左上角时钟」卡片（`#clockToggle` 从外观设置迁出）；「背景与显示」更名为「背景显示」，集成壁纸选择、三档滑块与**实时预览**（200px 高；图片层 `blur(var(--bg-blur)) saturate(1.05)`、遮罩层 `rgba(5,11,21,var(--overlay))`、暗角层与首页一致、聚焦蒙层 `opacity: var(--focus-alpha)` + 搜索框示意）；预览壁纸随当前壁纸切换/上传/删除同步更新，搜索图标随默认搜索引擎同步；「搜索引擎设置」从旧背景卡片中抽出为独立 `.panel-card`，与「页面布局」卡片同级并列（默认引擎、引擎列表与添加表单合一）；「恢复默认外观」保留并仍重置壁纸/滑块/布局/Logo/时钟。
+  - **验证**（无头 Chromium 1440×900 最终 36 项断言全过 + 1024×768 补充实测）：布局下拉 5 个选项与默认「自适应」；1440 宽自适应 6 列、1024 宽自适应 5 列；每行 5/6/7/8 个切换后 `--cols`、网格列数、首行磁贴数、持久化值一致且无横向/纵向溢出，旧 `2x5` 迁移为 `5`；侧边栏 5 项、外观设置直接子卡片为 Logo / 页面布局 / 搜索引擎设置 / 背景显示 / 浏览器接管 / 恢复默认，时钟开关仅位于页面工具面板并可隐藏/恢复首页时钟且持久化；壁纸 6 张单行等宽（宽 177–178px、顶部坐标一致）；切换壁纸（云岭日落）后预览与首页背景同步，遮罩 30% → 预览 tint `rgba(5, 11, 21, 0.3)`、模糊 4px → 预览与首页滤镜均 `blur(4px) saturate(1.05)`、聚焦透明度 90% / 0% → 预览蒙层 `0.1` / `1`；默认引擎切换 Google 后预览图标同步为 `G`；样式中无 `max-width` 媒体查询、无 viewport meta 与 inputmode/enterkeyhint；临时副本追加 2 张壁纸验证 8 张时折叠为 6 张 +「展开全部（+2）」、展开后 8 张分两行、收起恢复；运行期间无 JS 异常。
 - **v1.7.4 修复新标签页地址栏显示扩展地址**：
   - 现象：v1.7.3 的 `?inewtab-focus=1` 自导航重载后，焦点虽已离开地址栏，但当前历史条目地址变成 `chrome-extension://<id>/newtab.html`，地址栏会显示扩展名称与完整扩展地址。
   - 实现（全部收敛在 `js/newtab-focus-boot.js`，`js/newtab.js` 不再需要清理参数）：带 `inewtab-focus=1` 加载的中间文档不渲染界面，立即写入 `sessionStorage` 完成标记（异常时退回 `window.name`）、用 `history.replaceState` 去掉查询参数，并调用 `chrome.tabs.getCurrent()` + `chrome.tabs.update(tabId, { url: 'chrome://newtab/' })` 将当前标签页重新载入为 `chrome://newtab/`。重载后仍由新标签页覆盖机制加载本页面，但历史条目恢复为 `chrome://newtab/` 虚拟地址，地址栏保持空白；该导航由浏览器 API 发起，不会把焦点从页面内容抢回地址栏。最后一次加载检测到完成标记后跳过引导，正常渲染界面（须保留标记避免 `chrome://newtab/` → 引导 → `chrome://newtab/` 循环）。
@@ -608,7 +1322,7 @@ iNewTab/
 - **v1.4.0 设置中心 Esc 禁用 / 默认 Logo 统一 / 时间日期分隔线 / 全屏时钟 / 日历（农历 + 节假日）**：
   - 设置中心禁用 Esc：`onDrawerKeydown` 与全局 Esc 分支不再调用 `closeDrawer()`，实测焦点在设置中心按钮时按 Esc、在文档上按 Esc 设置中心均保持打开；点击遮罩仍可关闭，锁屏/弹窗内 Esc 行为不受影响；
   - 默认 Logo 与全站同步：复制用户提供 `logo.png` 为 `assets/icons/logo.png`（256×256 RGBA），首页 Logo、设置中心侧栏、外观预览、favicon 全部默认引用该文件，扩展图标由它缩放生成；实际上传新 Logo（data URL）后首页、侧栏、预览、favicon 四处 `src` 立即完全一致，刷新后保持，点击「恢复默认」四处同时还原为 `assets/icons/logo.png`；
-  - 首页时间/日期：`#clockTime` / `#clockDate` 改为可点击按钮，中间新增 2px 竖线（左侧原有品牌分隔线为 1px），实测位于时间与日期之间且宽 2px、高 18px；390×844 移动端四项元素无溢出；
+  - 首页时间/日期：`#clockTime` / `#clockDate` 改为可点击按钮，中间新增 2px 竖线（左侧原有网站分隔线为 1px），实测位于时间与日期之间且宽 2px、高 18px；390×844 移动端四项元素无溢出；
   - 全屏时钟：默认翻页样式（三张 312×232 卡片、发光数字、中线、日期行 `2026年12月20日 星期日`）与参考图一致；打开/关闭均检测到 FLIP 过渡动画；5 个样式页签（数字/数码/翻页/海报/表盘，60 刻度指针钟）均可切换；12/24 小时、隐藏/显示日期、秒数、主题（深海极光→紫夜星河→…）、造型（自由组合→极简→…）均生效且刷新保留；浏览器全屏按钮实测进入/退出全屏且不误触发 Esc 计数；
   - 双按 Esc：第一次仅提示“再按一次 Esc 返回首页”并高亮，1.8 秒超时后复位；超时后单按不退出；有效期内第二次按 Esc 播放缩回动画、隐藏界面、恢复焦点到首页时间/日期控件；
   - 日历：19 环装订、`Dec.2026`、42 格（2026-12 填充 31 天）、周六周日红色、今日 20 日带 2.5px 红色圆环（`rgb(224,31,45)`、50% 圆角）与农历“十二”；逐日校验 2024–2028 关键日期（除夕/春节/元宵/清明/端午/中秋/国庆/小年/闰六月/国庆中秋重合），2026 全年 365 天农历转换无异常；模拟日期切换显示 `Feb.2026`（10 小年、16 除夕、17 春节）、`Apr.2026`（5 清明节）、`Jun.2026`（19 端午节）、`Sep.2026`（25 中秋节）、`Oct.2026`（1 国庆节）、`Jul.2025`（25 闰六月）、`Oct.2020`（1 国庆节·中秋节）；双按 Esc 返回并聚焦日期按钮；
@@ -629,9 +1343,9 @@ iNewTab/
   - 编辑模式：真实右键磁贴 / 长按右键 0.8 秒 / 右键菜单「编辑导航」/ 设置中心「编辑导航」四种方式进入；磁贴播放 `tileWiggle` 摇摆动画并显示红色 ❌；Esc 与「完成」退出；短按右键只弹菜单不进入编辑；
   - 站点编辑：点击磁贴打开弹窗，修改名称 / 描述 / 分类 / 网址 / 图标并保存，分类迁移、刷新后持久化均生效；表格内编辑与删除、`添加网站` 校验（空网址、无效地址）、删除自定义站点、`恢复默认导航`（还原 10 分类 138 站点）均通过；
   - 导航管理：每页 20 条共 7 页分页、搜索（含空状态）、分类筛选、总数统计、新增标签、刷新均正常；
-  - 品牌 Logo：SVG 本地上传 → 压缩为 data URL 并同步到主页、侧边栏、预览，刷新后保持；图片地址应用、非法地址报错提示、恢复默认均通过；
+  - 网站 Logo：SVG 本地上传 → 压缩为 data URL 并同步到主页、侧边栏、预览，刷新后保持；图片地址应用、非法地址报错提示、恢复默认均通过；
   - 站点图标：弹窗内上传 SVG / 恢复默认图标 / 保存 → 磁贴与搜索建议均加载自定义图标，刷新后保持；
-  - 访问密码：默认关闭；开启后存储为 32 位 hex 盐 + 64 位 hex 哈希（PBKDF2-SHA256，120000 次迭代），无明文；关闭设置中心重开出现锁屏并自动聚焦密码框；错误密码红色提示并抖动（`lockShake`）、正确密码解锁并跳转到待打开面板（含「壁纸与外观」/ 品牌 Logo 直达定位）；顶栏「锁定」立即重新上锁；修改密码后旧密码失效、新密码生效；关闭密码保护需验证当前密码，关闭后重开不再加锁；
+  - 访问密码：默认关闭；开启后存储为 32 位 hex 盐 + 64 位 hex 哈希（PBKDF2-SHA256，120000 次迭代），无明文；关闭设置中心重开出现锁屏并自动聚焦密码框；错误密码红色提示并抖动（`lockShake`）、正确密码解锁并跳转到待打开面板（含「壁纸与外观」/ 网站 Logo 直达定位）；顶栏「锁定」立即重新上锁；修改密码后旧密码失效、新密码生效；关闭密码保护需验证当前密码，关闭后重开不再加锁；
   - 回归：滚轮上/下切换分类；设置中心打开时滚轮与右键不误触；搜索建议、自定义图标、直接输入网址、Google 搜索提交、书签立即保存、`回到首页` / 遮罩 / Esc 关闭设置中心、390×844 移动端主页 / 设置中心 / 编辑模式 / 编辑弹窗无横向溢出。
 - **细节优化：Toast 位置 / 顶栏 / 密码可见性 / 密保找回**：
   - Toast 提示改为距视口顶部 20px（实测 `.toast` top = 20px，移动端不再覆盖为 72px），覆盖「已退出编辑模式」「已解锁设置中心」等全部提示；
@@ -652,7 +1366,7 @@ iNewTab/
   - 聚焦搜索框：`body.search-focus` 激活全屏黑色遮罩（`--focus-alpha`，默认 1 即纯黑），顶部栏 / 分类导航 / 磁贴 / 分页 / 左右箭头淡出并移出可点击区域；搜索建议与搜索引擎菜单仍显示在遮罩之上；点击遮罩空白、按 `Esc`、失焦或打开设置中心即退出；移动端 390×844 同样生效且无横向溢出；
   - 聚焦背景透明度：外观设置新增滑块（0–100%，默认 0%），拖动实时更新 `--focus-alpha` 并写入 `uiSettings.focusTransparency`，刷新后保持；默认搜索引擎下拉同在该面板，切换即时生效并持久化；
   - Logo 铺满：`.brand-logo-btn` 去除浏览器默认内边距 / 边框并设为 38×38 圆角容器，图片宽高 100% + `object-fit: cover`，实测按钮与图片均为 38×38、padding 0。
-- **v1.1.1 品牌更名**：扩展名称、界面、恢复文件夹名、导出文件名与主页占位域名统一为 `iNewTab` / `inewtab.invalid`；备份数据存储键与导入格式标识 `infinity-newtab-bookmarks` 保持不变，兼容此前导出的备份文件。
+- **v1.1.1 网站更名**：扩展名称、界面、恢复文件夹名、导出文件名与主页占位域名统一为 `iNewTab` / `inewtab.invalid`；备份数据存储键与导入格式标识 `infinity-newtab-bookmarks` 保持不变，兼容此前导出的备份文件。
 - **v1.1.0 主页接管与导航**：
   - 访问被接管的主页地址 `http://inewtab.invalid/...` → 由本地规则重定向回扩展 `newtab.html`，扩展设置中已登记主页覆盖；`chrome://newtab/` 仍由扩展接管；
   - 10 个分类在多种桌面分辨率下分类导航坐标一致（不跳动），页面无纵向/横向溢出，磁贴按行数自适应，移动端 4 列且分类栏吸顶；
@@ -663,7 +1377,7 @@ iNewTab/
   - 恢复（取消/确认不覆盖现有书签）、导入合法/非法/其他格式、危险 URL 过滤、删除、12 份上限淘汰、定时器自动保存、内容未变不新增快照；
   - 10 分类 138 站点全部本地图标加载、搜索建议与方向键、搜索引擎切换、壁纸/遮罩/模糊/时钟持久化、自定义壁纸上传压缩与删除。
 
-## 已知限制
+已知限制
 
 - Chrome 弹出“扩展程序已更改您的主页设置”提示时，请选择**保留更改**；若手动点了恢复，可在扩展管理页关闭再启用本扩展以重新应用。
 - 若 Chrome 被企业策略锁定主页/新标签页（`HomepageLocation`、`RestoreOnStartup` 等），扩展的主页覆盖可能不生效；此时可在 `chrome://settings/appearance` 手动将主页按钮设为“打开新标签页”。

@@ -6,7 +6,7 @@
  * - 外观设置（壁纸、遮罩、模糊、时钟、搜索引擎）
  */
 
-import { NAV_CATEGORIES } from './nav-data.js';
+import { NAV_CATEGORIES, LEGACY_LINK_ID_MAP } from './nav-data.js';
 
 /* ------------------------------ 常量与默认值 ------------------------------ */
 
@@ -35,7 +35,7 @@ const DEFAULT_CATEGORY_META = {
 const FEEDBACK_EMAIL = 'jianphp@163.com';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/itongxue/iNewTab/main/manifest.json';
 const UPDATE_REPO_URL = 'https://github.com/itongxue/iNewTab';
-const PAGE_VERSION_FALLBACK = '1.9.18';
+const PAGE_VERSION_FALLBACK = '1.9.81';
 const LAYOUT_MODES = {
   auto: '自适应',
   5: '每行5个',
@@ -56,16 +56,19 @@ const ENGINES = {
   bing: {
     name: '必应',
     glyph: 'B',
+    icon: 'assets/icons/engines/bing.svg',
     searchUrl: 'https://cn.bing.com/search?q=',
   },
   google: {
     name: 'Google',
     glyph: 'G',
+    icon: 'assets/icons/engines/google.svg',
     searchUrl: 'https://www.google.com/search?q=',
   },
   baidu: {
     name: '百度',
     glyph: '百',
+    icon: 'assets/icons/engines/baidu.svg',
     searchUrl: 'https://www.baidu.com/s?wd=',
   },
 };
@@ -73,33 +76,57 @@ const ENGINES = {
 const ENGINE_ORDER = ['bing', 'google', 'baidu'];
 const MAX_CUSTOM_ENGINES = 20;
 
+// 壁纸预设：「每日必应」固定在最后，紧邻其右侧的「自定义壁纸」项
+const BING_WALLPAPER_ID = 'bing';
+const BING_WALLPAPER_FALLBACK_FILE = 'assets/wallpapers/galaxy.jpg';
+const BING_WALLPAPER_CACHE_KEY = 'inewtab.bingWallpaper.v1';
+const BING_GALLERY_CACHE_KEY = 'inewtab.bingGallery.v1';
+const BING_GALLERY_SIZE = 15; // 最近 15 天壁纸
+const BING_GALLERY_FIRST_PAGE = 8; // 必应 HPImageArchive 单次最多返回 8 张
+const BING_GALLERY_OVERLAP_PAGE = 7; // 第二页从 idx=7 起（与第一页最后一张重叠 1 张，两页合并共 15 天）
+const BING_GALLERY_MKT = 'zh-CN';
+// 必应官方 HPImageArchive 接口主机（多端点回退）
+const BING_HPIMAGE_HOSTS = ['https://www.bing.com', 'https://cn.bing.com', 'https://global.bing.com'];
 const WALLPAPERS = [
   { id: 'lake', name: '山湖碧水', file: 'assets/wallpapers/lake.jpg' },
   { id: 'highlands', name: '云岭日落', file: 'assets/wallpapers/highlands.jpg' },
   { id: 'coast', name: '海岸晨曦', file: 'assets/wallpapers/coast.jpg' },
-  { id: 'galaxy', name: '雪山银河', file: 'assets/wallpapers/galaxy.jpg' },
   { id: 'valley', name: '绿野山谷', file: 'assets/wallpapers/valley.jpg' },
+  { id: BING_WALLPAPER_ID, name: '每日壁纸', file: '' },
 ];
 
-// 背景与显示：三组滑块固定 10 个档位（滑块 min=0 / max=9，下标对应下列档位值）
-const OVERLAY_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]; // 遮罩浓度（%）
-const FOCUS_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]; // 聚焦背景透明度（%）
-const BLUR_STEPS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]; // 背景模糊（px）
+// 背景与显示：遮罩浓度 / 聚焦后遮罩浓度 / 聚焦后背景模糊（均以数字输入框设置）
+const OVERLAY_MAX = 100; // 遮罩浓度上限（%）
+const FOCUS_OVERLAY_DEFAULT = 10; // 搜索框聚焦后黑色遮罩浓度（%）
+const FOCUS_OVERLAY_MAX = 100;
+const FOCUS_BLUR_DEFAULT = 2; // 搜索框聚焦后背景模糊（px）
+const FOCUS_BLUR_MAX = 20;
+const NAV_ANIM_MIN = 0.1; // 首页导航面板（.grid-area 所在 .nav-body）展开 / 收起动画时长范围（秒）
+const NAV_ANIM_MAX = 3;
+const NAV_ANIM_DEFAULT = 0.5;
+const SEARCH_OFFSET_MIN = -80; // 首页搜索框垂直偏移范围（px，负值上移、正值下移）
+const SEARCH_OFFSET_MAX = 300;
 
 const DEFAULT_UI = {
   wallpaperId: 'lake',
   customWallpaper: null,
+  compressWallpaper: false, // 是否压缩上传的本地背景图片；默认关闭（按原图保存）
+  searchOffset: 0, // 首页搜索框垂直偏移（px），编辑模式下上下拖动调整
   overlay: 0,
-  blur: 0,
-  focusTransparency: 60,
+  focusOverlay: FOCUS_OVERLAY_DEFAULT,
+  focusBlur: FOCUS_BLUR_DEFAULT,
   layout: 'auto',
+  navAnimSec: NAV_ANIM_DEFAULT,
+  bingPick: null, // 用户从「每日壁纸」15 天图库中选择的壁纸；null 表示跟随当日最新壁纸
   showClock: true,
   showDate: true,
   engine: 'bing',
-  customEngines: [], // 用户添加的搜索引擎 [{ id, name, glyph, searchUrl }]
+  customEngines: [], // 用户添加的搜索引擎 [{ id, name, glyph, icon, searchUrl }]
   removedEngines: [], // 用户删除的内置搜索引擎 id
+  engineOverrides: {}, // 内置搜索引擎的修改覆盖 { [id]: { name, icon, searchUrl } }
+  engineOrder: [], // 搜索引擎展示 / 首页切换顺序（id 列表，空数组表示默认顺序）
   customLogo: null,
-  // 品牌文字颜色（上：iNewTab；下：小艾导航）、Logo 背景色与透明度（100% 为完全透明）
+  // 网站文字颜色（上：iNewTab；下：小艾导航）、Logo 背景色与透明度（100% 为完全透明）
   brandTitleColor: '#ffffff',
   brandSubtitleColor: '#c9d1dc',
   brandBgColor: '#000000',
@@ -153,11 +180,31 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /* -------------------------------- 运行时状态 ------------------------------- */
 
 let ui = { ...DEFAULT_UI, security: { ...DEFAULT_SECURITY } };
-let currentCategory = 0;
+let currentCategory = -1; // -1 表示尚未选择分类：默认不高亮任何分类，首次滚轮向下/点击后才高亮
 let currentPage = 0;
+let navBodyOpen = false;
+let navBodyAnimation = null;
+const NAV_BODY_EASE = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'; // 先快后慢
+/** 磁贴面板弹出 / 收起动画时长（毫秒），由外观设置-页面布局的动画时长控制，默认 0.5 秒 */
+function navAnimMs() {
+  return Math.round(clamp(Number(ui.navAnimSec) || NAV_ANIM_DEFAULT, NAV_ANIM_MIN, NAV_ANIM_MAX) * 1000);
+}
 let appliedLayoutKey = '';
 let shownWallpaperLayer = '';
 let wallpapersExpanded = false;
+let bingWallpaperState = null; // { date, url, title, copyright }
+let bingGalleryCache = null; // { date: 'YYYYMMDD', items: [...] }
+let bingGalleryFetchPromise = null;
+let bingGalleryLoading = false;
+let bingGalleryError = '';
+let bingGalleryRequestSeq = 0;
+let bingGalleryReturnFocus = null;
+let bingGallerySelectMode = false;
+let bingGallerySelected = new Set();
+let bingGalleryDownloading = false;
+let bingGalleryDownloadProgress = '';
+let bingGalleryContextItem = null;
+let customWallReturnFocus = null;
 let clockTimer = null;
 let persistUiTimer = null;
 let toastTimer = null;
@@ -165,13 +212,16 @@ let searchFocusActive = false;
 let lockView = 'login';
 
 // 导航自定义数据（删除内置站点、修改或新增站点）与运行态
-let navStore = { version: 1, removed: [], overrides: {}, custom: [], categories: { removed: [], overrides: {}, custom: [] } };
+let navStore = { version: 1, removed: [], overrides: {}, custom: [], order: {}, categories: { removed: [], overrides: {}, custom: [] } };
 let categoryList = []; // 全部分类（含禁用），供分类管理 / 网站管理 / 站点编辑使用
 let navCategories = []; // 首页可见分类（启用且父分类启用）
 let navAdminQuery = '';
 let navAdminCategory = 'all';
 let navAdminPage = 1;
 let editMode = false;
+let tileDragState = null;
+let tableDragState = null;
+let suppressGridClick = false;
 let editorLinkId = null;
 let editorIcon = '';
 let editorFetchSeq = 0;
@@ -207,6 +257,10 @@ let easterClicks = [];
 let suggestions = [];
 let activeSuggestIndex = -1;
 let engineMenuOpen = false;
+let engineEditorId = '';
+let engineEditorReturnFocus = null;
+let engineDragState = null;
+let engineDragSuppressClick = false;
 
 let drawerOpen = false;
 let activeDrawerTab = 'nav';
@@ -218,6 +272,10 @@ let backupLocked = false;
 let importConfirmTimer = null;
 let pendingImport = null;
 let importConfirmReturnFocus = null;
+// 首页编辑模式删除网站确认：首次需确认，确认后 5 分钟内再次删除无需确认
+let navDeleteConfirmOpen = false;
+let pendingNavDelete = null;
+let navDeleteConfirmFallbackAt = 0;
 let refreshInFlight = null;
 let backupRefreshTimer = null;
 let serverOffset = 0;
@@ -241,11 +299,19 @@ const els = {
   clockColon2: $('clockColon2'),
   clockSecond: $('clockSecond'),
   clockPeriodPost: $('clockPeriodPost'),
+  clockTimerDot: $('clockTimerDot'),
   faviconLink: $('faviconLink'),
   clockView: $('clockView'),
   clockViewInner: $('clockViewInner'),
+  clockSettingsBtn: $('clockSettingsBtn'),
+  calendarSettingsBtn: $('calendarSettingsBtn'),
   clockStage: $('clockStage'),
   timerClock: $('timerClock'),
+  timerDigital: $('timerDigital'),
+  timerHoursNum: $('timerHoursNum'),
+  timerMinutesNum: $('timerMinutesNum'),
+  timerSecondsNum: $('timerSecondsNum'),
+  timerMsNum: $('timerMsNum'),
   timerUpBtn: $('timerUpBtn'),
   timerDownBtn: $('timerDownBtn'),
   timerPresetSelect: $('timerPresetSelect'),
@@ -254,10 +320,24 @@ const els = {
   timerSecondsInput: $('timerSecondsInput'),
   timerStartBtn: $('timerStartBtn'),
   timerStartLabel: $('timerStartLabel'),
-  timerPauseRingPath: $('timerPauseRingPath'),
+  timerLapBtn: $('timerLapBtn'),
   timerResetBtn: $('timerResetBtn'),
+  timerResetLabel: $('timerResetLabel'),
   timerResetRingPath: $('timerResetRingPath'),
   timerStatus: $('timerStatus'),
+  timerLapPanel: $('timerLapPanel'),
+  timerLapTotal: $('timerLapTotal'),
+  timerLapAvg: $('timerLapAvg'),
+  timerLapList: $('timerLapList'),
+  timerLapMoreBtn: $('timerLapMoreBtn'),
+  timerLapModal: $('timerLapModal'),
+  timerLapBackdrop: $('timerLapBackdrop'),
+  timerLapModalClose: $('timerLapModalClose'),
+  timerLapExportBtn: $('timerLapExportBtn'),
+  timerLapModalTotal: $('timerLapModalTotal'),
+  timerLapModalAvg: $('timerLapModalAvg'),
+  timerLapModalCount: $('timerLapModalCount'),
+  timerLapModalList: $('timerLapModalList'),
   analogHourHand: $('analogHourHand'),
   analogMinuteHand: $('analogMinuteHand'),
   analogSecondHand: $('analogSecondHand'),
@@ -274,6 +354,26 @@ const els = {
   calendarWeekdays: $('calendarWeekdays'),
   calendarGrid: $('calendarGrid'),
   calendarTodayBtn: $('calendarTodayBtn'),
+  calendarPrevBtn: $('calendarPrevBtn'),
+  calendarNextBtn: $('calendarNextBtn'),
+  calendarCountdown: $('calendarCountdown'),
+  calendarCountdownMain: $('calendarCountdownMain'),
+  calendarCountdownSub: $('calendarCountdownSub'),
+  countdownModal: $('countdownModal'),
+  countdownModalTitle: $('countdownModalTitle'),
+  countdownForm: $('countdownForm'),
+  countdownNameLabel: $('countdownNameLabel'),
+  countdownNameInput: $('countdownNameInput'),
+  countdownDateLabel: $('countdownDateLabel'),
+  countdownDateInput: $('countdownDateInput'),
+  countdownPreview: $('countdownPreview'),
+  countdownListWrap: $('countdownListWrap'),
+  countdownListTitle: $('countdownListTitle'),
+  countdownResetBtn: $('countdownResetBtn'),
+  countdownList: $('countdownList'),
+  countdownEditCancel: $('countdownEditCancel'),
+  countdownCancel: $('countdownCancel'),
+  countdownConfirm: $('countdownConfirm'),
   calendarJumpBtn: $('calendarJumpBtn'),
   calendarJumpModal: $('calendarJumpModal'),
   calendarJumpTitle: $('calendarJumpTitle'),
@@ -304,6 +404,7 @@ const els = {
   panelAppearance: $('panelAppearance'),
   panelSiteTools: $('panelSiteTools'),
   stage: $('stage'),
+  navBody: $('navBody'),
   categoryTabs: $('categoryTabs'),
   pager: $('pager'),
   searchShell: $('searchShell'),
@@ -316,8 +417,6 @@ const els = {
   engineMenu: $('engineMenu'),
   suggestPanel: $('suggestPanel'),
   siteGrid: $('siteGrid'),
-  prevCategory: $('prevCategory'),
-  nextCategory: $('nextCategory'),
   toast: $('toast'),
   editBanner: $('editBanner'),
   editDoneBtn: $('editDoneBtn'),
@@ -351,46 +450,139 @@ const els = {
   importBookmarkCount: $('importBookmarkCount'),
   importFolderCount: $('importFolderCount'),
   importConfirmError: $('importConfirmError'),
+  navDeleteConfirmBackdrop: $('navDeleteConfirmBackdrop'),
+  navDeleteConfirm: $('navDeleteConfirm'),
+  navDeleteConfirmClose: $('navDeleteConfirmClose'),
+  navDeleteConfirmText: $('navDeleteConfirmText'),
+  navDeleteCancelBtn: $('navDeleteCancelBtn'),
+  navDeleteConfirmBtn: $('navDeleteConfirmBtn'),
   // 外观面板
   wallpaperGrid: $('wallpaperGrid'),
   wallpaperToggleBtn: $('wallpaperToggleBtn'),
   customWallRow: $('customWallRow'),
+  customWallLabel: $('customWallLabel'),
+  customWallStatus: $('customWallStatus'),
+  uploadWallBtn: $('uploadWallBtn'),
+  wallpaperUrlInput: $('wallpaperUrlInput'),
+  wallpaperUrlApplyBtn: $('wallpaperUrlApplyBtn'),
+  customWallBackdrop: $('customWallBackdrop'),
+  customWallModal: $('customWallModal'),
+  customWallClose: $('customWallClose'),
+  customWallCancelBtn: $('customWallCancelBtn'),
+  compressWallpaperToggle: $('compressWallpaperToggle'),
+  customWallHint: $('customWallHint'),
+  bingGalleryBackdrop: $('bingGalleryBackdrop'),
+  bingGalleryModal: $('bingGalleryModal'),
+  bingGalleryClose: $('bingGalleryClose'),
+  bingGalleryRefreshBtn: $('bingGalleryRefreshBtn'),
+  bingGallerySelectBtn: $('bingGallerySelectBtn'),
+  bingGallerySelectBar: $('bingGallerySelectBar'),
+  bingGallerySelectCount: $('bingGallerySelectCount'),
+  bingGallerySelectAllBtn: $('bingGallerySelectAllBtn'),
+  bingGalleryDownloadBtn: $('bingGalleryDownloadBtn'),
+  bingGalleryContextMenu: $('bingGalleryContextMenu'),
+  bingGalleryContextTitle: $('bingGalleryContextTitle'),
+  bingGalleryContextDownload: $('bingGalleryContextDownload'),
+  bingGalleryStatus: $('bingGalleryStatus'),
+  bingGalleryGrid: $('bingGalleryGrid'),
+  bingGalleryPinned: $('bingGalleryPinned'),
+  bingGalleryPinnedCard: $('bingGalleryPinnedCard'),
+  bingGalleryError: $('bingGalleryError'),
+  bingGalleryErrorText: $('bingGalleryErrorText'),
+  bingGalleryRetryBtn: $('bingGalleryRetryBtn'),
   replaceWallBtn: $('replaceWallBtn'),
   removeWallBtn: $('removeWallBtn'),
   wallpaperFile: $('wallpaperFile'),
-  overlayRange: $('overlayRange'),
-  overlayValue: $('overlayValue'),
-  focusRange: $('focusRange'),
-  focusValue: $('focusValue'),
+  overlayInput: $('overlayInput'),
+  focusOverlayInput: $('focusOverlayInput'),
+  focusBlurInput: $('focusBlurInput'),
   layoutSelect: $('layoutSelect'),
-  blurRange: $('blurRange'),
-  blurValue: $('blurValue'),
+  navAnimInput: $('navAnimInput'),
   bgPreview: $('bgPreview'),
   bgPreviewImage: $('bgPreviewImage'),
   bgPreviewGlyph: $('bgPreviewGlyph'),
   homeClockVisibleToggle: $('homeClockVisibleToggle'),
+  homeClockCard: $('homeClockCard'),
   homeDateVisibleToggle: $('homeDateVisibleToggle'),
   homeClockSizeInput: $('homeClockSizeInput'),
   homeClockSizeError: $('homeClockSizeError'),
   homeClockStyleSelect: $('homeClockStyleSelect'),
   homeClockEffectSelect: $('homeClockEffectSelect'),
+  homeClockDefaultViewSelect: $('homeClockDefaultViewSelect'),
+  timerKeyStartBtn: $('timerKeyStartBtn'),
+  timerKeyLapBtn: $('timerKeyLapBtn'),
+  timerKeyEndBtn: $('timerKeyEndBtn'),
+  timerKeyResetBtn: $('timerKeyResetBtn'),
   homeDateSizeInput: $('homeDateSizeInput'),
   homeDateSizeError: $('homeDateSizeError'),
   homeDateStyleSelect: $('homeDateStyleSelect'),
   homeDateEffectSelect: $('homeDateEffectSelect'),
-  engineSelect: $('engineSelect'),
+  homeQuoteVisibleToggle: $('homeQuoteVisibleToggle'),
+  homeQuoteSizeInput: $('homeQuoteSizeInput'),
+  homeQuoteSizeError: $('homeQuoteSizeError'),
+  homeQuoteColorInput: $('homeQuoteColorInput'),
+  homeQuoteColorValue: $('homeQuoteColorValue'),
+  homeQuoteBgToggle: $('homeQuoteBgToggle'),
+  homeQuoteBgInput: $('homeQuoteBgInput'),
+  homeQuoteBgValue: $('homeQuoteBgValue'),
+  homeQuoteBgField: $('homeQuoteBgField'),
+  homeQuoteBorderToggle: $('homeQuoteBorderToggle'),
+  homeQuoteBorderInput: $('homeQuoteBorderInput'),
+  homeQuoteBorderValue: $('homeQuoteBorderValue'),
+  homeQuoteBorderField: $('homeQuoteBorderField'),
+  homeQuoteBorderWidthSelect: $('homeQuoteBorderWidthSelect'),
+  homeQuoteShadowSelect: $('homeQuoteShadowSelect'),
+  homeQuoteApiToggle: $('homeQuoteApiToggle'),
+  homeQuoteApiInput: $('homeQuoteApiInput'),
+  homeQuoteApiTestBtn: $('homeQuoteApiTestBtn'),
+  homeQuoteApiStatus: $('homeQuoteApiStatus'),
+  quoteApiSourceText: $('quoteApiSourceText'),
+  homeQuoteLinesSelect: $('homeQuoteLinesSelect'),
+  homeQuoteLengthSelect: $('homeQuoteLengthSelect'),
+  homeQuoteWrapSelect: $('homeQuoteWrapSelect'),
+  quoteWrapCustomRow: $('quoteWrapCustomRow'),
+  homeQuoteWrapOpenInput: $('homeQuoteWrapOpenInput'),
+  homeQuoteWrapCloseInput: $('homeQuoteWrapCloseInput'),
+  homeQuoteModeSelect: $('homeQuoteModeSelect'),
+  quoteCustomInput: $('quoteCustomInput'),
+  quoteContentHint: $('quoteContentHint'),
+  quoteCountText: $('quoteCountText'),
+  quoteManageError: $('quoteManageError'),
+  quoteSaveBtn: $('quoteSaveBtn'),
+  quoteImportBtn: $('quoteImportBtn'),
+  quoteImportFile: $('quoteImportFile'),
+  quoteResetBtn: $('quoteResetBtn'),
+  quoteNextBtn: $('quoteNextBtn'),
+  quoteAnchor: $('quoteAnchor'),
+  quoteWidget: $('quoteWidget'),
+  quoteText: $('quoteText'),
+  quoteOpenMark: $('quoteOpenMark'),
+  quoteCloseMark: $('quoteCloseMark'),
+  quoteCopyTip: $('quoteCopyTip'),
+  quoteWidgetPreview: $('quoteWidgetPreview'),
+  quotePreviewText: $('quotePreviewText'),
+  quotePreviewOpenMark: $('quotePreviewOpenMark'),
+  quotePreviewCloseMark: $('quotePreviewCloseMark'),
   engineManageList: $('engineManageList'),
-  engineAddForm: $('engineAddForm'),
-  engineAddName: $('engineAddName'),
-  engineAddGlyph: $('engineAddGlyph'),
-  engineAddUrl: $('engineAddUrl'),
   engineAddBtn: $('engineAddBtn'),
-  engineAddError: $('engineAddError'),
+  engineEditBackdrop: $('engineEditBackdrop'),
+  engineEditModal: $('engineEditModal'),
+  engineEditTitle: $('engineEditTitle'),
+  engineEditClose: $('engineEditClose'),
+  engineEditForm: $('engineEditForm'),
+  engineEditName: $('engineEditName'),
+  engineEditUrl: $('engineEditUrl'),
+  engineEditIcon: $('engineEditIcon'),
+  engineEditPreview: $('engineEditPreview'),
+  engineEditError: $('engineEditError'),
+  engineEditCancel: $('engineEditCancel'),
+  engineEditSubmit: $('engineEditSubmit'),
   resetAppearanceBtn: $('resetAppearanceBtn'),
   startupToggle: $('startupToggle'),
   openHomeSettingsBtn: $('openHomeSettingsBtn'),
   panelSecurity: $('panelSecurity'),
   logoSection: $('logoSection'),
+  backgroundSection: $('backgroundSection'),
   logoPreview: $('logoPreview'),
   logoUploadBtn: $('logoUploadBtn'),
   logoFile: $('logoFile'),
@@ -433,7 +625,6 @@ const els = {
   navSearchBtn: $('navSearchBtn'),
   navCategoryFilter: $('navCategoryFilter'),
   navRefreshBtn: $('navRefreshBtn'),
-  navEditModeBtn: $('navEditModeBtn'),
   navResetBtn: $('navResetBtn'),
   navTableBody: $('navTableBody'),
   navTotalText: $('navTotalText'),
@@ -762,6 +953,23 @@ function normalizeImageUrl(raw) {
   return null;
 }
 
+/** 校验自定义壁纸图片链接：仅接受 http(s) 地址，返回规范化后的 href，非法返回空字符串。 */
+function normalizeWallpaperUrl(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value || value.length > 2048) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function isWallpaperUrl(value) {
+  return typeof value === 'string' && /^https?:\/\//i.test(value);
+}
+
 /** 把 UTF-8 字符串编码为 base64（支持 SVG 代码里的中文与特殊符号）。 */
 function utf8ToBase64(text) {
   const bytes = new TextEncoder().encode(String(text));
@@ -824,35 +1032,178 @@ function cleanEngineText(value, maxLength) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
 }
 
-/** 归一化单个自定义搜索引擎：名称、图标字母（1–2 字符）、含 %s 的 http(s) 搜索地址。 */
+/**
+ * 归一化搜索引擎图标：允许 ico / png / jpg / jpeg / svg 图片地址（http(s) 或扩展内相对路径）
+ * 或完整 <svg>…</svg> 代码；按原内容保存并直接使用，绝不转换为 data URL。
+ * 返回 '' 表示未设置；返回 null 表示非法输入。
+ */
+function normalizeEngineIcon(raw) {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (!value) return '';
+  if (value.length > 120000) return null;
+  if (/<svg[\s>]/i.test(value)) {
+    const match = value.match(/<svg\b[\s\S]*?<\/svg\s*>/i);
+    if (!match) return null;
+    const svgText = match[0].trim();
+    if (svgText.length > 120000) return null;
+    try {
+      const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+      const root = doc && doc.documentElement;
+      if (!root || String(root.nodeName).toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+    } catch (_) {
+      return null;
+    }
+    return svgText;
+  }
+  if (/[\s"'<>]/.test(value) || /^data:/i.test(value)) return null;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      if (!parsed.hostname) return null;
+    } catch (_) {
+      return null;
+    }
+  } else if (!/^(assets\/|\.{0,2}\/)/i.test(value)) {
+    return null;
+  }
+  const pathPart = value.split(/[?#]/)[0];
+  if (!/\.(ico|png|jpe?g|svg)$/i.test(pathPart)) return null;
+  return value;
+}
+
+/** 把 SVG 代码解析为安全的 DOM 节点（移除脚本 / 事件属性），保留原始矢量而非 data URL。 */
+function createSanitizedSvgNode(svgText) {
+  try {
+    const doc = new DOMParser().parseFromString(String(svgText), 'image/svg+xml');
+    const root = doc && doc.documentElement;
+    if (!root || String(root.nodeName).toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+    root.querySelectorAll('script, foreignObject, iframe, embed, object').forEach((node) => node.remove());
+    [root, ...Array.from(root.querySelectorAll('*'))].forEach((node) => {
+      Array.from(node.attributes).forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        const val = String(attr.value || '');
+        if (name.startsWith('on')) {
+          node.removeAttribute(attr.name);
+        } else if ((name === 'href' || name === 'xlink:href') && /^\s*(javascript|data:text\/html)/i.test(val)) {
+          node.removeAttribute(attr.name);
+        }
+      });
+    });
+    return document.importNode(root, true);
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 渲染搜索引擎图标：有 icon 时显示图片 / 内联 SVG，否则回退为字母徽标。 */
+function setEngineGlyphContent(node, engine, { fallbackGlyph = '' } = {}) {
+  if (!node) return;
+  const safeEngine = engine && typeof engine === 'object' ? engine : {};
+  if (safeEngine.id) node.dataset.engine = safeEngine.id;
+  const glyph = String(safeEngine.glyph || fallbackGlyph || '?');
+  const icon = typeof safeEngine.icon === 'string' ? safeEngine.icon.trim() : '';
+  const renderFallback = () => {
+    node.classList.remove('has-icon');
+    node.replaceChildren(document.createTextNode(glyph));
+  };
+  if (!icon) {
+    renderFallback();
+    return;
+  }
+  node.replaceChildren();
+  if (/^<svg[\s>]/i.test(icon)) {
+    const svg = createSanitizedSvgNode(icon);
+    if (!svg) {
+      renderFallback();
+      return;
+    }
+    svg.setAttribute('class', 'engine-icon-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    node.classList.add('has-icon');
+    node.appendChild(svg);
+    return;
+  }
+  const img = document.createElement('img');
+  img.className = 'engine-icon-img';
+  img.alt = '';
+  img.draggable = false;
+  img.decoding = 'async';
+  img.addEventListener('error', () => {
+    if (!img.parentNode) return;
+    node.classList.remove('has-icon');
+    node.replaceChildren(document.createTextNode(glyph));
+  }, { once: true });
+  img.src = /^https?:\/\//i.test(icon) ? icon : assetUrl(icon);
+  node.classList.add('has-icon');
+  node.appendChild(img);
+}
+
+/** 归一化单个自定义搜索引擎：名称、图标地址 / SVG 代码（可选）、含 %s 的 http(s) 搜索地址。 */
 function normalizeCustomEngine(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = typeof raw.id === 'string' && /^custom-[a-z0-9-]{1,40}$/i.test(raw.id) ? raw.id : '';
   if (!id) return null;
   const name = cleanEngineText(raw.name, 16);
   const searchUrl = typeof raw.searchUrl === 'string' ? raw.searchUrl.trim() : '';
-  if (!name || !/^https?:\/\/[^\s]+$/i.test(searchUrl) || !/%s/.test(searchUrl) || searchUrl.length > 500) return null;
+  if (!name || !/^https?:\/\/[^\s]+$/i.test(searchUrl) || searchUrl.length > 500) return null;
   const glyphSource = cleanEngineText(raw.glyph, 2) || Array.from(name)[0] || '?';
   const glyph = Array.from(glyphSource).slice(0, 2).join('').toUpperCase();
-  return { id, name, glyph, searchUrl };
+  const iconResult = normalizeEngineIcon(raw.icon);
+  const icon = typeof iconResult === 'string' ? iconResult : '';
+  return { id, name, glyph, icon, searchUrl };
 }
 
-/** 合并内置引擎与自定义引擎，过滤已删除的内置引擎，返回按顺序排列的可用引擎列表。 */
-function engineListFrom(customEngines, removedEngines) {
+/** 归一化内置搜索引擎的编辑覆盖（名称 / 图标 / 搜索地址）。 */
+function normalizeEngineOverride(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = cleanEngineText(raw.name, 16);
+  const searchUrl = typeof raw.searchUrl === 'string' ? raw.searchUrl.trim() : '';
+  if (!name || !/^https?:\/\/[^\s]+$/i.test(searchUrl) || searchUrl.length > 500) return null;
+  const iconResult = normalizeEngineIcon(raw.icon);
+  if (iconResult === null) return null;
+  return { name, searchUrl, icon: iconResult };
+}
+
+/** 合并内置引擎（支持编辑覆盖）与自定义引擎，过滤已删除内置引擎，按 engineOrder 排列。 */
+function engineListFrom(customEngines, removedEngines, overrides, order) {
   const removed = new Set(Array.isArray(removedEngines) ? removedEngines : []);
-  const list = [];
+  const maps = overrides && typeof overrides === 'object' ? overrides : {};
+  const map = new Map();
   ENGINE_ORDER.forEach((id) => {
     if (removed.has(id)) return;
-    list.push({ ...ENGINES[id], id, builtin: true });
+    const base = ENGINES[id];
+    const ov = maps[id] && typeof maps[id] === 'object' ? maps[id] : null;
+    map.set(id, {
+      ...base,
+      name: ov && ov.name ? ov.name : base.name,
+      searchUrl: ov && ov.searchUrl ? ov.searchUrl : base.searchUrl,
+      icon: ov && ov.icon ? ov.icon : base.icon || '',
+      id,
+      builtin: true,
+    });
   });
   (Array.isArray(customEngines) ? customEngines : []).forEach((engine) => {
-    if (engine && engine.id) list.push({ ...engine, builtin: false });
+    if (engine && engine.id) map.set(engine.id, { ...engine, icon: engine.icon || '', builtin: false });
+  });
+  const list = [];
+  const seen = new Set();
+  (Array.isArray(order) ? order : []).forEach((id) => {
+    const item = map.get(id);
+    if (item && !seen.has(id)) {
+      list.push(item);
+      seen.add(id);
+    }
+  });
+  map.forEach((item, id) => {
+    if (!seen.has(id)) list.push(item);
   });
   return list;
 }
 
 function getEngineList() {
-  return engineListFrom(ui.customEngines, ui.removedEngines);
+  return engineListFrom(ui.customEngines, ui.removedEngines, ui.engineOverrides, ui.engineOrder);
 }
 
 function getEngineById(id) {
@@ -872,12 +1223,17 @@ function normalizeUi(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const next = { ...DEFAULT_UI, security: { ...DEFAULT_SECURITY } };
   const validIds = new Set(WALLPAPERS.map((item) => item.id));
-  const custom = typeof source.customWallpaper === 'string' && source.customWallpaper.startsWith('data:image/') ? source.customWallpaper : null;
+  const rawCustomWallpaper = typeof source.customWallpaper === 'string' ? source.customWallpaper.trim() : '';
+  const custom = rawCustomWallpaper.startsWith('data:image/')
+    ? rawCustomWallpaper
+    : normalizeWallpaperUrl(rawCustomWallpaper) || null;
 
-  if (source.wallpaperId === 'custom' && custom) {
+  // 旧版「雪山银河」壁纸已替换为「每日壁纸」，旧设置自动迁移
+  const wantedWallpaperId = source.wallpaperId === 'galaxy' ? BING_WALLPAPER_ID : source.wallpaperId;
+  if (wantedWallpaperId === 'custom' && custom) {
     next.wallpaperId = 'custom';
-  } else if (validIds.has(source.wallpaperId)) {
-    next.wallpaperId = source.wallpaperId;
+  } else if (validIds.has(wantedWallpaperId)) {
+    next.wallpaperId = wantedWallpaperId;
   }
   next.customWallpaper = custom;
   next.customLogo = normalizeImageUrl(source.customLogo);
@@ -888,16 +1244,32 @@ function normalizeUi(raw) {
   next.brandBgTransparency = Number.isFinite(rawTransparency)
     ? clamp(Math.round(rawTransparency), 0, 100)
     : DEFAULT_UI.brandBgTransparency;
-  // 旧数据可能不是档位值，统一吸附到最近的档位
-  next.overlay = nearestStepValue(OVERLAY_STEPS, source.overlay !== undefined ? source.overlay : DEFAULT_UI.overlay);
-  next.blur = nearestStepValue(BLUR_STEPS, source.blur !== undefined ? source.blur : DEFAULT_UI.blur);
-  next.focusTransparency = nearestStepValue(
-    FOCUS_STEPS,
-    source.focusTransparency !== undefined ? source.focusTransparency : DEFAULT_UI.focusTransparency,
-  );
+  // 旧版滑块档位值（0–90）直接沿用为百分比；背景模糊与聚焦透明度旧字段已废弃（聚焦固定使用新字段）
+  const rawOverlay = Number(source.overlay);
+  next.overlay = Number.isFinite(rawOverlay)
+    ? clamp(Math.round(rawOverlay), 0, OVERLAY_MAX)
+    : DEFAULT_UI.overlay;
+  const rawFocusOverlay = Number(source.focusOverlay);
+  next.focusOverlay = Number.isFinite(rawFocusOverlay)
+    ? clamp(Math.round(rawFocusOverlay), 0, FOCUS_OVERLAY_MAX)
+    : DEFAULT_UI.focusOverlay;
+  const rawFocusBlur = Number(source.focusBlur);
+  next.focusBlur = Number.isFinite(rawFocusBlur)
+    ? Math.round(clamp(rawFocusBlur, 0, FOCUS_BLUR_MAX) * 10) / 10
+    : DEFAULT_UI.focusBlur;
+  next.compressWallpaper = source.compressWallpaper === true;
+  const rawSearchOffset = Number(source.searchOffset);
+  next.searchOffset = Number.isFinite(rawSearchOffset)
+    ? Math.round(clamp(rawSearchOffset, SEARCH_OFFSET_MIN, SEARCH_OFFSET_MAX))
+    : DEFAULT_UI.searchOffset;
   const rawLayout = typeof source.layout === 'string' || typeof source.layout === 'number' ? String(source.layout) : '';
   const mappedLayout = Object.prototype.hasOwnProperty.call(LEGACY_LAYOUT_MODES, rawLayout) ? LEGACY_LAYOUT_MODES[rawLayout] : rawLayout;
   next.layout = Object.prototype.hasOwnProperty.call(LAYOUT_MODES, mappedLayout) ? mappedLayout : DEFAULT_UI.layout;
+  const rawNavAnim = Number(source.navAnimSec);
+  next.navAnimSec = Number.isFinite(rawNavAnim)
+    ? Math.round(clamp(rawNavAnim, NAV_ANIM_MIN, NAV_ANIM_MAX) * 10) / 10
+    : DEFAULT_UI.navAnimSec;
+  next.bingPick = normalizeBingPick(source.bingPick);
   next.showClock = typeof source.showClock === 'boolean' ? source.showClock : DEFAULT_UI.showClock;
   // 旧版只有单一“显示左上角时钟”开关：关闭时时间与日期一起隐藏，升级后同步关闭日期显示
   next.showDate =
@@ -917,11 +1289,28 @@ function normalizeUi(raw) {
     customEngines.push(engine);
   });
   next.customEngines = customEngines;
+  const engineOverrides = {};
+  const rawOverrides = source.engineOverrides && typeof source.engineOverrides === 'object' ? source.engineOverrides : {};
+  ENGINE_ORDER.forEach((id) => {
+    const override = normalizeEngineOverride(rawOverrides[id]);
+    if (override) engineOverrides[id] = override;
+  });
+  next.engineOverrides = engineOverrides;
   next.removedEngines = Array.from(
     new Set((Array.isArray(source.removedEngines) ? source.removedEngines : []).filter((id) => ENGINE_ORDER.includes(id))),
   );
-  if (!engineListFrom(next.customEngines, next.removedEngines).length) next.removedEngines = [];
-  const availableEngines = engineListFrom(next.customEngines, next.removedEngines);
+  if (!engineListFrom(next.customEngines, next.removedEngines, next.engineOverrides, []).length) next.removedEngines = [];
+  const baseEngines = engineListFrom(next.customEngines, next.removedEngines, next.engineOverrides, []);
+  const engineIds = new Set(baseEngines.map((item) => item.id));
+  const engineOrder = [];
+  (Array.isArray(source.engineOrder) ? source.engineOrder : []).forEach((id) => {
+    if (typeof id === 'string' && engineIds.has(id) && !engineOrder.includes(id)) engineOrder.push(id);
+  });
+  baseEngines.forEach((item) => {
+    if (!engineOrder.includes(item.id)) engineOrder.push(item.id);
+  });
+  next.engineOrder = engineOrder;
+  const availableEngines = engineListFrom(next.customEngines, next.removedEngines, next.engineOverrides, next.engineOrder);
   const wantedEngine = availableEngines.find((item) => item.id === source.engine);
   next.engine = wantedEngine
     ? wantedEngine.id
@@ -1014,12 +1403,59 @@ function normalizeCategoryStore(raw) {
 
 function normalizeNavStore(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const removed = Array.from(new Set((Array.isArray(source.removed) ? source.removed : []).filter((id) => typeof id === 'string' && id)));
+
+  // 站点 ID 统一为数字字符串：旧版内置 ID（common-1 等）按映射表转换，旧自定义 ID（custom-* 等）顺序分配新数字 ID
+  const usedNumeric = new Set();
+  let maxNumeric = 0;
+  const registerNumeric = (value) => {
+    const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+    if (!/^\d+$/.test(text)) return;
+    usedNumeric.add(text);
+    const num = Number(text);
+    if (Number.isFinite(num) && num > maxNumeric) maxNumeric = num;
+  };
+  NAV_CATEGORIES.forEach((category) => category.links.forEach((link) => registerNumeric(link.id)));
+  const prescanIds = [];
+  if (Array.isArray(source.custom)) {
+    source.custom.forEach((item) => {
+      if (item && typeof item === 'object') prescanIds.push(item.id);
+    });
+  }
+  if (Array.isArray(source.removed)) prescanIds.push(...source.removed);
+  if (source.overrides && typeof source.overrides === 'object') prescanIds.push(...Object.keys(source.overrides));
+  if (source.order && typeof source.order === 'object' && !Array.isArray(source.order)) {
+    Object.values(source.order).forEach((list) => {
+      if (Array.isArray(list)) prescanIds.push(...list);
+    });
+  }
+  prescanIds.forEach(registerNumeric);
+
+  const migratedIds = new Map();
+  const migrateLinkId = (value) => {
+    const rawId = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+    if (!rawId) return '';
+    if (Object.prototype.hasOwnProperty.call(LEGACY_LINK_ID_MAP, rawId)) return LEGACY_LINK_ID_MAP[rawId];
+    if (/^\d+$/.test(rawId)) return rawId;
+    if (!migratedIds.has(rawId)) {
+      maxNumeric += 1;
+      while (usedNumeric.has(String(maxNumeric))) maxNumeric += 1;
+      const allocated = String(maxNumeric);
+      usedNumeric.add(allocated);
+      migratedIds.set(rawId, allocated);
+    }
+    return migratedIds.get(rawId);
+  };
+
+  const removed = Array.from(
+    new Set((Array.isArray(source.removed) ? source.removed : []).map((id) => migrateLinkId(id)).filter(Boolean)),
+  );
 
   const overrides = {};
   if (source.overrides && typeof source.overrides === 'object') {
-    Object.entries(source.overrides).forEach(([id, value]) => {
+    Object.entries(source.overrides).forEach(([oldId, value]) => {
       if (!value || typeof value !== 'object') return;
+      const id = migrateLinkId(oldId);
+      if (!id) return;
       const entry = {};
       const name = cleanText(value.name, 30);
       const fullName = cleanText(value.fullName, 80);
@@ -1038,7 +1474,7 @@ function normalizeNavStore(raw) {
   const seen = new Set();
   (Array.isArray(source.custom) ? source.custom : []).forEach((item) => {
     if (!item || typeof item !== 'object') return;
-    const id = cleanText(item.id, 60);
+    const id = migrateLinkId(cleanText(item.id, 60));
     const name = cleanText(item.name, 30);
     const url = normalizeUrlInput(cleanText(item.url, 500));
     const categoryId = cleanText(item.categoryId, 40);
@@ -1055,7 +1491,18 @@ function normalizeNavStore(raw) {
     });
   });
 
-  return { version: 1, removed, overrides, custom, categories: normalizeCategoryStore(source.categories) };
+  // 分类内站点自定义排序：{ [categoryId]: [linkId, ...] }
+  const order = {};
+  if (source.order && typeof source.order === 'object' && !Array.isArray(source.order)) {
+    Object.entries(source.order).forEach(([catId, ids]) => {
+      const key = cleanText(catId, 40);
+      if (!key || !Array.isArray(ids)) return;
+      const list = Array.from(new Set(ids.map((id) => migrateLinkId(id)).filter(Boolean)));
+      if (list.length) order[key] = list;
+    });
+  }
+
+  return { version: 1, removed, overrides, custom, order, categories: normalizeCategoryStore(source.categories) };
 }
 
 async function loadNavStore() {
@@ -1228,10 +1675,20 @@ function buildNavCategories(store = navStore) {
     });
   });
 
-  return records.map((category) => ({
-    ...category,
-    links: targetByCategory.get(category.id) || [],
-  }));
+  const orderMap = store.order && typeof store.order === 'object' ? store.order : {};
+  return records.map((category) => {
+    const links = targetByCategory.get(category.id) || [];
+    const orderIds = Array.isArray(orderMap[category.id]) ? orderMap[category.id] : null;
+    if (orderIds && orderIds.length) {
+      const rank = new Map(orderIds.map((id, index) => [id, index]));
+      links.sort((a, b) => {
+        const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+        const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+        return ra - rb;
+      });
+    }
+    return { ...category, links };
+  });
 }
 
 function rebuildNavCategories(store = navStore) {
@@ -1259,6 +1716,7 @@ async function loadUi() {
 }
 
 async function persistUiNow() {
+  releaseUnusedBingPinned();
   try {
     if (globalThis.chrome && chrome.storage && chrome.storage.local) {
       await chrome.storage.local.set({ [UI_STORAGE_KEY]: ui });
@@ -1278,8 +1736,393 @@ function persistUiSoon() {
   }, 180);
 }
 
+/* ---------- 每日必应壁纸：必应官方 HPImageArchive 接口 + 本地缓存 + 多端点回退 ---------- */
+
+function localDateStamp(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}${month}${day}`;
+}
+
+function loadBingWallpaperCache() {
+  try {
+    const raw = window.localStorage.getItem(BING_WALLPAPER_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed.url === 'string' && /^https?:\/\//i.test(parsed.url)) {
+      bingWallpaperState = {
+        date: typeof parsed.date === 'string' ? parsed.date : '',
+        url: parsed.url,
+        title: typeof parsed.title === 'string' ? parsed.title : '',
+        copyright: typeof parsed.copyright === 'string' ? parsed.copyright : '',
+      };
+    }
+  } catch (_) {
+    bingWallpaperState = null;
+  }
+}
+
+function saveBingWallpaperCache(state) {
+  try {
+    window.localStorage.setItem(BING_WALLPAPER_CACHE_KEY, JSON.stringify(state));
+  } catch (_) {
+    /* 本地缓存不可用时仅在本次页面会话内生效 */
+  }
+}
+
+function normalizeBingPick(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+  if (!/^https?:\/\//i.test(url)) return null;
+  return {
+    date: typeof raw.date === 'string' ? raw.date.trim().slice(0, 10) : '',
+    url: bingUhdUrl(url),
+    title: typeof raw.title === 'string' ? raw.title.trim().slice(0, 120) : '',
+    copyright: typeof raw.copyright === 'string' ? raw.copyright.trim().slice(0, 300) : '',
+  };
+}
+
+/** 从必应每日壁纸地址中提取不带尺寸后缀的 urlbase（如 https://www.bing.com/th?id=OHR.xxx）。 */
+function bingUrlbaseFromUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  const match = url.match(
+    /^(https?:\/\/(?:www\.|cn\.|global\.)?bing\.com\/th\?id=[A-Za-z0-9._-]+?)_(?:640x360|1920x1080|UHD)\.jpg(?:[?&#].*)?$/i,
+  );
+  return match ? match[1] : '';
+}
+
+/** 必应图库统一使用 UHD 高清原图地址（不做本地压缩；非必应地址原样返回）。 */
+function bingUhdUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  const base = bingUrlbaseFromUrl(url);
+  if (base) return `${base}_UHD.jpg`;
+  return /^https?:\/\//i.test(url) ? url.replace(/^http:\/\//i, 'https://') : url;
+}
+
+/** 必应图库缩略图地址（仅用于弹窗预览卡片，点击应用时使用 item.url 的 UHD 原图）。 */
+function bingGalleryThumbUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  const base = bingUrlbaseFromUrl(url);
+  if (base) return `${base}_640x360.jpg`;
+  return bingUhdUrl(url);
+}
+
+function bingDateLabel(dateKey) {
+  const raw = String(dateKey || '').trim();
+  if (!/^\d{8}$/.test(raw)) return '';
+  return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+}
+
+/** 把必应返回的相对路径 / 协议相对路径统一成 HTTPS 绝对地址。 */
+function bingAbsoluteHostPath(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  if (/^https?:\/\//i.test(text)) return text.replace(/^http:\/\//i, 'https://');
+  if (text.startsWith('//')) return `https:${text}`;
+  if (text.startsWith('/')) return `https://www.bing.com${text}`;
+  return '';
+}
+
+/** 解析必应 HPImageArchive 返回数据为图库条目（按日期从新到旧排序）。 */
+function parseBingGalleryPayload(payload) {
+  const images = payload && Array.isArray(payload.images) ? payload.images : [];
+  const seen = new Set();
+  const items = [];
+  images.forEach((image) => {
+    if (!image || typeof image !== 'object') return;
+    let urlbase = typeof image.urlbase === 'string' ? bingAbsoluteHostPath(image.urlbase) : '';
+    const rawUrl = bingAbsoluteHostPath(image.url);
+    if (!urlbase && rawUrl) urlbase = bingUrlbaseFromUrl(rawUrl);
+    let url = '';
+    if (urlbase) url = `${urlbase}_UHD.jpg`;
+    else if (rawUrl) url = bingUhdUrl(rawUrl);
+    if (!url) return;
+    const dateKeyRaw = String(image.enddate || image.startdate || '').trim();
+    const dateKey = /^\d{8}$/.test(dateKeyRaw) ? dateKeyRaw : '';
+    const thumbUrl = urlbase ? `${urlbase}_640x360.jpg` : bingGalleryThumbUrl(url);
+    if (seen.has(url)) return;
+    seen.add(url);
+    items.push({
+      dateKey,
+      date: bingDateLabel(dateKey),
+      url,
+      thumbUrl,
+      title: typeof image.title === 'string' ? image.title.trim() : '',
+      copyright: typeof image.copyright === 'string' ? image.copyright.trim() : '',
+    });
+  });
+  items.sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
+  return items;
+}
+
+/** 规范化本地缓存中的图库条目。 */
+function normalizeBingGalleryItems(rawItems) {
+  if (!Array.isArray(rawItems)) return [];
+  const seen = new Set();
+  const items = [];
+  rawItems.forEach((raw) => {
+    if (!raw || typeof raw !== 'object') return;
+    const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : '';
+    const rawThumb = typeof raw.thumbUrl === 'string' ? raw.thumbUrl.trim() : '';
+    // 兼容旧缓存：把 1920x1080 地址升级为 UHD 高清原图
+    const urlbase = bingUrlbaseFromUrl(rawUrl) || bingUrlbaseFromUrl(rawThumb);
+    const url = urlbase ? `${urlbase}_UHD.jpg` : bingUhdUrl(rawUrl);
+    if (!/^https:\/\//i.test(url) || seen.has(url)) return;
+    seen.add(url);
+    const thumbUrl = urlbase ? `${urlbase}_640x360.jpg` : bingGalleryThumbUrl(rawThumb || url);
+    const dateKey = typeof raw.dateKey === 'string' && /^\d{8}$/.test(raw.dateKey) ? raw.dateKey : '';
+    const date = typeof raw.date === 'string' ? raw.date.trim().slice(0, 10) : bingDateLabel(dateKey);
+    items.push({
+      dateKey: dateKey || date.replace(/-/g, ''),
+      date,
+      url,
+      thumbUrl: /^https:\/\//i.test(thumbUrl) ? thumbUrl : url,
+      title: typeof raw.title === 'string' ? raw.title.trim() : '',
+      copyright: typeof raw.copyright === 'string' ? raw.copyright.trim() : '',
+    });
+  });
+  items.sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
+  return items;
+}
+
+function loadBingGalleryCache() {
+  try {
+    const raw = window.localStorage.getItem(BING_GALLERY_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.date !== 'string') return;
+    const items = normalizeBingGalleryItems(parsed.items);
+    // 被用户选中、已超出 15 天窗口但保留的历史壁纸（带 pinned 标记，换掉后自动清理）
+    const pinned = normalizeBingGalleryItems(parsed.pinned).map((item) => ({ ...item, pinned: true }));
+    if (items.length || pinned.length) bingGalleryCache = { date: parsed.date, items, pinned };
+  } catch (_) {
+    bingGalleryCache = null;
+  }
+}
+
+function saveBingGalleryCache(cache) {
+  try {
+    window.localStorage.setItem(
+      BING_GALLERY_CACHE_KEY,
+      JSON.stringify({ date: cache.date, items: cache.items || [], pinned: cache.pinned || [] }),
+    );
+  } catch (_) {
+    /* 本地缓存不可用时仅在本次页面会话内生效 */
+  }
+}
+
+/** 用户换掉（或不再使用）被固定的历史壁纸后，立即把该标记记录从本地缓存删除。 */
+function releaseUnusedBingPinned() {
+  if (!bingGalleryCache || !Array.isArray(bingGalleryCache.pinned) || !bingGalleryCache.pinned.length) return false;
+  const pick = normalizeBingPick(ui && ui.bingPick);
+  const inUse = Boolean(ui && ui.wallpaperId === BING_WALLPAPER_ID && pick && pick.url);
+  const kept = bingGalleryCache.pinned.filter((item) => inUse && item.url === pick.url);
+  if (kept.length === bingGalleryCache.pinned.length) return false;
+  bingGalleryCache.pinned = kept;
+  saveBingGalleryCache(bingGalleryCache);
+  return true;
+}
+
+function bingGalleryCacheIsFresh() {
+  return Boolean(
+    bingGalleryCache &&
+    bingGalleryCache.date === localDateStamp() &&
+    Array.isArray(bingGalleryCache.items) &&
+    bingGalleryCache.items.length,
+  );
+}
+
+function bingWallpaperUrl() {
+  return bingWallpaperState && bingWallpaperState.url
+    ? bingWallpaperState.url
+    : assetUrl(BING_WALLPAPER_FALLBACK_FILE);
+}
+
+function bingWallpaperTitle() {
+  return bingWallpaperState && bingWallpaperState.title ? bingWallpaperState.title : '';
+}
+
+/** 当前生效的必应壁纸：优先图库中选中的日期，否则跟随当日最新壁纸。 */
+function bingSelectedWallpaperUrl() {
+  const pick = normalizeBingPick(ui.bingPick);
+  return pick ? pick.url : bingWallpaperUrl();
+}
+
+function bingSelectedWallpaperTitle() {
+  const pick = normalizeBingPick(ui.bingPick);
+  if (pick && pick.title) return pick.title;
+  return bingWallpaperTitle();
+}
+
+/** 抓取必应 HPImageArchive 指定区间的一页图库（多端点回退）。 */
+async function fetchBingGalleryPage(idx, count) {
+  for (const host of BING_HPIMAGE_HOSTS) {
+    let timer = 0;
+    try {
+      const controller = new AbortController();
+      timer = window.setTimeout(() => controller.abort(), 8000);
+      const endpoint = `${host}/HPImageArchive.aspx?format=js&idx=${idx}&n=${count}&mkt=${BING_GALLERY_MKT}`;
+      const response = await fetch(endpoint, {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: controller.signal,
+      });
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const items = parseBingGalleryPayload(payload);
+      if (items.length) return items;
+    } catch (_) {
+      /* 尝试下一个端点 */
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+  return [];
+}
+
+/** 把 YYYYMMDD 日期键转成 UTC 毫秒时间戳。 */
+function bingDateKeyToEpoch(key) {
+  const raw = String(key || '').trim();
+  if (!/^\d{8}$/.test(raw)) return NaN;
+  return Date.UTC(Number(raw.slice(0, 4)), Number(raw.slice(4, 6)) - 1, Number(raw.slice(6, 8)));
+}
+
+/** 两个日期键相差的天数（to - from）。 */
+function bingDaysBetweenKeys(fromKey, toKey) {
+  const from = bingDateKeyToEpoch(fromKey);
+  const to = bingDateKeyToEpoch(toKey);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return NaN;
+  return Math.round((to - from) / 86400000);
+}
+
+/** 统计图库条目在以最新日期为终点的连续 15 天窗口里覆盖了多少天（用于判断是否需要补抓第二页）。 */
+function bingGalleryCoverage(items) {
+  const keys = (items || [])
+    .map((item) => item && item.dateKey)
+    .filter((key) => /^\d{8}$/.test(String(key || '')))
+    .sort()
+    .reverse();
+  if (!keys.length) return 0;
+  const newest = bingDateKeyToEpoch(keys[0]);
+  const today = bingDateKeyToEpoch(localDateStamp());
+  const anchor = Number.isFinite(today) && today > newest ? today : newest;
+  const start = anchor - (BING_GALLERY_SIZE - 1) * 86400000;
+  const covered = new Set();
+  keys.forEach((key) => {
+    const stamp = bingDateKeyToEpoch(key);
+    if (Number.isFinite(stamp) && stamp >= start && stamp <= anchor) covered.add(key);
+  });
+  return covered.size;
+}
+
+/**
+ * 获取最近 15 天必应壁纸（增量抓取 + 每天只抓取一次）：
+ * - 当天已成功抓取过则直接返回缓存，不再请求接口；
+ * - 新的一天只抓取缺失的新壁纸（第一页请求条数按“缓存最新日期到今天”的天数计算，不重复抓取本地已有的前 14 天），
+ *   只有覆盖不足 15 天（如首次使用 / 多日未打开）时才补抓第二页；
+ * - 合并后按日期从新到旧只保留最近 15 天，更早的自动删除；若用户当前正选中其中某张（ui.bingPick），
+ *   则不删除并标记 pinned 暂存在缓存 pinned 列表，等用户换掉该壁纸后立即清理；
+ * - 抓取失败不写缓存，下次打开继续抓取；成功后以最新一张作为当日壁纸。
+ */
+async function fetchBingGalleryToday({ force = false } = {}) {
+  const today = localDateStamp();
+  if (!force && bingGalleryCacheIsFresh()) return bingGalleryCache.items;
+  if (bingGalleryFetchPromise) return bingGalleryFetchPromise;
+  bingGalleryFetchPromise = (async () => {
+    const existing = bingGalleryCache && Array.isArray(bingGalleryCache.items) ? bingGalleryCache.items : [];
+    const newestCachedKey = existing.reduce((max, item) => (item.dateKey > max ? item.dateKey : max), '');
+    // 只请求缺失的新天数：今天已缓存则至少补 1 天，未缓存过则按整页抓取
+    let requestCount = BING_GALLERY_FIRST_PAGE;
+    if (newestCachedKey) {
+      const gap = bingDaysBetweenKeys(newestCachedKey, today);
+      requestCount = Number.isFinite(gap) ? clamp(gap, 1, BING_GALLERY_FIRST_PAGE) : 1;
+    }
+    const first = await fetchBingGalleryPage(0, requestCount);
+    if (!first.length) return null;
+    const merge = (extra) => {
+      const map = new Map();
+      existing.forEach((item) => {
+        if (item && item.url) map.set(item.url, item);
+      });
+      [...first, ...extra].forEach((item) => {
+        if (item && item.url) map.set(item.url, item);
+      });
+      return Array.from(map.values()).sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
+    };
+    let merged = merge([]);
+    if (bingGalleryCoverage(merged) < BING_GALLERY_SIZE) {
+      const second = await fetchBingGalleryPage(BING_GALLERY_OVERLAP_PAGE, BING_GALLERY_FIRST_PAGE);
+      if (!second.length) return null;
+      merged = merge(second);
+    }
+    if (merged.length < BING_GALLERY_SIZE) return null;
+    const recent = merged.slice(0, BING_GALLERY_SIZE);
+    const removed = merged.slice(BING_GALLERY_SIZE);
+    const recentUrls = new Set(recent.map((item) => item.url));
+    const pick = normalizeBingPick(ui.bingPick);
+    const pickInUse = Boolean(pick && pick.url && ui.wallpaperId === BING_WALLPAPER_ID);
+    // 保留仍在使用的固定壁纸；超出 15 天窗口但正被选中的壁纸改为 pinned 标记保留
+    const pinnedMap = new Map();
+    const prevPinned = Array.isArray(bingGalleryCache && bingGalleryCache.pinned) ? bingGalleryCache.pinned : [];
+    prevPinned.forEach((item) => {
+      if (pickInUse && item.url === pick.url && !recentUrls.has(item.url)) {
+        pinnedMap.set(item.url, { ...item, pinned: true });
+      }
+    });
+    removed.forEach((item) => {
+      if (pickInUse && item.url === pick.url) pinnedMap.set(item.url, { ...item, pinned: true });
+    });
+    if (pickInUse && !recentUrls.has(pick.url) && !pinnedMap.has(pick.url)) {
+      pinnedMap.set(pick.url, {
+        dateKey: String(pick.date || '').replace(/-/g, ''),
+        date: pick.date || '',
+        url: pick.url,
+        thumbUrl: pick.url,
+        title: pick.title || '',
+        copyright: pick.copyright || '',
+        pinned: true,
+      });
+    }
+    bingGalleryCache = { date: today, items: recent, pinned: Array.from(pinnedMap.values()) };
+    saveBingGalleryCache(bingGalleryCache);
+    const newest = recent[0];
+    bingWallpaperState = {
+      date: today,
+      url: newest.url,
+      title: newest.title,
+      copyright: newest.copyright,
+    };
+    saveBingWallpaperCache(bingWallpaperState);
+    return recent;
+  })().finally(() => {
+    bingGalleryFetchPromise = null;
+  });
+  return bingGalleryFetchPromise;
+}
+
+/** 拉取 / 读取当日必应图库；若当日壁纸或选中项变化则刷新缩略图、首页背景与背景预览。 */
+async function ensureBingGalleryLoaded({ force = false } = {}) {
+  const beforeUrl = bingSelectedWallpaperUrl();
+  const beforeTitle = bingSelectedWallpaperTitle();
+  const items = await fetchBingGalleryToday({ force });
+  if (items && items.length) {
+    if (bingSelectedWallpaperUrl() !== beforeUrl || bingSelectedWallpaperTitle() !== beforeTitle) {
+      renderWallpaperGrid();
+      if (ui.wallpaperId === BING_WALLPAPER_ID) applyWallpaper(true);
+    }
+  }
+  return items;
+}
+
+/** 初始化时检查当日必应壁纸（兼容旧版的每日壁纸缓存）。 */
+async function refreshBingWallpaper() {
+  return ensureBingGalleryLoaded();
+}
+
 function wallpaperUrl(id) {
   if (id === 'custom' && ui.customWallpaper) return ui.customWallpaper;
+  if (id === BING_WALLPAPER_ID) return bingSelectedWallpaperUrl();
   const preset = WALLPAPERS.find((item) => item.id === id) || WALLPAPERS[0];
   return assetUrl(preset.file);
 }
@@ -1295,7 +2138,7 @@ function applyWallpaper(animate = true) {
   const layerA = els.bgLayerA;
   const layerB = els.bgLayerB;
   const cssUrl = `url("${url.replace(/"/g, '%22')}")`;
-  // 设置中心“背景显示”中的预览同步当前壁纸（遮罩 / 模糊 / 聚焦透明度由根节点 CSS 变量实时驱动）
+  // 设置中心“背景设置”中的预览同步当前壁纸（遮罩 / 模糊 / 聚焦透明度由根节点 CSS 变量实时驱动）
   if (els.bgPreviewImage) els.bgPreviewImage.style.backgroundImage = cssUrl;
 
   if (!shownWallpaperLayer) {
@@ -1331,93 +2174,117 @@ function applyWallpaper(animate = true) {
   });
 }
 
-function updateSliderFill(range, value) {
-  const min = Number(range.min);
-  const max = Number(range.max);
-  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  range.style.setProperty('--pct', `${pct}%`);
+function applyOverlayAndBlur() {
+  // 普通状态遮罩浓度；搜索框聚焦后的遮罩浓度与模糊（首页背景与设置预览共用）
+  document.documentElement.style.setProperty('--overlay', String(ui.overlay / 100));
+  document.documentElement.style.setProperty('--focus-overlay', String(ui.focusOverlay / 100));
+  document.documentElement.style.setProperty('--focus-blur', `${ui.focusBlur}px`);
 }
 
-const STEPPED_RANGES = {
-  overlayRange: { uiKey: 'overlay', valueKey: 'overlayValue', steps: OVERLAY_STEPS, format: (value) => `${value}%` },
-  focusRange: { uiKey: 'focusTransparency', valueKey: 'focusValue', steps: FOCUS_STEPS, format: (value) => `${value}%` },
-  blurRange: { uiKey: 'blur', valueKey: 'blurValue', steps: BLUR_STEPS, format: (value) => `${value} px` },
+/** 把动画时长写入 CSS 变量，供分页点等随面板同步淡入淡出的元素复用 */
+function applyNavAnimDuration() {
+  document.documentElement.style.setProperty('--nav-anim', `${ui.navAnimSec}s`);
+}
+
+/** 同步「遮罩浓度 / 聚焦后遮罩浓度 / 聚焦后背景模糊」三个数字输入框。 */
+function syncBackgroundFocusControls() {
+  const pairs = [
+    [els.overlayInput, ui.overlay],
+    [els.focusOverlayInput, ui.focusOverlay],
+    [els.focusBlurInput, ui.focusBlur],
+  ];
+  pairs.forEach(([input, value]) => {
+    if (!input) return;
+    input.value = String(value);
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+  });
+}
+
+/** 同步「展开 / 收起动画时长」输入框。 */
+function syncNavAnimControl() {
+  if (!els.navAnimInput) return;
+  els.navAnimInput.value = String(ui.navAnimSec);
+  els.navAnimInput.classList.remove('is-invalid');
+  els.navAnimInput.removeAttribute('aria-invalid');
+}
+
+/** 设置首页导航面板展开 / 收起动画时长（0.1–3 秒，步进 0.1）；非法输入在输入中标记，失焦时恢复原值。 */
+function setNavAnimValue(rawValue, { commit = false } = {}) {
+  const input = els.navAnimInput;
+  if (!input) return;
+  const text = String(rawValue == null ? '' : rawValue).trim();
+  const num = Number(text);
+  const valid = text !== '' && Number.isFinite(num) && num >= NAV_ANIM_MIN && num <= NAV_ANIM_MAX;
+  if (!valid) {
+    if (!commit) {
+      input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    input.value = String(ui.navAnimSec);
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+    return;
+  }
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  const normalized = Math.round(num * 10) / 10;
+  if (commit) input.value = String(normalized);
+  if (ui.navAnimSec === normalized) return;
+  ui.navAnimSec = normalized;
+  applyNavAnimDuration();
+  persistUiSoon();
+}
+
+const BACKGROUND_VALUE_FIELDS = {
+  overlay: { input: 'overlayInput', key: 'overlay', max: OVERLAY_MAX, integer: true },
+  focusOverlay: { input: 'focusOverlayInput', key: 'focusOverlay', max: FOCUS_OVERLAY_MAX, integer: true },
+  focusBlur: { input: 'focusBlurInput', key: 'focusBlur', max: FOCUS_BLUR_MAX, integer: false },
 };
 
-/** 在固定档位中找与给定数值最接近的下标（非数字回退到 fallback）。 */
-function nearestStepIndex(steps, value, fallback = 0) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  let bestIndex = fallback;
-  let bestDiff = Infinity;
-  steps.forEach((step, index) => {
-    const diff = Math.abs(step - num);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestIndex = index;
+/**
+ * 设置遮罩浓度（0–100% 整数）、聚焦后遮罩浓度（0–100% 整数）或聚焦后背景模糊（0–20px，步进 0.1）；
+ * 非法输入在输入中标记，失焦 / 提交时恢复原值。
+ */
+function setBackgroundFocusValue(kind, rawValue, { commit = false } = {}) {
+  const config = BACKGROUND_VALUE_FIELDS[kind];
+  if (!config) return;
+  const input = els[config.input];
+  if (!input) return;
+  const text = String(rawValue == null ? '' : rawValue).trim();
+  const num = Number(text);
+  const valid = text !== '' && Number.isFinite(num) && num >= 0 && num <= config.max;
+  if (!valid) {
+    if (!commit) {
+      input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
+      return;
     }
-  });
-  return bestIndex;
-}
-
-function nearestStepValue(steps, value) {
-  return steps[nearestStepIndex(steps, value)];
-}
-
-/** 懒创建滑轨下方的 10 个档位圆点，便于直观看出固定档位。 */
-function ensureRangeSteps(range, steps) {
-  if (!range) return [];
-  let wrap = range.nextElementSibling;
-  if (!wrap || !wrap.classList || !wrap.classList.contains('range-steps')) {
-    wrap = document.createElement('div');
-    wrap.className = 'range-steps';
-    wrap.setAttribute('aria-hidden', 'true');
-    range.insertAdjacentElement('afterend', wrap);
+    input.value = String(ui[config.key]);
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+    return;
   }
-  if (wrap.childElementCount !== steps.length) {
-    const frag = document.createDocumentFragment();
-    steps.forEach(() => {
-      const dot = document.createElement('span');
-      dot.className = 'range-step-dot';
-      frag.appendChild(dot);
-    });
-    wrap.replaceChildren(frag);
-  }
-  return Array.from(wrap.children);
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  const normalized = config.integer ? Math.round(num) : Math.round(num * 10) / 10;
+  if (commit) input.value = String(normalized);
+  if (ui[config.key] === normalized) return;
+  ui[config.key] = normalized;
+  applyOverlayAndBlur();
+  persistUiSoon();
 }
 
-/** 按 ui 当前值同步档位滑块：下标、数值标签、滑轨填充、档位圆点。 */
-function syncSteppedRange(name) {
-  const config = STEPPED_RANGES[name];
-  const range = els[name];
-  if (!config || !range) return;
-  const index = clamp(nearestStepIndex(config.steps, ui[config.uiKey]), 0, config.steps.length - 1);
-  const value = config.steps[index];
-  const label = config.format(value);
-  range.value = String(index);
-  range.setAttribute('aria-valuetext', label);
-  const valueEl = els[config.valueKey];
-  if (valueEl) valueEl.textContent = label;
-  updateSliderFill(range, index);
-  const dots = ensureRangeSteps(range, config.steps);
-  dots.forEach((dot, dotIndex) => {
-    dot.classList.toggle('is-passed', dotIndex <= index);
-    dot.classList.toggle('is-active', dotIndex === index);
-  });
-}
-
-function applyOverlayAndBlur() {
-  document.documentElement.style.setProperty('--overlay', String(ui.overlay / 100));
-  document.documentElement.style.setProperty('--bg-blur', `${ui.blur}px`);
-  // 搜索框聚焦时黑色背景遮罩的透明度：0% 为纯黑，100% 为完全透明
-  document.documentElement.style.setProperty('--focus-alpha', String((100 - ui.focusTransparency) / 100));
+function syncCompressWallpaperToggle() {
+  if (!els.compressWallpaperToggle) return;
+  els.compressWallpaperToggle.checked = Boolean(ui.compressWallpaper);
 }
 
 function renderAppearanceControls() {
-  syncSteppedRange('overlayRange');
-  syncSteppedRange('focusRange');
-  syncSteppedRange('blurRange');
-  els.engineSelect.value = ui.engine;
+  syncBackgroundFocusControls();
+  syncCompressWallpaperToggle();
+  syncNavAnimControl();
   renderLayoutOptions();
   renderEngineManageList();
 }
@@ -1427,8 +2294,602 @@ function renderLayoutOptions() {
   if (els.layoutSelect) els.layoutSelect.value = String(mode);
 }
 
+/* ---------- 每日必应壁纸图库弹窗（最近 15 天，每行 5 张） ---------- */
+
+function isBingGalleryOpen() {
+  return Boolean(els.bingGalleryModal && !els.bingGalleryModal.hidden);
+}
+
+/** 当前弹窗可用的全部壁纸条目（最近 15 天 + 已固定的历史壁纸）。 */
+function bingGalleryAvailableItems() {
+  if (!bingGalleryCacheIsFresh()) return [];
+  const items = bingGalleryCache.items.slice();
+  const have = new Set(items.map((item) => item.url));
+  const pinned =
+    Array.isArray(bingGalleryCache.pinned)
+      ? bingGalleryCache.pinned.filter((item) => item && item.url && !have.has(item.url))
+      : [];
+  return items.concat(pinned);
+}
+
+function findBingGalleryItemByUrl(url) {
+  if (!url) return null;
+  return bingGalleryAvailableItems().find((item) => item.url === url) || null;
+}
+
+function pruneBingGallerySelected() {
+  if (!bingGallerySelected.size) return;
+  const available = new Set(bingGalleryAvailableItems().map((item) => item.url));
+  Array.from(bingGallerySelected).forEach((url) => {
+    if (!available.has(url)) bingGallerySelected.delete(url);
+  });
+}
+
+function bingGallerySelectedItems() {
+  return bingGalleryAvailableItems().filter((item) => bingGallerySelected.has(item.url));
+}
+
+/** 用图片标题作为下载文件名：移除文件系统非法字符并限制长度。 */
+function sanitizeBingGalleryFilename(title) {
+  let name = String(title || '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/g, '');
+  if (name.length > 80) name = name.slice(0, 80).replace(/[. ]+$/g, '').trim();
+  return name;
+}
+
+function bingGalleryFilenameFor(item, mime, usedNames) {
+  const base =
+    sanitizeBingGalleryFilename(item && item.title) ||
+    `必应壁纸${item && item.date ? `-${item.date}` : ''}`;
+  const type = String(mime || '').toLowerCase();
+  let ext = '.jpg';
+  if (type.includes('png')) ext = '.png';
+  else if (type.includes('webp')) ext = '.webp';
+  else if (type.includes('avif')) ext = '.avif';
+  const used = usedNames instanceof Set ? usedNames : new Set();
+  let filename = `${base}${ext}`;
+  let seq = 2;
+  while (used.has(filename.toLowerCase())) {
+    filename = `${base} (${seq})${ext}`;
+    seq += 1;
+  }
+  used.add(filename.toLowerCase());
+  return filename;
+}
+
+/** 同步批量选择模式的按钮、工具条、卡片勾选状态。 */
+function syncBingGallerySelectUi() {
+  const modal = els.bingGalleryModal;
+  if (modal) modal.classList.toggle('is-selecting', bingGallerySelectMode);
+  const items = bingGalleryAvailableItems();
+  const selectedCount = items.reduce(
+    (count, item) => count + (bingGallerySelected.has(item.url) ? 1 : 0),
+    0,
+  );
+  const allSelected = items.length > 0 && selectedCount === items.length;
+  const selectBtn = els.bingGallerySelectBtn;
+  if (selectBtn) {
+    selectBtn.classList.toggle('is-active', bingGallerySelectMode);
+    selectBtn.setAttribute('aria-pressed', String(bingGallerySelectMode));
+    selectBtn.disabled = bingGalleryDownloading;
+    const label = selectBtn.querySelector('span');
+    if (label) label.textContent = bingGallerySelectMode ? '退出选择' : '批量下载';
+  }
+  if (els.bingGallerySelectBar) els.bingGallerySelectBar.hidden = !bingGallerySelectMode;
+  if (els.bingGallerySelectCount) els.bingGallerySelectCount.textContent = `已选 ${selectedCount} 张`;
+  if (els.bingGallerySelectAllBtn) {
+    els.bingGallerySelectAllBtn.disabled = bingGalleryDownloading || !items.length;
+    els.bingGallerySelectAllBtn.textContent = allSelected ? '取消全选' : '全选';
+  }
+  if (els.bingGalleryDownloadBtn) {
+    els.bingGalleryDownloadBtn.disabled = bingGalleryDownloading || !selectedCount;
+    els.bingGalleryDownloadBtn.textContent = bingGalleryDownloading
+      ? bingGalleryDownloadProgress || '下载中…'
+      : `下载所选${selectedCount ? `（${selectedCount}）` : ''}`;
+  }
+  if (els.bingGalleryRefreshBtn) els.bingGalleryRefreshBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
+  if (els.bingGalleryRetryBtn) els.bingGalleryRetryBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
+  if (modal) {
+    modal.querySelectorAll('.bing-card[data-url]').forEach((card) => {
+      const selected = bingGallerySelectMode && bingGallerySelected.has(card.dataset.url || '');
+      card.classList.toggle('is-selected', selected);
+      card.dataset.selected = String(selected);
+    });
+  }
+}
+
+function toggleBingGallerySelectMode() {
+  if (bingGalleryDownloading) return;
+  bingGallerySelectMode = !bingGallerySelectMode;
+  if (!bingGallerySelectMode) bingGallerySelected.clear();
+  syncBingGallerySelectUi();
+}
+
+function toggleBingGallerySelected(url) {
+  if (!bingGallerySelectMode || !url || bingGalleryDownloading) return;
+  if (bingGallerySelected.has(url)) bingGallerySelected.delete(url);
+  else bingGallerySelected.add(url);
+  syncBingGallerySelectUi();
+}
+
+function toggleBingGallerySelectAll() {
+  if (bingGalleryDownloading) return;
+  const items = bingGalleryAvailableItems();
+  if (!items.length) return;
+  const allSelected = items.every((item) => bingGallerySelected.has(item.url));
+  bingGallerySelected.clear();
+  if (!allSelected) items.forEach((item) => bingGallerySelected.add(item.url));
+  syncBingGallerySelectUi();
+}
+
+function resetBingGallerySelectState() {
+  bingGallerySelectMode = false;
+  bingGallerySelected.clear();
+  bingGalleryDownloadProgress = '';
+  syncBingGallerySelectUi();
+}
+
+async function fetchBingGalleryOriginalBlob(item) {
+  if (!item || !item.url) throw new Error('缺少原图地址');
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetch(item.url, {
+      cache: 'force-cache',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    if (!blob || !blob.size) throw new Error('原图为空');
+    return blob;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function triggerBingGalleryBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/** 右键单张下载：始终请求 UHD 原图，文件名使用图片标题。 */
+async function downloadBingGalleryItem(item) {
+  if (!item || !item.url) return;
+  if (bingGalleryDownloading) {
+    toast('正在批量下载，请稍候');
+    return;
+  }
+  try {
+    const blob = await fetchBingGalleryOriginalBlob(item);
+    const filename = bingGalleryFilenameFor(item, blob.type, new Set());
+    triggerBingGalleryBlobDownload(blob, filename);
+    toast(`已开始下载：${item.title || filename}`);
+  } catch (_) {
+    toast('下载失败，请检查网络后重试', true);
+  }
+}
+
+/** 批量下载已勾选壁纸的原图，逐张保存并以图片标题命名。 */
+async function downloadSelectedBingGallery() {
+  if (bingGalleryDownloading) return;
+  const items = bingGallerySelectedItems();
+  if (!items.length) return;
+  hideBingGalleryContextMenu();
+  bingGalleryDownloading = true;
+  bingGalleryDownloadProgress = '';
+  syncBingGallerySelectUi();
+  const usedNames = new Set();
+  let ok = 0;
+  let failed = 0;
+  try {
+    for (let i = 0; i < items.length; i += 1) {
+      bingGalleryDownloadProgress = `下载中 ${i + 1}/${items.length}…`;
+      syncBingGallerySelectUi();
+      try {
+        const blob = await fetchBingGalleryOriginalBlob(items[i]);
+        const filename = bingGalleryFilenameFor(items[i], blob.type, usedNames);
+        triggerBingGalleryBlobDownload(blob, filename);
+        ok += 1;
+        await new Promise((resolve) => window.setTimeout(resolve, 160));
+      } catch (_) {
+        failed += 1;
+      }
+    }
+  } finally {
+    bingGalleryDownloading = false;
+    bingGalleryDownloadProgress = '';
+    if (isBingGalleryOpen()) syncBingGallerySelectUi();
+  }
+  if (failed && !ok) toast('下载失败，请检查网络后重试', true);
+  else if (failed) toast(`已下载 ${ok} 张，${failed} 张下载失败`, true);
+  else toast(`已下载 ${ok} 张必应壁纸原图`);
+}
+
+function hideBingGalleryContextMenu() {
+  bingGalleryContextItem = null;
+  if (els.bingGalleryContextMenu && !els.bingGalleryContextMenu.hidden) {
+    els.bingGalleryContextMenu.hidden = true;
+  }
+}
+
+function showBingGalleryContextMenu(x, y, item) {
+  const menu = els.bingGalleryContextMenu;
+  if (!menu || !item) return;
+  bingGalleryContextItem = item;
+  if (els.bingGalleryContextTitle) {
+    els.bingGalleryContextTitle.textContent =
+      item.title || `必应壁纸${item.date ? ` · ${item.date}` : ''}`;
+  }
+  menu.hidden = false;
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  const rect = menu.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  menu.style.left = `${clamp(x, 8, maxLeft)}px`;
+  menu.style.top = `${clamp(y, 8, maxTop)}px`;
+}
+
+function onBingGalleryContextMenu(event) {
+  if (!isBingGalleryOpen()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const card =
+    event.target instanceof Element
+      ? event.target.closest('#bingGalleryModal .bing-card[data-url]')
+      : null;
+  if (!card) {
+    hideBingGalleryContextMenu();
+    return;
+  }
+  const item = findBingGalleryItemByUrl(card.dataset.url || '');
+  if (!item) {
+    hideBingGalleryContextMenu();
+    return;
+  }
+  showBingGalleryContextMenu(event.clientX, event.clientY, item);
+}
+
+function buildBingGalleryCard(item, index, activeUrl) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'bing-card';
+  button.dataset.index = String(index);
+  button.dataset.url = item.url;
+  const active = Boolean(activeUrl && item.url === activeUrl);
+  if (active) button.classList.add('is-active');
+  if (bingGallerySelectMode && bingGallerySelected.has(item.url)) button.classList.add('is-selected');
+  button.setAttribute('aria-pressed', String(active));
+  button.setAttribute('aria-label', `${item.date ? `${item.date} ` : ''}${item.title || '必应壁纸'}`);
+
+  const img = document.createElement('img');
+  img.className = 'bing-card-image';
+  img.src = item.thumbUrl || item.url;
+  img.alt = item.title || '必应壁纸';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.draggable = false;
+  if (item.date) button.appendChild(makeEl('span', 'bing-card-date', item.date));
+  const info = makeEl('span', 'bing-card-info');
+  info.appendChild(makeEl('strong', 'bing-card-title', item.title || '必应壁纸'));
+  if (item.copyright) info.appendChild(makeEl('span', 'bing-card-desc', item.copyright));
+  button.append(img, info);
+  if (item.pinned) {
+    button.classList.add('is-pinned');
+    button.appendChild(makeEl('span', 'bing-card-pin', '已固定'));
+  }
+  if (active) {
+    const check = makeEl('span', 'bing-card-check');
+    check.appendChild(svgIcon('i-check'));
+    button.appendChild(check);
+  }
+  const selectBox = makeEl('span', 'bing-card-select');
+  selectBox.appendChild(svgIcon('i-check'));
+  button.appendChild(selectBox);
+  button.addEventListener('click', () => {
+    if (bingGallerySelectMode) {
+      toggleBingGallerySelected(item.url);
+      return;
+    }
+    applyBingGallerySelection(item);
+  });
+  return button;
+}
+
+function renderBingGalleryModal() {
+  if (!els.bingGalleryGrid) return;
+  pruneBingGallerySelected();
+  if (els.bingGalleryRefreshBtn) {
+    els.bingGalleryRefreshBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
+    els.bingGalleryRefreshBtn.classList.toggle('is-loading', bingGalleryLoading);
+    els.bingGalleryRefreshBtn.setAttribute('aria-busy', String(bingGalleryLoading));
+    const label = els.bingGalleryRefreshBtn.querySelector('span');
+    if (label) label.textContent = bingGalleryLoading ? '抓取中…' : '重新抓取';
+  }
+  const fresh = bingGalleryCacheIsFresh();
+  const items = fresh ? bingGalleryCache.items.slice() : [];
+  const have = new Set(items.map((item) => item.url));
+  const pinnedItems =
+    fresh && Array.isArray(bingGalleryCache.pinned)
+      ? bingGalleryCache.pinned.filter((item) => item && item.url && !have.has(item.url))
+      : [];
+  if (els.bingGalleryPinned && els.bingGalleryPinnedCard) {
+    if (pinnedItems.length) {
+      const activeUrl = bingSelectedWallpaperUrl();
+      const pinnedFrag = document.createDocumentFragment();
+      pinnedItems.forEach((item) => pinnedFrag.appendChild(buildBingGalleryCard(item, -1, activeUrl)));
+      els.bingGalleryPinnedCard.replaceChildren(pinnedFrag);
+      els.bingGalleryPinned.hidden = false;
+    } else {
+      els.bingGalleryPinnedCard.replaceChildren();
+      els.bingGalleryPinned.hidden = true;
+    }
+  }
+  const errorText = els.bingGalleryErrorText;
+  if (els.bingGalleryError) els.bingGalleryError.hidden = true;
+  if (els.bingGalleryStatus) {
+    els.bingGalleryStatus.hidden = true;
+    els.bingGalleryStatus.textContent = '';
+  }
+  if (bingGalleryLoading && !items.length) {
+    if (els.bingGalleryStatus) {
+      els.bingGalleryStatus.hidden = false;
+      els.bingGalleryStatus.textContent = '正在抓取最近 15 天的必应壁纸…';
+    }
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < BING_GALLERY_SIZE; i += 1) {
+      frag.appendChild(makeEl('div', 'bing-card bing-card-skeleton'));
+    }
+    els.bingGalleryGrid.replaceChildren(frag);
+    syncBingGallerySelectUi();
+    return;
+  }
+  if (!items.length) {
+    els.bingGalleryGrid.replaceChildren();
+    if (bingGalleryError) {
+      if (errorText) errorText.textContent = bingGalleryError;
+      if (els.bingGalleryError) els.bingGalleryError.hidden = false;
+    } else if (!bingGalleryLoading) {
+      if (els.bingGalleryStatus) {
+        els.bingGalleryStatus.hidden = false;
+        els.bingGalleryStatus.textContent = '暂无壁纸数据，请点击重新抓取。';
+      }
+    }
+    syncBingGallerySelectUi();
+    return;
+  }
+  const activeUrl = bingSelectedWallpaperUrl();
+  const frag = document.createDocumentFragment();
+  items.forEach((item, index) => frag.appendChild(buildBingGalleryCard(item, index, activeUrl)));
+  els.bingGalleryGrid.replaceChildren(frag);
+  syncBingGallerySelectUi();
+}
+
+async function loadBingGalleryModal({ force = false, notify = false } = {}) {
+  if (bingGalleryLoading) return;
+  bingGalleryLoading = true;
+  bingGalleryError = '';
+  const seq = ++bingGalleryRequestSeq;
+  renderBingGalleryModal();
+  let items = null;
+  try {
+    items = await ensureBingGalleryLoaded({ force });
+  } catch (_) {
+    items = null;
+  }
+  if (seq !== bingGalleryRequestSeq) return;
+  bingGalleryLoading = false;
+  const ok = Boolean(items && items.length);
+  if (!ok) {
+    bingGalleryError = '抓取最新必应壁纸失败，请检查网络后重试。';
+  }
+  if (isBingGalleryOpen()) renderBingGalleryModal();
+  // 手动点击「重新抓取」：顶部轻提示简洁反馈抓取结果
+  if (notify) {
+    if (ok) toast(`已更新 ${items.length} 张必应壁纸`);
+    else toast('抓取失败，请检查网络后重试', true);
+  }
+}
+
+/** 打开「每日壁纸」15 天壁纸选择弹窗：当天已成功抓取则直接用本地缓存，否则抓取并缓存。 */
+function openBingGalleryModal() {
+  if (!els.bingGalleryModal) return;
+  bingGalleryReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (els.bingGalleryBackdrop) els.bingGalleryBackdrop.hidden = false;
+  els.bingGalleryModal.hidden = false;
+  if (bingGalleryCacheIsFresh()) {
+    renderBingGalleryModal();
+    window.setTimeout(() => {
+      if (isBingGalleryOpen() && els.bingGalleryClose) els.bingGalleryClose.focus({ preventScroll: true });
+    }, 40);
+    return;
+  }
+  bingGalleryError = '';
+  void loadBingGalleryModal();
+  window.setTimeout(() => {
+    if (isBingGalleryOpen() && els.bingGalleryClose) els.bingGalleryClose.focus({ preventScroll: true });
+  }, 40);
+}
+
+function closeBingGalleryModal({ restoreFocus = true } = {}) {
+  if (!isBingGalleryOpen()) return;
+  hideBingGalleryContextMenu();
+  resetBingGallerySelectState();
+  els.bingGalleryModal.hidden = true;
+  if (els.bingGalleryBackdrop) els.bingGalleryBackdrop.hidden = true;
+  const target = bingGalleryReturnFocus;
+  bingGalleryReturnFocus = null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
+
+/** 从 15 天图库中选择壁纸：选中当日最新图时恢复「跟随每日壁纸」，选中历史日期则固定为该图。 */
+function applyBingGallerySelection(item) {
+  if (!item) return;
+  const pick = normalizeBingPick({
+    date: item.date,
+    url: item.url,
+    title: item.title,
+    copyright: item.copyright,
+  });
+  if (!pick) return;
+  const dailyUrl = bingWallpaperState && bingWallpaperState.url ? bingWallpaperState.url : '';
+  ui.bingPick = dailyUrl && item.url === dailyUrl ? null : pick;
+  ui.wallpaperId = BING_WALLPAPER_ID;
+  applyWallpaper(true);
+  persistUiNow();
+  renderWallpaperGrid();
+  closeBingGalleryModal({ restoreFocus: false });
+  toast(`壁纸已切换：${item.title || '每日壁纸'}`);
+}
+
+/** 打开「自定义壁纸」弹窗：选择本地图片或填入在线链接。 */
+function openCustomWallModal() {
+  if (!els.customWallModal) return;
+  customWallReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  updateCustomWallRow();
+  if (els.wallpaperUrlInput) {
+    els.wallpaperUrlInput.classList.remove('is-invalid');
+    els.wallpaperUrlInput.removeAttribute('aria-invalid');
+  }
+  if (els.customWallBackdrop) els.customWallBackdrop.hidden = false;
+  els.customWallModal.hidden = false;
+  window.setTimeout(() => {
+    if (!els.customWallModal.hidden && els.wallpaperUrlInput) {
+      els.wallpaperUrlInput.focus({ preventScroll: true });
+      if (isWallpaperUrl(ui.customWallpaper || '')) els.wallpaperUrlInput.select();
+    }
+  }, 40);
+}
+
+function closeCustomWallModal({ restoreFocus = true } = {}) {
+  if (!els.customWallModal || els.customWallModal.hidden) return;
+  els.customWallModal.hidden = true;
+  if (els.customWallBackdrop) els.customWallBackdrop.hidden = true;
+  if (els.wallpaperUrlInput) {
+    els.wallpaperUrlInput.classList.remove('is-invalid');
+    els.wallpaperUrlInput.removeAttribute('aria-invalid');
+  }
+  const target = customWallReturnFocus;
+  customWallReturnFocus = null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
+
 function updateCustomWallRow() {
-  els.customWallRow.hidden = !ui.customWallpaper;
+  const custom = ui.customWallpaper;
+  if (els.customWallRow) els.customWallRow.hidden = !custom;
+  if (els.customWallLabel) {
+    if (!custom) {
+      els.customWallLabel.textContent = '';
+    } else if (isWallpaperUrl(custom)) {
+      let host = '';
+      try {
+        host = new URL(custom).hostname;
+      } catch (_) {
+        host = '';
+      }
+      els.customWallLabel.textContent = host ? `已添加链接壁纸（${host}）` : '已添加链接壁纸';
+    } else {
+      els.customWallLabel.textContent = '已添加本地壁纸';
+    }
+  }
+  if (els.customWallStatus) {
+    els.customWallStatus.textContent = !custom ? '未设置' : isWallpaperUrl(custom) ? '当前：图片链接' : '当前：本地图片';
+  }
+  if (els.customWallHint) {
+    els.customWallHint.textContent = ui.compressWallpaper
+      ? '本地图片会先等比压缩为 JPEG（最大边 2560px）再保存到本机，不会上传网络；图片链接直接作为壁纸（无需下载），填好后点击「应用链接」或按回车。支持 JPG / PNG / WebP / AVIF / GIF。'
+      : '本地图片按原图保存到本机（可在「背景设置 → 压缩背景图片」中开启压缩），不会上传网络；图片链接直接作为壁纸（无需下载），填好后点击「应用链接」或按回车。支持 JPG / PNG / WebP / AVIF / GIF。';
+  }
+  if (els.wallpaperUrlInput && document.activeElement !== els.wallpaperUrlInput) {
+    els.wallpaperUrlInput.value = isWallpaperUrl(custom) ? custom : '';
+    els.wallpaperUrlInput.classList.remove('is-invalid');
+    els.wallpaperUrlInput.removeAttribute('aria-invalid');
+  }
+}
+
+/** 校验图片链接是否真能加载出图片（不依赖 CORS，仅用于应用前提示错误）。 */
+function verifyWallpaperImageUrl(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    let settled = false;
+    const finish = (ok, message) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      image.onload = null;
+      image.onerror = null;
+      if (ok) resolve();
+      else reject(new Error(message));
+    };
+    const timer = window.setTimeout(() => finish(false, '加载超时，请检查链接或网络'), 8000);
+    image.onload = () => finish(image.naturalWidth > 0 && image.naturalHeight > 0, '无法解析该图片');
+    image.onerror = () => finish(false, '无法加载图片，请检查链接是否可直接访问');
+    image.src = url;
+  });
+}
+
+async function handleWallpaperUrlApply() {
+  const input = els.wallpaperUrlInput;
+  if (!input) return;
+  const raw = input.value.trim();
+  const url = normalizeWallpaperUrl(raw);
+  const markInvalid = (message) => {
+    input.classList.add('is-invalid');
+    input.setAttribute('aria-invalid', 'true');
+    toast(message, true);
+  };
+  if (!raw) {
+    markInvalid('请先填写图片链接');
+    input.focus();
+    return;
+  }
+  if (!url) {
+    markInvalid('图片链接无效：请输入以 http:// 或 https:// 开头的地址');
+    input.focus();
+    return;
+  }
+  const button = els.wallpaperUrlApplyBtn;
+  if (button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = '应用中…';
+  }
+  try {
+    await verifyWallpaperImageUrl(url);
+    input.value = url;
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+    ui.customWallpaper = url;
+    ui.wallpaperId = 'custom';
+    applyWallpaper(true);
+    await persistUiNow();
+    renderWallpaperGrid();
+    closeCustomWallModal({ restoreFocus: false });
+    toast('已应用链接壁纸');
+  } catch (error) {
+    markInvalid(`图片链接不可用：${error && error.message ? error.message : '加载失败'}`);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = '应用链接';
+    }
+  }
 }
 
 function renderWallpaperGrid() {
@@ -1450,6 +2911,16 @@ function renderWallpaperGrid() {
       const label = makeEl('span', 'wallpaper-name', '自定义壁纸');
       button.appendChild(label);
     } else {
+      if (id === BING_WALLPAPER_ID) {
+        button.classList.add('is-daily');
+        const currentBingTitle = bingSelectedWallpaperTitle();
+        const pick = normalizeBingPick(ui.bingPick);
+        button.title = pick && pick.date
+          ? `${name} · ${pick.date}${currentBingTitle ? ` · ${currentBingTitle}` : ''}`
+          : currentBingTitle
+            ? `${name} · ${currentBingTitle}`
+            : name;
+      }
       button.style.backgroundImage = `url("${backgroundImage.replace(/"/g, '%22')}")`;
       const nameNode = makeEl('span', 'wallpaper-name', name);
       const check = makeEl('span', 'wallpaper-check');
@@ -1459,8 +2930,11 @@ function renderWallpaperGrid() {
 
     button.addEventListener('click', () => {
       if (upload) {
-        if (ui.customWallpaper) selectWallpaper('custom');
-        else els.wallpaperFile.click();
+        openCustomWallModal();
+        return;
+      }
+      if (id === BING_WALLPAPER_ID) {
+        openBingGalleryModal();
         return;
       }
       selectWallpaper(id);
@@ -1468,7 +2942,10 @@ function renderWallpaperGrid() {
     tiles.push(button);
   };
 
-  WALLPAPERS.forEach((item) => addTile(item.id, item.name, assetUrl(item.file)));
+  WALLPAPERS.forEach((item) => {
+    const backgroundImage = item.id === BING_WALLPAPER_ID ? bingSelectedWallpaperUrl() : assetUrl(item.file);
+    addTile(item.id, item.name, backgroundImage);
+  });
   if (ui.customWallpaper) {
     addTile('custom', '我的壁纸', ui.customWallpaper);
   } else {
@@ -1493,15 +2970,19 @@ function renderWallpaperGrid() {
 
 function selectWallpaper(id) {
   if (id === 'custom' && !ui.customWallpaper) {
-    els.wallpaperFile.click();
+    openCustomWallModal();
     return;
   }
-  if (ui.wallpaperId === id) return;
+  if (ui.wallpaperId === id) {
+    if (id === BING_WALLPAPER_ID) void refreshBingWallpaper();
+    return;
+  }
   ui.wallpaperId = id;
   applyWallpaper(true);
   persistUiNow();
   renderWallpaperGrid();
   toast(`壁纸已切换：${wallpaperName(id)}`);
+  if (id === BING_WALLPAPER_ID) void refreshBingWallpaper();
 }
 
 function cycleWallpaper() {
@@ -1516,7 +2997,7 @@ function cycleWallpaper() {
   toast(`壁纸已切换：${wallpaperName(nextId)}`);
 }
 
-/* ------------------------------ 品牌 Logo ------------------------------ */
+/* ------------------------------ 网站 Logo ------------------------------ */
 
 function normalizeHexColor(value, fallback = '#000000') {
   if (typeof value !== 'string') return fallback;
@@ -1617,6 +3098,8 @@ function applyClockVisibility() {
 function applyUiState({ animateWallpaper = false } = {}) {
   applyClockVisibility();
   applyOverlayAndBlur();
+  applyNavAnimDuration();
+  applySearchOffset();
   applyWallpaper(animateWallpaper);
   applyLogo();
   renderBrandStyleUi();
@@ -1689,6 +3172,224 @@ const HOME_DATE_EFFECTS = [
   { id: 'float', label: '轻盈浮动' },
 ];
 
+/* ---------- 首页右上角名言警句（页面工具）：内置 50 句 / 自定义 / txt 导入 / 样式 ---------- */
+
+const QUOTE_FONT_MIN = 0.6;
+const QUOTE_FONT_MAX = 1.6;
+const QUOTE_FONT_DEFAULT = 0.95;
+const QUOTE_COLOR_DEFAULT = '#ffffff';
+const QUOTE_BG_DEFAULT_COLOR = '#0b1422';
+const QUOTE_BORDER_DEFAULT_COLOR = '#ffffff';
+const QUOTE_BORDER_WIDTHS = [1, 2, 3, 4];
+const QUOTE_API_TIMEOUT_MS = 8000;
+const QUOTE_API_MAX_URL_LENGTH = 2048;
+const QUOTE_API_KEYS = ['hitokoto', 'quote', 'content', 'text', 'sentence', 'saying', 'q', 'joke', 'word', 'message', 'data', 'result', 'results', 'items'];
+const QUOTE_TEXT_SHADOW_DEFAULT = 'soft';
+const QUOTE_TEXT_SHADOW_VALUES = {
+  none: 'none',
+  soft: '0 1px 8px rgba(0, 0, 0, 0.32)',
+  medium: '0 2px 10px rgba(0, 0, 0, 0.55)',
+  strong: '0 2px 14px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.6)',
+};
+// 名言内容字数上限可选档位；自定义内容按当前档位校验，存储最多保留 40 字（切换档位不丢失已保存内容）
+const QUOTE_LENGTH_OPTIONS = [20, 25, 30, 35, 40];
+const QUOTE_LENGTH_DEFAULT = 20;
+const QUOTE_STORED_MAX_LENGTH = 40;
+const QUOTE_WRAP_PRESETS = {
+  corner: { open: '「', close: '」' },
+  curly: { open: '“', close: '”' },
+  double: { open: '『', close: '』' },
+};
+const QUOTE_WRAP_STYLES = ['corner', 'curly', 'double', 'custom'];
+const QUOTE_WRAP_SYMBOL_MAX = 2;
+const QUOTE_MAX_COUNT = 500;
+const QUOTE_IMPORT_MAX_BYTES = 512 * 1024;
+const QUOTE_COPY_TIP_HIDE_DELAY_MS = 260; // 移出后短暂延迟隐藏，便于从名言移到 tooltip 上
+const QUOTE_COPY_TIP_COPIED_MS = 1800; // 「已复制」提示停留时间
+
+// 内置 50 句名言警句（每句均不超过 20 个字，含标点）
+const QUOTE_BUILTIN = [
+  '千里之行，始于足下。',
+  '学而不思则罔，思而不学则殆。',
+  '己所不欲，勿施于人。',
+  '天行健，君子以自强不息。',
+  '地势坤，君子以厚德载物。',
+  '海内存知己，天涯若比邻。',
+  '长风破浪会有时，直挂云帆济沧海。',
+  '山重水复疑无路，柳暗花明又一村。',
+  '纸上得来终觉浅，绝知此事要躬行。',
+  '问渠那得清如许？为有源头活水来。',
+  '路漫漫其修远兮，吾将上下而求索。',
+  '有志者事竟成，苦心人天不负。',
+  '少壮不努力，老大徒伤悲。',
+  '黑发不知勤学早，白首方悔读书迟。',
+  '读书破万卷，下笔如有神。',
+  '业精于勤，荒于嬉；行成于思，毁于随。',
+  '不积跬步，无以至千里。',
+  '不积小流，无以成江海。',
+  '锲而不舍，金石可镂。',
+  '精诚所至，金石为开。',
+  '宝剑锋从磨砺出，梅花香自苦寒来。',
+  '不经一番寒彻骨，怎得梅花扑鼻香。',
+  '天生我材必有用，千金散尽还复来。',
+  '会当凌绝顶，一览众山小。',
+  '欲穷千里目，更上一层楼。',
+  '沉舟侧畔千帆过，病树前头万木春。',
+  '不畏浮云遮望眼，只缘身在最高层。',
+  '千磨万击还坚劲，任尔东西南北风。',
+  '粉骨碎身浑不怕，要留清白在人间。',
+  '落红不是无情物，化作春泥更护花。',
+  '春蚕到死丝方尽，蜡炬成灰泪始干。',
+  '衣带渐宽终不悔，为伊消得人憔悴。',
+  '海阔凭鱼跃，天高任鸟飞。',
+  '一寸光阴一寸金，寸金难买寸光阴。',
+  '莫等闲，白了少年头，空悲切。',
+  '少年易老学难成，一寸光阴不可轻。',
+  '盛年不重来，一日难再晨。',
+  '及时当勉励，岁月不待人。',
+  '勿以恶小而为之，勿以善小而不为。',
+  '静以修身，俭以养德。',
+  '淡泊以明志，宁静以致远。',
+  '言必信，行必果。',
+  '三人行，必有我师焉。',
+  '温故而知新，可以为师矣。',
+  '知之为知之，不知为不知，是知也。',
+  '敏而好学，不耻下问。',
+  '学如逆水行舟，不进则退。',
+  '书山有路勤为径，学海无涯苦作舟。',
+  '日日行，不怕千万里；常常做，不怕千万事。',
+  '天下兴亡，匹夫有责。',
+];
+
+const QUOTE_DEFAULTS = {
+  enabled: true,
+  fontSize: QUOTE_FONT_DEFAULT,
+  color: QUOTE_COLOR_DEFAULT,
+  bgEnabled: false,
+  bgColor: QUOTE_BG_DEFAULT_COLOR,
+  borderEnabled: false,
+  borderColor: QUOTE_BORDER_DEFAULT_COLOR,
+  borderWidth: 1,
+  textShadow: QUOTE_TEXT_SHADOW_DEFAULT,
+  apiEnabled: false,
+  apiUrl: '',
+  maxLength: QUOTE_LENGTH_DEFAULT,
+  wrapStyle: 'corner',
+  wrapOpen: '「',
+  wrapClose: '」',
+  lines: 1,
+  rotation: 'daily',
+  customQuotes: [],
+};
+
+/** 清理自定义包裹符号：去掉换行 / 首尾空白，最多保留 2 个字符；为空时回退默认符号。 */
+function sanitizeQuoteWrapSymbol(raw, fallback) {
+  const value = typeof raw === 'string' ? raw.replace(/[\r\n\t]+/g, ' ').trim() : '';
+  if (!value) return fallback;
+  const chars = Array.from(value);
+  return chars.slice(0, QUOTE_WRAP_SYMBOL_MAX).join('');
+}
+
+/** 解析当前生效的包裹符号（预设或自定义）。 */
+function resolveQuoteWrap(q = homeDisplayPrefs.quote) {
+  if (q.wrapStyle === 'custom') {
+    return {
+      open: sanitizeQuoteWrapSymbol(q.wrapOpen, QUOTE_WRAP_PRESETS.corner.open),
+      close: sanitizeQuoteWrapSymbol(q.wrapClose, QUOTE_WRAP_PRESETS.corner.close),
+    };
+  }
+  return QUOTE_WRAP_PRESETS[q.wrapStyle] || QUOTE_WRAP_PRESETS.corner;
+}
+
+function sanitizeQuoteApiUrl(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value || value.length > QUOTE_API_MAX_URL_LENGTH) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function sanitizeQuoteColor(raw, fallback = QUOTE_COLOR_DEFAULT) {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return /^#[0-9a-f]{6}$/.test(value) ? value : fallback;
+}
+
+function sanitizeQuoteList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const list = [];
+  raw.forEach((item) => {
+    if (typeof item !== 'string') return;
+    const text = item.replace(/\s+/g, ' ').trim();
+    if (!text || Array.from(text).length > QUOTE_STORED_MAX_LENGTH || seen.has(text)) return;
+    seen.add(text);
+    list.push(text);
+  });
+  return list.slice(0, QUOTE_MAX_COUNT);
+}
+
+function sanitizeQuotePrefs(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const fontSize = Number(src.fontSize);
+  const apiUrl = sanitizeQuoteApiUrl(src.apiUrl);
+  const borderWidth = Number(src.borderWidth);
+  const rawMaxLength = Number(src.maxLength);
+  const maxLength = QUOTE_LENGTH_OPTIONS.includes(rawMaxLength) ? rawMaxLength : QUOTE_LENGTH_DEFAULT;
+  const wrapStyle = QUOTE_WRAP_STYLES.includes(src.wrapStyle) ? src.wrapStyle : QUOTE_DEFAULTS.wrapStyle;
+  const textShadow =
+    typeof src.textShadow === 'string' && Object.prototype.hasOwnProperty.call(QUOTE_TEXT_SHADOW_VALUES, src.textShadow)
+      ? src.textShadow
+      : QUOTE_TEXT_SHADOW_DEFAULT;
+  return {
+    enabled: src.enabled !== false,
+    fontSize:
+      Number.isFinite(fontSize) && fontSize >= QUOTE_FONT_MIN && fontSize <= QUOTE_FONT_MAX
+        ? Math.round(fontSize * 100) / 100
+        : QUOTE_DEFAULTS.fontSize,
+    color: sanitizeQuoteColor(src.color),
+    bgEnabled: src.bgEnabled === true,
+    bgColor: sanitizeQuoteColor(src.bgColor, QUOTE_BG_DEFAULT_COLOR),
+    borderEnabled: src.borderEnabled === true,
+    borderColor: sanitizeQuoteColor(src.borderColor, QUOTE_BORDER_DEFAULT_COLOR),
+    borderWidth: QUOTE_BORDER_WIDTHS.includes(borderWidth) ? borderWidth : QUOTE_BORDER_WIDTHS[0],
+    textShadow,
+    apiEnabled: src.apiEnabled === true && Boolean(apiUrl),
+    apiUrl,
+    maxLength,
+    wrapStyle,
+    wrapOpen: sanitizeQuoteWrapSymbol(src.wrapOpen, QUOTE_DEFAULTS.wrapOpen),
+    wrapClose: sanitizeQuoteWrapSymbol(src.wrapClose, QUOTE_DEFAULTS.wrapClose),
+    lines: Number(src.lines) === 2 ? 2 : 1,
+    rotation: src.rotation === 'random' ? 'random' : 'daily',
+    customQuotes: sanitizeQuoteList(src.customQuotes),
+  };
+}
+
+// 运行时展示状态（不持久化，换日 / 换列表 / 点击换一句时更新）
+const quoteState = {
+  listRef: null,
+  index: -1,
+  text: '',
+  dayKey: '',
+  apiText: '',
+  apiUrl: '',
+  apiLoading: false,
+  apiError: '',
+  apiRequestId: 0,
+};
+
+// 名言悬停复制 tooltip 的运行时状态（不持久化）
+const quoteCopyTipState = {
+  hovered: false,
+  copied: false,
+  hideTimer: 0,
+  resetTimer: 0,
+};
+
 const HOME_DISPLAY_DEFAULTS = {
   clock: { fontSize: HOME_FONT_DEFAULT_CLOCK, style: 'h24', effect: 'none' },
   date: { fontSize: HOME_FONT_DEFAULT_DATE, style: 'md-week', effect: 'none' },
@@ -1717,6 +3418,7 @@ function loadHomeDisplayPrefs() {
   return {
     clock: sanitizeHomeDisplayPart(raw && raw.clock, HOME_DISPLAY_DEFAULTS.clock, HOME_CLOCK_STYLES, HOME_CLOCK_EFFECTS),
     date: sanitizeHomeDisplayPart(raw && raw.date, HOME_DISPLAY_DEFAULTS.date, HOME_DATE_STYLES, HOME_DATE_EFFECTS),
+    quote: sanitizeQuotePrefs(raw && raw.quote),
   };
 }
 
@@ -1810,7 +3512,706 @@ function applyHomeDisplayPrefs() {
     els.clockDate.dataset.dateStyle = d.style;
     els.clockDate.dataset.dateEffect = d.effect;
   }
+  applyQuotePrefs();
   tickClock();
+}
+
+/* ---------- 名言警句：展示与自定义内容管理 ---------- */
+
+const quoteListCache = { source: null, maxLength: 0, list: QUOTE_BUILTIN };
+
+function getQuoteList() {
+  const q = homeDisplayPrefs.quote;
+  if (quoteListCache.source === q.customQuotes && quoteListCache.maxLength === q.maxLength) {
+    return quoteListCache.list;
+  }
+  const usable = q.customQuotes.filter((text) => Array.from(text).length <= q.maxLength);
+  // 内置 50 句均不超过 20 字，任意字数档位下都可用
+  const list = usable.length ? usable : QUOTE_BUILTIN;
+  quoteListCache.source = q.customQuotes;
+  quoteListCache.maxLength = q.maxLength;
+  quoteListCache.list = list;
+  return list;
+}
+
+/** 把当前包裹符号（预设 / 自定义）同步到首页名言与设置中心预览。 */
+function applyQuoteWrapMarks() {
+  const wrap = resolveQuoteWrap(homeDisplayPrefs.quote);
+  if (els.quoteOpenMark) els.quoteOpenMark.textContent = wrap.open;
+  if (els.quoteCloseMark) els.quoteCloseMark.textContent = wrap.close;
+  if (els.quotePreviewOpenMark) els.quotePreviewOpenMark.textContent = wrap.open;
+  if (els.quotePreviewCloseMark) els.quotePreviewCloseMark.textContent = wrap.close;
+}
+
+function quoteDayKey(now = new Date()) {
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function quoteDisplayNodes() {
+  return [els.quoteText, els.quotePreviewText].filter(Boolean);
+}
+
+/** 把名言文本同步到首页右上角容器与设置中心预览，并更新无障碍标签。 */
+function applyQuoteDisplayText(text, { animate = false } = {}) {
+  const nodes = quoteDisplayNodes();
+  if (!nodes.length) return;
+  const value = typeof text === 'string' ? text : '';
+  const changed = quoteState.text !== value;
+  quoteState.text = value;
+  if (changed) resetQuoteCopyTipCopied();
+  if (changed || animate) {
+    nodes.forEach((node) => {
+      if (node.textContent !== value) node.textContent = value;
+      if (animate) {
+        node.classList.remove('is-switching');
+        void node.offsetWidth;
+        node.classList.add('is-switching');
+      }
+    });
+  }
+  if (els.quoteWidget) {
+    els.quoteWidget.removeAttribute('title');
+    els.quoteWidget.setAttribute('aria-label', value ? `名言警句：${value}` : '名言警句');
+  }
+  if (els.quoteWidgetPreview) {
+    els.quoteWidgetPreview.removeAttribute('title');
+    els.quoteWidgetPreview.setAttribute('aria-label', value ? `名言警句预览：${value}` : '名言警句预览');
+  }
+}
+
+/** 更新首页与设置中心预览的名言文字；mode='next' 切换到下一句（API 模式下则请求接口取新句），列表 / 轮换方式变化时重新挑选。 */
+function updateQuoteText({ mode = 'init', force = false } = {}) {
+  const nodes = quoteDisplayNodes();
+  if (!nodes.length) return;
+  const q = homeDisplayPrefs.quote;
+  const apiActive = q.apiEnabled && Boolean(sanitizeQuoteApiUrl(q.apiUrl));
+  if (apiActive) {
+    if (mode === 'next') {
+      // API 模式：点击名言 / 预览下一句时向接口再取一句，期间保持当前文本
+      requestQuoteFromApi({ announceError: true });
+      return;
+    }
+    if (quoteState.apiText && quoteState.apiUrl === q.apiUrl) {
+      applyQuoteDisplayText(quoteState.apiText);
+      return;
+    }
+    // 接口尚未返回或请求失败：先用本地名言占位 / 回退
+  }
+  const list = getQuoteList();
+  const listChanged = quoteState.listRef !== list;
+  if (listChanged) {
+    quoteState.listRef = list;
+    quoteState.index = -1;
+  }
+  if (!list.length) {
+    quoteState.index = -1;
+    applyQuoteDisplayText('');
+    return;
+  }
+  const dayKey = quoteDayKey();
+  let index = quoteState.index;
+  if (mode === 'next') {
+    const base = index >= 0 && index < list.length ? index : 0;
+    index = list.length > 1 ? (base + 1) % list.length : 0;
+  } else if (listChanged || force || index < 0 || index >= list.length) {
+    if (q.rotation === 'random') {
+      let picked = Math.floor(Math.random() * list.length);
+      if (list.length > 1 && picked === quoteState.index) picked = (picked + 1) % list.length;
+      index = picked;
+    } else {
+      index = hashString(dayKey) % list.length;
+    }
+  } else if (q.rotation === 'daily' && quoteState.dayKey !== dayKey) {
+    index = hashString(dayKey) % list.length;
+  }
+  quoteState.index = index;
+  quoteState.dayKey = dayKey;
+  applyQuoteDisplayText(list[index], { animate: mode === 'next' });
+}
+
+/** 把字体、颜色、背景、边框、文字阴影同步到首页名言容器或设置中心预览中的 .quote-widget。 */
+function applyQuoteWidgetStyle(node, q) {
+  if (!node) return;
+  node.style.fontSize = `${q.fontSize}rem`;
+  node.style.color = q.color;
+  node.style.setProperty('--quote-bg', q.bgEnabled ? q.bgColor : 'transparent');
+  node.style.setProperty('--quote-border-width', q.borderEnabled ? `${q.borderWidth}px` : '0px');
+  node.style.setProperty('--quote-border-color', q.borderEnabled ? q.borderColor : 'transparent');
+  node.style.setProperty('--quote-text-shadow', QUOTE_TEXT_SHADOW_VALUES[q.textShadow] || QUOTE_TEXT_SHADOW_VALUES.soft);
+}
+
+/* ---------- 名言悬停复制 tooltip：悬停立即显示，点击复制并变为「已复制」 ---------- */
+
+function setQuoteCopyTipCopied(copied) {
+  quoteCopyTipState.copied = Boolean(copied);
+  if (els.quoteCopyTip) {
+    els.quoteCopyTip.textContent = copied ? '已复制' : '复制';
+    els.quoteCopyTip.classList.toggle('is-copied', Boolean(copied));
+  }
+}
+
+function showQuoteCopyTip() {
+  if (!els.quoteCopyTip || !els.quoteWidget || els.quoteWidget.hidden) return;
+  const text = quoteState.text || (els.quoteText ? els.quoteText.textContent : '');
+  if (!text) return;
+  if (quoteCopyTipState.hideTimer) {
+    window.clearTimeout(quoteCopyTipState.hideTimer);
+    quoteCopyTipState.hideTimer = 0;
+  }
+  els.quoteCopyTip.classList.add('is-visible');
+}
+
+function hideQuoteCopyTip({ immediate = false } = {}) {
+  if (!els.quoteCopyTip) return;
+  if (quoteCopyTipState.hideTimer) {
+    window.clearTimeout(quoteCopyTipState.hideTimer);
+    quoteCopyTipState.hideTimer = 0;
+  }
+  if (!immediate && els.quoteCopyTip.classList.contains('is-visible')) {
+    quoteCopyTipState.hideTimer = window.setTimeout(() => {
+      quoteCopyTipState.hideTimer = 0;
+      if (quoteCopyTipState.hovered) return;
+      hideQuoteCopyTip({ immediate: true });
+    }, QUOTE_COPY_TIP_HIDE_DELAY_MS);
+    return;
+  }
+  if (quoteCopyTipState.resetTimer) {
+    window.clearTimeout(quoteCopyTipState.resetTimer);
+    quoteCopyTipState.resetTimer = 0;
+  }
+  els.quoteCopyTip.classList.remove('is-visible');
+  setQuoteCopyTipCopied(false);
+}
+
+/** 复制名言文本到剪贴板：优先 Clipboard API（扩展页 / 安全上下文 + 用户手势），失败时回退 execCommand。 */
+async function copyQuoteTextToClipboard(text) {
+  const value = String(text == null ? '' : text);
+  if (!value) return false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch (_) {
+    // 继续尝试回退方案
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    document.body.appendChild(area);
+    const selection = document.getSelection();
+    const previousRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    area.select();
+    area.setSelectionRange(0, value.length);
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (previousRange && selection) {
+      selection.removeAllRanges();
+      selection.addRange(previousRange);
+    }
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function handleQuoteCopyTipClick() {
+  if (!els.quoteCopyTip) return;
+  const text = quoteState.text || (els.quoteText ? els.quoteText.textContent : '');
+  if (!text) return;
+  if (quoteCopyTipState.hideTimer) {
+    window.clearTimeout(quoteCopyTipState.hideTimer);
+    quoteCopyTipState.hideTimer = 0;
+  }
+  els.quoteCopyTip.classList.add('is-visible');
+  const ok = await copyQuoteTextToClipboard(text);
+  if (!ok) {
+    setQuoteCopyTipCopied(false);
+    if (!quoteCopyTipState.hovered) hideQuoteCopyTip();
+    toast('复制失败，请手动复制名言', true);
+    return;
+  }
+  if (quoteCopyTipState.resetTimer) {
+    window.clearTimeout(quoteCopyTipState.resetTimer);
+    quoteCopyTipState.resetTimer = 0;
+  }
+  setQuoteCopyTipCopied(true);
+  els.quoteCopyTip.classList.add('is-visible');
+  quoteCopyTipState.resetTimer = window.setTimeout(() => {
+    quoteCopyTipState.resetTimer = 0;
+    setQuoteCopyTipCopied(false);
+    if (!quoteCopyTipState.hovered) {
+      els.quoteCopyTip.classList.remove('is-visible');
+    }
+  }, QUOTE_COPY_TIP_COPIED_MS);
+}
+
+/** 名言文字变化时重置 tooltip 文案（避免「已复制」对应到新的一句）。 */
+function resetQuoteCopyTipCopied() {
+  if (!quoteCopyTipState.copied && !quoteCopyTipState.resetTimer) return;
+  if (quoteCopyTipState.resetTimer) {
+    window.clearTimeout(quoteCopyTipState.resetTimer);
+    quoteCopyTipState.resetTimer = 0;
+  }
+  setQuoteCopyTipCopied(false);
+  if (!quoteCopyTipState.hovered && els.quoteCopyTip) {
+    hideQuoteCopyTip();
+  }
+}
+
+function bindQuoteCopyTipEvents() {
+  if (!els.quoteWidget || !els.quoteCopyTip) return;
+  // 悬停判定绑定在包裹名言与 tooltip 的锚点上：鼠标从名言移到 tooltip 上时仍视为停留在名言区域
+  const hoverTarget = els.quoteAnchor || els.quoteWidget;
+  hoverTarget.addEventListener('pointerenter', () => {
+    quoteCopyTipState.hovered = true;
+    if (quoteCopyTipState.hideTimer) {
+      window.clearTimeout(quoteCopyTipState.hideTimer);
+      quoteCopyTipState.hideTimer = 0;
+    }
+    showQuoteCopyTip();
+  });
+  hoverTarget.addEventListener('pointerleave', () => {
+    quoteCopyTipState.hovered = false;
+    if (!els.quoteCopyTip.classList.contains('is-visible')) return;
+    // 「已复制」提示由重置定时器负责延时隐藏，避免刚点击就消失
+    if (quoteCopyTipState.copied || quoteCopyTipState.resetTimer) return;
+    hideQuoteCopyTip();
+  });
+  els.quoteCopyTip.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void handleQuoteCopyTipClick();
+  });
+  els.quoteCopyTip.addEventListener('pointerdown', (event) => {
+    event.stopPropagation();
+  });
+}
+
+/* ---------- 名言 API 接口：请求、解析、状态与回退 ---------- */
+
+function truncateQuoteForStatus(text, maxChars = 28) {
+  const chars = Array.from(String(text || ''));
+  return chars.length > maxChars ? `${chars.slice(0, maxChars).join('')}…` : chars.join('');
+}
+
+function normalizeQuoteApiText(raw) {
+  const text = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+  if (!text) throw new Error('接口返回内容为空');
+  const chars = Array.from(text);
+  return chars.length > 200 ? chars.slice(0, 200).join('') : text;
+}
+
+/** 从接口响应解析名言：支持纯文本，以及常见 JSON 字段（hitokoto / quote / content / text / data 等）。 */
+function quoteTextFromApiPayload(rawText) {
+  const source = String(rawText == null ? '' : rawText).replace(/^\uFEFF/, '').trim();
+  if (!source) throw new Error('接口返回内容为空');
+  let parsed;
+  try {
+    parsed = JSON.parse(source);
+  } catch (_) {
+    return normalizeQuoteApiText(source);
+  }
+  const findText = (value, depth) => {
+    if (value == null || depth > 5) return '';
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const found = findText(item, depth + 1);
+        if (found && found.trim()) return found;
+      }
+      return '';
+    }
+    if (typeof value === 'object') {
+      for (const key of QUOTE_API_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) {
+          const found = findText(value[key], depth + 1);
+          if (found && found.trim()) return found;
+        }
+      }
+      for (const key of Object.keys(value)) {
+        if (QUOTE_API_KEYS.includes(key)) continue;
+        const child = value[key];
+        if (child && typeof child === 'object') {
+          const found = findText(child, depth + 1);
+          if (found && found.trim()) return found;
+        }
+      }
+    }
+    return '';
+  };
+  const found = findText(parsed, 0);
+  if (!found) throw new Error('接口返回中未找到名言文本字段');
+  return normalizeQuoteApiText(found);
+}
+
+async function fetchQuoteFromApi(url) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), QUOTE_API_TIMEOUT_MS);
+  try {
+    let response;
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: { Accept: 'application/json, text/plain, */*' },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      throw new Error(err && err.name === 'AbortError' ? '请求超时' : '网络请求失败');
+    }
+    if (!response.ok) throw new Error(`接口返回 HTTP ${response.status}`);
+    let body;
+    try {
+      body = await response.text();
+    } catch (err) {
+      throw new Error(err && err.name === 'AbortError' ? '请求超时' : '读取接口响应失败');
+    }
+    return quoteTextFromApiPayload(body);
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+function setQuoteApiStatus(message, state = '') {
+  if (els.homeQuoteApiStatus) {
+    els.homeQuoteApiStatus.textContent = message || '';
+    els.homeQuoteApiStatus.dataset.state = state;
+    els.homeQuoteApiStatus.classList.toggle('is-loading', state === 'loading');
+    els.homeQuoteApiStatus.classList.toggle('is-ok', state === 'ok');
+    els.homeQuoteApiStatus.classList.toggle('is-error', state === 'error');
+  }
+}
+
+function renderQuoteApiStatus() {
+  const q = homeDisplayPrefs.quote;
+  if (els.quoteApiSourceText) els.quoteApiSourceText.textContent = q.apiEnabled ? '已启用 API' : '未启用';
+  if (!q.apiEnabled || !sanitizeQuoteApiUrl(q.apiUrl)) {
+    setQuoteApiStatus('未启用 API，使用内置 / 自定义名言');
+  } else if (quoteState.apiLoading) {
+    setQuoteApiStatus('正在请求接口…', 'loading');
+  } else if (quoteState.apiError) {
+    setQuoteApiStatus(`接口请求失败：${quoteState.apiError}`, 'error');
+  } else if (quoteState.apiText && quoteState.apiUrl === q.apiUrl) {
+    setQuoteApiStatus(`接口已返回：${truncateQuoteForStatus(quoteState.apiText)}`, 'ok');
+  } else {
+    setQuoteApiStatus('已启用 API，等待接口返回…', 'loading');
+  }
+}
+
+function resetQuoteApiState() {
+  quoteState.apiRequestId += 1;
+  quoteState.apiText = '';
+  quoteState.apiUrl = '';
+  quoteState.apiLoading = false;
+  quoteState.apiError = '';
+}
+
+/** 发起一次 API 请求取名言；请求成功更新首页与预览，失败保留当前文本并可按需提示。 */
+async function requestQuoteFromApi({ announceError = false } = {}) {
+  const q = homeDisplayPrefs.quote;
+  const url = sanitizeQuoteApiUrl(q.apiUrl);
+  if (!q.apiEnabled || !url || quoteState.apiLoading) return null;
+  const requestId = ++quoteState.apiRequestId;
+  quoteState.apiLoading = true;
+  quoteState.apiError = '';
+  quoteState.apiUrl = q.apiUrl;
+  renderQuoteApiStatus();
+  try {
+    const text = await fetchQuoteFromApi(url);
+    if (requestId !== quoteState.apiRequestId) return null;
+    quoteState.apiLoading = false;
+    quoteState.apiUrl = q.apiUrl;
+    quoteState.apiText = text;
+    quoteState.apiError = '';
+    if (q.apiEnabled && sanitizeQuoteApiUrl(q.apiUrl) === url) {
+      applyQuoteDisplayText(text, { animate: true });
+    }
+    renderQuoteApiStatus();
+    return text;
+  } catch (err) {
+    if (requestId !== quoteState.apiRequestId) return null;
+    quoteState.apiLoading = false;
+    quoteState.apiError = err && err.message ? err.message : '请求失败';
+    if (!quoteState.apiText) updateQuoteText({ mode: 'init' });
+    renderQuoteApiStatus();
+    if (announceError) toast(`名言接口请求失败：${quoteState.apiError}`, true);
+    return null;
+  }
+}
+
+function ensureQuoteApiLoaded() {
+  const q = homeDisplayPrefs.quote;
+  if (!q.apiEnabled || !sanitizeQuoteApiUrl(q.apiUrl)) return;
+  if (quoteState.apiLoading) return;
+  if (quoteState.apiText && quoteState.apiUrl === q.apiUrl) return;
+  if (quoteState.apiError && quoteState.apiUrl === q.apiUrl) return;
+  requestQuoteFromApi();
+}
+
+async function handleQuoteApiCommit() {
+  const input = els.homeQuoteApiInput;
+  if (!input) return;
+  const raw = input.value.trim();
+  const url = sanitizeQuoteApiUrl(raw);
+  if (!raw) {
+    input.value = '';
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+    homeDisplayPrefs.quote.apiUrl = '';
+    homeDisplayPrefs.quote.apiEnabled = false;
+    saveHomeDisplayPrefs();
+    resetQuoteApiState();
+    syncQuoteStyleControls();
+    updateQuoteText({ mode: 'init' });
+    renderQuoteApiStatus();
+    return;
+  }
+  if (!url) {
+    input.classList.add('is-invalid');
+    input.setAttribute('aria-invalid', 'true');
+    setQuoteApiStatus('接口地址无效：请输入以 http:// 或 https:// 开头的地址', 'error');
+    return;
+  }
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  input.value = url;
+  const changed = homeDisplayPrefs.quote.apiUrl !== url;
+  const wasEnabled = homeDisplayPrefs.quote.apiEnabled;
+  homeDisplayPrefs.quote.apiUrl = url;
+  homeDisplayPrefs.quote.apiEnabled = true;
+  if (changed) resetQuoteApiState();
+  saveHomeDisplayPrefs();
+  syncQuoteStyleControls();
+  if (changed || !wasEnabled) updateQuoteText({ mode: 'init' });
+  const text = await requestQuoteFromApi({ announceError: true });
+  if (text) toast('名言 API 接口连接成功');
+}
+
+function applyQuotePrefs() {
+  const q = homeDisplayPrefs.quote;
+  applyQuoteWrapMarks();
+  updateQuoteText();
+  if (els.quoteAnchor) els.quoteAnchor.hidden = !q.enabled;
+  if (els.quoteWidget) {
+    els.quoteWidget.hidden = !q.enabled;
+    applyQuoteWidgetStyle(els.quoteWidget, q);
+  }
+  if (!q.enabled) hideQuoteCopyTip({ immediate: true });
+  applyQuoteWidgetStyle(els.quoteWidgetPreview, q);
+  if (els.quoteText) els.quoteText.dataset.lines = String(q.lines);
+  if (els.quotePreviewText) els.quotePreviewText.dataset.lines = String(q.lines);
+  renderQuoteApiStatus();
+  ensureQuoteApiLoaded();
+}
+
+/** 同步背景 / 边框开关对应的颜色输入、宽度选择可用状态。 */
+function syncQuoteStyleControls(q = homeDisplayPrefs.quote) {
+  if (els.homeQuoteBgToggle) els.homeQuoteBgToggle.checked = q.bgEnabled;
+  if (els.homeQuoteBgInput) {
+    els.homeQuoteBgInput.value = q.bgColor;
+    els.homeQuoteBgInput.disabled = !q.bgEnabled;
+  }
+  if (els.homeQuoteBgValue) els.homeQuoteBgValue.textContent = q.bgColor;
+  if (els.homeQuoteBgField) els.homeQuoteBgField.classList.toggle('is-off', !q.bgEnabled);
+  if (els.homeQuoteBorderToggle) els.homeQuoteBorderToggle.checked = q.borderEnabled;
+  if (els.homeQuoteBorderInput) {
+    els.homeQuoteBorderInput.value = q.borderColor;
+    els.homeQuoteBorderInput.disabled = !q.borderEnabled;
+  }
+  if (els.homeQuoteBorderValue) els.homeQuoteBorderValue.textContent = q.borderColor;
+  if (els.homeQuoteBorderField) els.homeQuoteBorderField.classList.toggle('is-off', !q.borderEnabled);
+  if (els.homeQuoteBorderWidthSelect) {
+    els.homeQuoteBorderWidthSelect.value = String(q.borderWidth);
+    els.homeQuoteBorderWidthSelect.disabled = !q.borderEnabled;
+  }
+  if (els.homeQuoteShadowSelect) els.homeQuoteShadowSelect.value = q.textShadow;
+  if (els.homeQuoteApiToggle) els.homeQuoteApiToggle.checked = q.apiEnabled;
+  if (els.homeQuoteApiInput && document.activeElement !== els.homeQuoteApiInput) {
+    els.homeQuoteApiInput.value = q.apiUrl;
+    els.homeQuoteApiInput.classList.remove('is-invalid');
+    els.homeQuoteApiInput.removeAttribute('aria-invalid');
+  }
+}
+
+function renderQuoteCount() {
+  if (!els.quoteCountText) return;
+  const q = homeDisplayPrefs.quote;
+  const total = q.customQuotes.length;
+  if (!total) {
+    els.quoteCountText.textContent = `当前使用内置 ${QUOTE_BUILTIN.length} 句`;
+    return;
+  }
+  const usable = q.customQuotes.filter((text) => Array.from(text).length <= q.maxLength).length;
+  if (!usable) {
+    els.quoteCountText.textContent = `当前使用内置 ${QUOTE_BUILTIN.length} 句（自定义 ${total} 句超过 ${q.maxLength} 字未显示）`;
+  } else if (usable < total) {
+    els.quoteCountText.textContent = `当前使用自定义 ${usable} 句（${total - usable} 句超过 ${q.maxLength} 字未显示）`;
+  } else {
+    els.quoteCountText.textContent = `当前使用自定义 ${total} 句`;
+  }
+}
+
+/** 同步「内容字数」选择框、自定义内容输入框占位与说明文案中的字数上限。 */
+function renderQuoteLengthUi() {
+  const q = homeDisplayPrefs.quote;
+  if (els.homeQuoteLengthSelect) els.homeQuoteLengthSelect.value = String(q.maxLength);
+  if (els.quoteCustomInput) {
+    els.quoteCustomInput.placeholder = `每行一句，每句不超过 ${q.maxLength} 个字；留空保存则恢复使用内置 ${QUOTE_BUILTIN.length} 句`;
+  }
+  if (els.quoteContentHint) {
+    els.quoteContentHint.textContent = `txt 每行一句（UTF-8 文本），自动忽略空行；每句最多 ${q.maxLength} 个字，出现超长行或超过 500 句时整份文件不会导入。保存或导入后立即生效并保存在本机；点击首页名言容器或上方预览可随时切换到下一句。默认使用「」包裹、无背景颜色与边框，仅保留轻微文字阴影。`;
+  }
+}
+
+/** 同步包裹符号选择框、自定义符号输入框与自定义行显隐。 */
+function syncQuoteWrapControls() {
+  const q = homeDisplayPrefs.quote;
+  if (els.homeQuoteWrapSelect) els.homeQuoteWrapSelect.value = q.wrapStyle;
+  if (els.homeQuoteWrapOpenInput && document.activeElement !== els.homeQuoteWrapOpenInput) {
+    els.homeQuoteWrapOpenInput.value = q.wrapOpen;
+  }
+  if (els.homeQuoteWrapCloseInput && document.activeElement !== els.homeQuoteWrapCloseInput) {
+    els.homeQuoteWrapCloseInput.value = q.wrapClose;
+  }
+  if (els.quoteWrapCustomRow) els.quoteWrapCustomRow.hidden = q.wrapStyle !== 'custom';
+}
+
+function setQuoteManageError(message) {
+  const text = message || '';
+  if (els.quoteManageError) els.quoteManageError.textContent = text;
+  if (!els.quoteCustomInput) return;
+  els.quoteCustomInput.classList.toggle('is-invalid', Boolean(text));
+  if (text) els.quoteCustomInput.setAttribute('aria-invalid', 'true');
+  else els.quoteCustomInput.removeAttribute('aria-invalid');
+}
+
+/**
+ * 解析名言文本：每行一句，忽略空行与重复行；单句（按 Unicode 字符计，含标点）不超过当前选择的字数上限
+ * （20 / 25 / 30 / 35 / 40 字，默认 20）；最多 500 句。返回 { quotes } 或 { error }。
+ */
+function parseQuoteLines(rawText, maxLength = homeDisplayPrefs.quote.maxLength) {
+  const limit = QUOTE_LENGTH_OPTIONS.includes(Number(maxLength)) ? Number(maxLength) : QUOTE_LENGTH_DEFAULT;
+  const source = String(rawText == null ? '' : rawText)
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n');
+  const lines = source.split('\n');
+  const quotes = [];
+  const seen = new Set();
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].replace(/\s+/g, ' ').trim();
+    if (!line) continue;
+    const chars = Array.from(line);
+    if (chars.length > limit) {
+      return {
+        error: `第 ${index + 1} 行超过 ${limit} 个字（${chars.length} 字）：${chars.slice(0, 16).join('')}${chars.length > 16 ? '…' : ''}`,
+      };
+    }
+    if (seen.has(line)) continue;
+    seen.add(line);
+    quotes.push(line);
+    if (quotes.length > QUOTE_MAX_COUNT) {
+      return { error: `最多支持 ${QUOTE_MAX_COUNT} 句名言（当前已超过上限）` };
+    }
+  }
+  if (!quotes.length) return { error: '没有可用内容：请至少填写一句名言（每行一句）' };
+  return { quotes };
+}
+
+function applyQuoteContent(quotes, message) {
+  homeDisplayPrefs.quote.customQuotes = quotes;
+  saveHomeDisplayPrefs();
+  quoteState.listRef = null;
+  quoteState.index = -1;
+  quoteState.text = '';
+  updateQuoteText({ force: true });
+  renderHomeDisplayControls();
+  if (message) toast(message);
+}
+
+function handleQuoteSave() {
+  if (!els.quoteCustomInput) return;
+  const raw = els.quoteCustomInput.value;
+  if (!raw.trim()) {
+    setQuoteManageError('');
+    applyQuoteContent([], `已清空自定义名言，恢复使用内置 ${QUOTE_BUILTIN.length} 句`);
+    return;
+  }
+  const result = parseQuoteLines(raw);
+  if (result.error) {
+    setQuoteManageError(result.error);
+    toast(`保存失败：${result.error}`, true);
+    return;
+  }
+  setQuoteManageError('');
+  applyQuoteContent(result.quotes, `已保存 ${result.quotes.length} 句自定义名言`);
+}
+
+function handleQuoteImportFile(file) {
+  if (!file) return;
+  setQuoteManageError('');
+  if (!/\.txt$/i.test(file.name || '') && file.type !== 'text/plain') {
+    const message = '仅支持导入 .txt 文本文件';
+    setQuoteManageError(message);
+    toast(`导入失败：${message}`, true);
+    return;
+  }
+  if (file.size > QUOTE_IMPORT_MAX_BYTES) {
+    const message = '文件过大（最大 512KB）';
+    setQuoteManageError(message);
+    toast(`导入失败：${message}`, true);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = parseQuoteLines(reader.result);
+    if (result.error) {
+      setQuoteManageError(`导入失败：${result.error}`);
+      toast(`导入失败：${result.error}`, true);
+      return;
+    }
+    setQuoteManageError('');
+    applyQuoteContent(result.quotes, `已导入 ${result.quotes.length} 句名言`);
+  };
+  reader.onerror = () => {
+    setQuoteManageError('读取文件失败，请重试');
+    toast('读取文件失败，请重试', true);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function handleQuoteReset() {
+  setQuoteManageError('');
+  applyQuoteContent([], `已恢复内置 ${QUOTE_BUILTIN.length} 句名言`);
+}
+
+function setQuoteFontSize(rawValue, { commit = false } = {}) {
+  const input = els.homeQuoteSizeInput;
+  const errorEl = els.homeQuoteSizeError;
+  if (!input) return;
+  const value = Number(String(rawValue).trim());
+  const valid = Number.isFinite(value) && value >= QUOTE_FONT_MIN && value <= QUOTE_FONT_MAX;
+  if (!valid) {
+    if (!commit) {
+      if (errorEl) errorEl.textContent = `请输入 ${QUOTE_FONT_MIN}–${QUOTE_FONT_MAX} 之间的数字（单位 rem）`;
+      input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    input.value = String(homeDisplayPrefs.quote.fontSize);
+  }
+  if (errorEl) errorEl.textContent = '';
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  if (!valid) return;
+  const normalized = Math.round(value * 100) / 100;
+  if (commit) input.value = String(normalized);
+  if (homeDisplayPrefs.quote.fontSize === normalized) return;
+  homeDisplayPrefs.quote.fontSize = normalized;
+  saveHomeDisplayPrefs();
+  applyQuotePrefs();
 }
 
 function fillHomeDisplaySelects() {
@@ -1839,6 +4240,8 @@ function renderHomeDisplayControls() {
   if (els.homeClockSizeInput) els.homeClockSizeInput.value = String(c.fontSize);
   if (els.homeClockStyleSelect) els.homeClockStyleSelect.value = c.style;
   if (els.homeClockEffectSelect) els.homeClockEffectSelect.value = c.effect;
+  if (els.homeClockDefaultViewSelect) els.homeClockDefaultViewSelect.value = clockPrefs.defaultView;
+  renderClockTimerKeyUi();
   if (els.homeClockSizeError) els.homeClockSizeError.textContent = '';
   if (els.homeClockSizeInput) els.homeClockSizeInput.classList.remove('is-invalid');
   if (els.homeDateSizeInput) els.homeDateSizeInput.value = String(d.fontSize);
@@ -1848,6 +4251,27 @@ function renderHomeDisplayControls() {
   if (els.homeDateSizeInput) els.homeDateSizeInput.classList.remove('is-invalid');
   if (els.homeClockVisibleToggle) els.homeClockVisibleToggle.checked = ui.showClock !== false;
   if (els.homeDateVisibleToggle) els.homeDateVisibleToggle.checked = ui.showDate !== false;
+
+  const q = homeDisplayPrefs.quote;
+  if (els.homeQuoteVisibleToggle) els.homeQuoteVisibleToggle.checked = q.enabled;
+  if (els.homeQuoteSizeInput) els.homeQuoteSizeInput.value = String(q.fontSize);
+  if (els.homeQuoteSizeError) els.homeQuoteSizeError.textContent = '';
+  if (els.homeQuoteSizeInput) els.homeQuoteSizeInput.classList.remove('is-invalid');
+  if (els.homeQuoteColorInput) els.homeQuoteColorInput.value = q.color;
+  if (els.homeQuoteColorValue) els.homeQuoteColorValue.textContent = q.color;
+  syncQuoteStyleControls(q);
+  renderQuoteLengthUi();
+  syncQuoteWrapControls();
+  if (els.homeQuoteLinesSelect) els.homeQuoteLinesSelect.value = String(q.lines);
+  if (els.homeQuoteModeSelect) els.homeQuoteModeSelect.value = q.rotation;
+  if (els.quoteCustomInput) els.quoteCustomInput.value = q.customQuotes.join('\n');
+  if (els.quoteManageError) els.quoteManageError.textContent = '';
+  if (els.quoteCustomInput) {
+    els.quoteCustomInput.classList.remove('is-invalid');
+    els.quoteCustomInput.removeAttribute('aria-invalid');
+  }
+  renderQuoteCount();
+  renderQuoteApiStatus();
 }
 
 function setHomeFontSize(kind, rawValue, { commit = false } = {}) {
@@ -1923,6 +4347,42 @@ function bindSiteToolsEvents() {
       setHomeDisplayOption('clock', 'effect', els.homeClockEffectSelect.value, HOME_CLOCK_EFFECTS);
     });
   }
+  if (els.homeClockDefaultViewSelect) {
+    els.homeClockDefaultViewSelect.addEventListener('change', () => {
+      setClockDefaultView(els.homeClockDefaultViewSelect.value);
+    });
+  }
+  TIMER_KEY_ACTIONS.forEach((action) => {
+    const btn = timerKeyButtonFor(action);
+    if (!btn) return;
+    btn.addEventListener('click', () => beginClockTimerKeyCapture(action));
+    btn.addEventListener('keydown', (event) => {
+      if (timerKeyCaptureAction !== action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (event.key === 'Escape') {
+        stopClockTimerKeyCapture();
+        return;
+      }
+      const binding = timerBindingFromEvent(event);
+      if (!binding) return;
+      timerKeyCaptureAction = '';
+      setClockTimerKey(action, binding);
+    });
+  });
+  if (els.timerKeyResetBtn) els.timerKeyResetBtn.addEventListener('click', resetClockTimerKeys);
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!timerKeyCaptureAction) return;
+      const btn = timerKeyButtonFor(timerKeyCaptureAction);
+      if (btn && event.target instanceof Node && btn.contains(event.target)) return;
+      stopClockTimerKeyCapture();
+    },
+    true,
+  );
+  window.addEventListener('blur', stopClockTimerKeyCapture);
   if (els.homeDateStyleSelect) {
     els.homeDateStyleSelect.addEventListener('change', () => {
       setHomeDisplayOption('date', 'style', els.homeDateStyleSelect.value, HOME_DATE_STYLES);
@@ -1933,6 +4393,218 @@ function bindSiteToolsEvents() {
       setHomeDisplayOption('date', 'effect', els.homeDateEffectSelect.value, HOME_DATE_EFFECTS);
     });
   }
+
+  // 名言警句设置
+  if (els.homeQuoteVisibleToggle) {
+    els.homeQuoteVisibleToggle.addEventListener('change', () => {
+      homeDisplayPrefs.quote.enabled = els.homeQuoteVisibleToggle.checked;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteSizeInput) {
+    const input = els.homeQuoteSizeInput;
+    input.addEventListener('input', () => setQuoteFontSize(input.value));
+    input.addEventListener('change', () => {
+      setQuoteFontSize(input.value, { commit: true });
+      if (els.homeQuoteSizeError) els.homeQuoteSizeError.textContent = '';
+    });
+  }
+  if (els.homeQuoteColorInput) {
+    els.homeQuoteColorInput.addEventListener('input', () => {
+      const color = sanitizeQuoteColor(els.homeQuoteColorInput.value);
+      homeDisplayPrefs.quote.color = color;
+      if (els.homeQuoteColorValue) els.homeQuoteColorValue.textContent = color;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteBgToggle) {
+    els.homeQuoteBgToggle.addEventListener('change', () => {
+      homeDisplayPrefs.quote.bgEnabled = els.homeQuoteBgToggle.checked;
+      saveHomeDisplayPrefs();
+      syncQuoteStyleControls();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteBgInput) {
+    els.homeQuoteBgInput.addEventListener('input', () => {
+      const color = sanitizeQuoteColor(els.homeQuoteBgInput.value, QUOTE_BG_DEFAULT_COLOR);
+      homeDisplayPrefs.quote.bgColor = color;
+      if (els.homeQuoteBgValue) els.homeQuoteBgValue.textContent = color;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteBorderToggle) {
+    els.homeQuoteBorderToggle.addEventListener('change', () => {
+      homeDisplayPrefs.quote.borderEnabled = els.homeQuoteBorderToggle.checked;
+      saveHomeDisplayPrefs();
+      syncQuoteStyleControls();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteBorderInput) {
+    els.homeQuoteBorderInput.addEventListener('input', () => {
+      const color = sanitizeQuoteColor(els.homeQuoteBorderInput.value, QUOTE_BORDER_DEFAULT_COLOR);
+      homeDisplayPrefs.quote.borderColor = color;
+      if (els.homeQuoteBorderValue) els.homeQuoteBorderValue.textContent = color;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteBorderWidthSelect) {
+    els.homeQuoteBorderWidthSelect.addEventListener('change', () => {
+      const width = Number(els.homeQuoteBorderWidthSelect.value);
+      if (!QUOTE_BORDER_WIDTHS.includes(width) || homeDisplayPrefs.quote.borderWidth === width) return;
+      homeDisplayPrefs.quote.borderWidth = width;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteShadowSelect) {
+    els.homeQuoteShadowSelect.addEventListener('change', () => {
+      const shadow = els.homeQuoteShadowSelect.value;
+      if (!Object.prototype.hasOwnProperty.call(QUOTE_TEXT_SHADOW_VALUES, shadow)) return;
+      if (homeDisplayPrefs.quote.textShadow === shadow) return;
+      homeDisplayPrefs.quote.textShadow = shadow;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteApiToggle) {
+    els.homeQuoteApiToggle.addEventListener('change', async () => {
+      const input = els.homeQuoteApiInput;
+      const want = els.homeQuoteApiToggle.checked;
+      const typedUrl = sanitizeQuoteApiUrl(input ? input.value : '');
+      const savedUrl = sanitizeQuoteApiUrl(homeDisplayPrefs.quote.apiUrl);
+      const url = typedUrl || savedUrl;
+      if (want && !url) {
+        els.homeQuoteApiToggle.checked = false;
+        if (input) {
+          input.classList.add('is-invalid');
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+        }
+        setQuoteApiStatus('请先填写有效的 http:// 或 https:// API 接口地址', 'error');
+        return;
+      }
+      homeDisplayPrefs.quote.apiEnabled = want;
+      if (want) homeDisplayPrefs.quote.apiUrl = url;
+      saveHomeDisplayPrefs();
+      syncQuoteStyleControls();
+      if (!want) {
+        resetQuoteApiState();
+        updateQuoteText({ mode: 'init' });
+        renderQuoteApiStatus();
+        return;
+      }
+      if (quoteState.apiUrl !== url || !quoteState.apiText) resetQuoteApiState();
+      updateQuoteText({ mode: 'init' });
+      const text = await requestQuoteFromApi({ announceError: true });
+      if (text) toast('名言 API 接口连接成功');
+    });
+  }
+  if (els.homeQuoteApiInput) {
+    els.homeQuoteApiInput.addEventListener('input', () => {
+      els.homeQuoteApiInput.classList.remove('is-invalid');
+      els.homeQuoteApiInput.removeAttribute('aria-invalid');
+    });
+    els.homeQuoteApiInput.addEventListener('change', () => {
+      void handleQuoteApiCommit();
+    });
+    els.homeQuoteApiInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      void handleQuoteApiCommit();
+    });
+  }
+  if (els.homeQuoteApiTestBtn) {
+    els.homeQuoteApiTestBtn.addEventListener('click', () => {
+      void handleQuoteApiCommit();
+    });
+  }
+  if (els.homeQuoteLengthSelect) {
+    els.homeQuoteLengthSelect.addEventListener('change', () => {
+      const max = Number(els.homeQuoteLengthSelect.value);
+      if (!QUOTE_LENGTH_OPTIONS.includes(max) || homeDisplayPrefs.quote.maxLength === max) return;
+      homeDisplayPrefs.quote.maxLength = max;
+      saveHomeDisplayPrefs();
+      setQuoteManageError('');
+      renderQuoteLengthUi();
+      renderQuoteCount();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteWrapSelect) {
+    els.homeQuoteWrapSelect.addEventListener('change', () => {
+      const style = els.homeQuoteWrapSelect.value;
+      if (!QUOTE_WRAP_STYLES.includes(style) || homeDisplayPrefs.quote.wrapStyle === style) return;
+      homeDisplayPrefs.quote.wrapStyle = style;
+      saveHomeDisplayPrefs();
+      syncQuoteWrapControls();
+      applyQuoteWrapMarks();
+    });
+  }
+  [els.homeQuoteWrapOpenInput, els.homeQuoteWrapCloseInput].forEach((input) => {
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const q = homeDisplayPrefs.quote;
+      const open = sanitizeQuoteWrapSymbol(
+        els.homeQuoteWrapOpenInput ? els.homeQuoteWrapOpenInput.value : q.wrapOpen,
+        QUOTE_WRAP_PRESETS.corner.open,
+      );
+      const close = sanitizeQuoteWrapSymbol(
+        els.homeQuoteWrapCloseInput ? els.homeQuoteWrapCloseInput.value : q.wrapClose,
+        QUOTE_WRAP_PRESETS.corner.close,
+      );
+      if (q.wrapOpen === open && q.wrapClose === close) return;
+      q.wrapOpen = open;
+      q.wrapClose = close;
+      saveHomeDisplayPrefs();
+      applyQuoteWrapMarks();
+    });
+    input.addEventListener('blur', () => {
+      const q = homeDisplayPrefs.quote;
+      input.value = input === els.homeQuoteWrapOpenInput ? q.wrapOpen : q.wrapClose;
+    });
+  });
+  if (els.homeQuoteLinesSelect) {
+    els.homeQuoteLinesSelect.addEventListener('change', () => {
+      const lines = els.homeQuoteLinesSelect.value === '2' ? 2 : 1;
+      if (homeDisplayPrefs.quote.lines === lines) return;
+      homeDisplayPrefs.quote.lines = lines;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+    });
+  }
+  if (els.homeQuoteModeSelect) {
+    els.homeQuoteModeSelect.addEventListener('change', () => {
+      const rotation = els.homeQuoteModeSelect.value === 'random' ? 'random' : 'daily';
+      if (homeDisplayPrefs.quote.rotation === rotation) return;
+      homeDisplayPrefs.quote.rotation = rotation;
+      saveHomeDisplayPrefs();
+      applyQuotePrefs();
+      updateQuoteText({ force: true });
+    });
+  }
+  if (els.quoteSaveBtn) els.quoteSaveBtn.addEventListener('click', handleQuoteSave);
+  if (els.quoteResetBtn) els.quoteResetBtn.addEventListener('click', handleQuoteReset);
+  if (els.quoteImportBtn && els.quoteImportFile) {
+    els.quoteImportBtn.addEventListener('click', () => {
+      els.quoteImportFile.value = '';
+      els.quoteImportFile.click();
+    });
+    els.quoteImportFile.addEventListener('change', () => {
+      const file = els.quoteImportFile.files && els.quoteImportFile.files[0];
+      if (file) handleQuoteImportFile(file);
+      els.quoteImportFile.value = '';
+    });
+  }
+  if (els.quoteNextBtn) els.quoteNextBtn.addEventListener('click', () => updateQuoteText({ mode: 'next' }));
+  if (els.quoteWidget) els.quoteWidget.addEventListener('click', () => updateQuoteText({ mode: 'next' }));
+  if (els.quoteWidgetPreview) els.quoteWidgetPreview.addEventListener('click', () => updateQuoteText({ mode: 'next' }));
+  bindQuoteCopyTipEvents();
 }
 
 function tickClock() {
@@ -1952,65 +4624,38 @@ function tickClock() {
   if (els.clockPeriodPost) els.clockPeriodPost.hidden = !parts.periodPost;
   if (els.clockColon2) els.clockColon2.hidden = !parts.hasSeconds;
   if (els.clockSecond) els.clockSecond.hidden = !parts.hasSeconds;
-  els.clockTime.title = `${formatFull(now.getTime())} · 点击进入全屏时钟`;
+  els.clockTime.title = `${formatFull(now.getTime())} · ${
+    timerState.status === 'running' ? '计时进行中，点击进入计时器' : '点击进入全屏时钟'
+  }`;
   els.clockDate.textContent = formatHomeDate(now, dateCfg.style);
   els.clockDate.title = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · 点击打开日历`;
+
+  // 名言警句：每日一句模式下跨天自动切换（API 模式下由接口提供，不随日期覆盖）
+  if (
+    !homeDisplayPrefs.quote.apiEnabled &&
+    homeDisplayPrefs.quote.rotation === 'daily' &&
+    quoteState.text &&
+    quoteState.dayKey !== quoteDayKey(now)
+  ) {
+    updateQuoteText();
+  }
 
   // 与整秒对齐的动效：每秒重新触发（冒号闪烁 / 秒跳心跳）
   if (clockCfg.effect === 'colon-blink') restartClockAnimation(els.clockTime, 'is-colon-tick');
   if (clockCfg.effect === 'pulse') restartClockAnimation(els.clockTime, 'is-tick-step');
 
   if (clockViewOpen) updateClockOverlay(now);
+  if (calendarViewOpen && els.calendarCountdown) {
+    // 跨天（含午夜）时自动刷新最近节日 / 自定义倒计时天数
+    const todayKey = calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+    if (todayKey !== lastCalendarCountdownDay) renderCalendarCountdown(now);
+  }
 }
 
 /* ------------------------------ 导航：分类与磁贴 ----------------------------- */
 
-const CATEGORY_INDICATOR_WIDTH = 50;
-const CATEGORY_INDICATOR_BASE_DURATION = 0.5; // 相邻分类切换固定 0.5s
-const CATEGORY_INDICATOR_EXTRA_PER_PX = 0.0011; // 距离越远按比例延长
-const CATEGORY_INDICATOR_MAX_EXTRA = 0.9;
-
 function categoryTabNodes() {
   return Array.from(els.categoryTabs.children).filter((node) => node.classList && node.classList.contains('cat-tab'));
-}
-
-/** 把分类下方横条移动到当前分类中心；animate=true 时按距离平滑过渡（含首尾循环跨越）。 */
-function positionCategoryIndicator(animate = false) {
-  const indicator = els.categoryTabs.querySelector(':scope > .cat-tab-indicator');
-  const active = categoryTabNodes()[currentCategory];
-  if (!indicator || !active) return;
-  const containerRect = els.categoryTabs.getBoundingClientRect();
-  const tabRect = active.getBoundingClientRect();
-  const width = CATEGORY_INDICATOR_WIDTH;
-  const x = tabRect.left - containerRect.left - els.categoryTabs.clientLeft + els.categoryTabs.scrollLeft + tabRect.width / 2 - width / 2;
-  const y = tabRect.bottom - containerRect.top - els.categoryTabs.clientTop - 5;
-  indicator.style.width = `${width}px`;
-  const previousX = Number(indicator.dataset.x);
-  const previousY = Number(indicator.dataset.y);
-  const hasPrevious = Number.isFinite(previousX) && Number.isFinite(previousY);
-  if (!animate || !hasPrevious || reducedMotion()) {
-    indicator.style.transition = 'none';
-    indicator.style.transform = `translate(${x}px, ${y}px)`;
-    indicator.dataset.x = String(x);
-    indicator.dataset.y = String(y);
-    indicator.classList.add('is-ready');
-    void indicator.offsetWidth;
-    return;
-  }
-  const distance = Math.hypot(x - previousX, y - previousY);
-  if (distance < 0.5) {
-    indicator.style.transition = 'none';
-    indicator.style.transform = `translate(${x}px, ${y}px)`;
-    indicator.dataset.x = String(x);
-    indicator.dataset.y = String(y);
-    return;
-  }
-  const extra = Math.min(CATEGORY_INDICATOR_MAX_EXTRA, Math.max(0, distance - 120) * CATEGORY_INDICATOR_EXTRA_PER_PX);
-  const duration = CATEGORY_INDICATOR_BASE_DURATION + extra;
-  indicator.style.transition = `transform ${duration.toFixed(3)}s cubic-bezier(0.22, 0.8, 0.22, 1)`;
-  indicator.style.transform = `translate(${x}px, ${y}px)`;
-  indicator.dataset.x = String(x);
-  indicator.dataset.y = String(y);
 }
 
 function buildCategoryTabs() {
@@ -2023,9 +4668,9 @@ function buildCategoryTabs() {
     button.dataset.index = String(index);
     button.setAttribute('role', 'tab');
     button.setAttribute('aria-controls', 'siteGrid');
-    const activeTab = index === currentCategory;
+    const activeTab = currentCategory >= 0 && index === currentCategory;
     button.setAttribute('aria-selected', String(activeTab));
-    button.tabIndex = activeTab ? 0 : -1;
+    button.tabIndex = activeTab || (currentCategory < 0 && index === 0) ? 0 : -1;
     button.replaceChildren();
     if (category.iconMode === 'font' && category.iconFont) {
       button.appendChild(makeEl('span', 'cat-tab-icon', category.iconFont));
@@ -2043,18 +4688,21 @@ function buildCategoryTabs() {
     button.title = `${pathName} · ${category.links.length} 个站点${category.loginVisible ? ' · 登录可见' : ''}${category.viewMode === 'password' ? ' · 密码查看' : ''}`;
     button.setAttribute('aria-label', `${pathName}，${category.links.length} 个站点`);
     if (activeTab) button.classList.add('is-active');
-    button.addEventListener('click', () => selectCategory(index));
+    button.addEventListener('click', () => selectCategory(index, { reveal: true }));
     button.addEventListener('keydown', onCategoryTabKeydown);
     frag.appendChild(button);
   });
-  els.categoryTabs.replaceChildren(frag);
-  const indicator = document.createElement('span');
-  indicator.className = 'cat-tab-indicator';
-  indicator.id = 'categoryIndicator';
-  indicator.setAttribute('aria-hidden', 'true');
-  els.categoryTabs.appendChild(indicator);
-  positionCategoryIndicator(false);
-  window.requestAnimationFrame(() => positionCategoryIndicator(false));
+  // 保留固定在分类栏上方 40px 处的分页点容器
+  els.categoryTabs.replaceChildren(frag, els.pager);
+}
+
+function focusActiveCategoryTab() {
+  if (currentCategory < 0) return;
+  const tab = categoryTabNodes()[currentCategory];
+  if (tab && typeof tab.focus === 'function') {
+    tab.focus({ preventScroll: true });
+    keepTabVisible(tab);
+  }
 }
 
 function onCategoryTabKeydown(event) {
@@ -2062,17 +4710,72 @@ function onCategoryTabKeydown(event) {
   event.preventDefault();
   const total = navCategories.length;
   if (!total) return;
-  let nextIndex = currentCategory;
-  if (event.key === 'ArrowLeft') nextIndex = (currentCategory - 1 + total) % total;
-  if (event.key === 'ArrowRight') nextIndex = (currentCategory + 1) % total;
-  if (event.key === 'Home') nextIndex = 0;
-  if (event.key === 'End') nextIndex = total - 1;
-  selectCategory(nextIndex);
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (event.repeat) return;
+    navigateDirection(event.key === 'ArrowLeft' ? -1 : 1);
+    focusActiveCategoryTab();
+    return;
+  }
+  const nextIndex = event.key === 'Home' ? 0 : total - 1;
+  selectCategory(nextIndex, { reveal: true });
   const nextTab = els.categoryTabs.querySelector(`[data-index="${nextIndex}"]`);
   if (nextTab) {
     nextTab.focus();
     keepTabVisible(nextTab);
   }
+}
+
+const NAV_BODY_TABS_GAP = 40; // 展开的磁贴面板下边框距分类栏上边框的距离（px）
+
+/**
+ * 首页底部固定区域占用的高度：分类栏（含 bottom 间距）+ 分类栏上方 40px 处的分页点（高 24px）
+ * + 12px 留白，布局时预留底部空间，避免磁贴 / 分页点与分类栏互相遮挡。
+ */
+function categoryTabsBottomReserve() {
+  if (!els.categoryTabs) return 0;
+  const rect = els.categoryTabs.getBoundingClientRect();
+  if (!rect.height) return 0;
+  const bottomOffset = parseFloat(window.getComputedStyle(els.categoryTabs).bottom) || 0;
+  const pagerHeight = els.pager ? els.pager.offsetHeight || 0 : 0;
+  return rect.height + bottomOffset + 40 + pagerHeight + 12;
+}
+
+/** 编辑模式提示条：下边框始终位于底部分类栏上边框上方 4px（随分类栏高度 / 换行与窗口大小动态计算）。 */
+function syncEditBannerBottom() {
+  if (!els.editBanner || !els.categoryTabs) return;
+  const rect = els.categoryTabs.getBoundingClientRect();
+  if (!rect.height) return;
+  els.editBanner.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+}
+
+/**
+ * 磁贴面板可用的纵向空间：上边界为搜索框下边框（面板上边框不得越过），
+ * 下边界为分类栏上边框上方 40px（面板下边框对齐）。
+ */
+function navSpaceMetrics() {
+  if (!els.searchShell || !els.categoryTabs) return null;
+  const searchRect = els.searchShell.getBoundingClientRect();
+  const tabsRect = els.categoryTabs.getBoundingClientRect();
+  if (!searchRect.height || !tabsRect.height) return null;
+  const topLimit = searchRect.bottom;
+  const bottomLimit = tabsRect.top - NAV_BODY_TABS_GAP;
+  return { topLimit, bottomLimit, available: Math.max(0, bottomLimit - topLimit) };
+}
+
+/**
+ * 让磁贴面板 .nav-body 的下边框始终落在分类栏上边框上方 40px 处：
+ * 面板高度不足时通过 margin-top 把多余空间留在搜索框与面板之间（不固定该间距）；
+ * 面板高度超过可用空间时 margin-top 为 0，上边框贴住搜索框下边框而不越过。
+ */
+function syncNavBodyPosition() {
+  if (!els.navBody || !els.searchShell || !els.categoryTabs) return;
+  const searchRect = els.searchShell.getBoundingClientRect();
+  const tabsRect = els.categoryTabs.getBoundingClientRect();
+  if (!tabsRect.height) return;
+  const bottomLimit = tabsRect.top - NAV_BODY_TABS_GAP;
+  const height = els.navBody.getBoundingClientRect().height;
+  const marginTop = Math.max(0, bottomLimit - searchRect.bottom - height);
+  els.navBody.style.marginTop = `${marginTop}px`;
 }
 
 function estimateTileLabelBlock() {
@@ -2084,15 +4787,19 @@ function estimateTileLabelBlock() {
 
 /**
  * 自适应行数：按当前视口高度与理想磁贴尺寸（clamp(64px, 9.1vh, 88px)）估算每页可容纳的行数。
- * 200px 间距、分类栏高度与分页条占位都会计入可用高度。
+ * 200px 间距、分类栏高度与上方 40px 的分页点占位都会计入底部预留高度。
  */
 function estimateAutoRows() {
-  const gridTop = documentTop(els.siteGrid);
-  const stageStyle = window.getComputedStyle(els.stage);
-  const stagePadBottom = parseFloat(stageStyle.paddingBottom) || 0;
-  const pagerStyle = window.getComputedStyle(els.pager);
-  const pagerBlock = els.pager.offsetHeight + (parseFloat(pagerStyle.marginTop) || 0);
-  const available = window.innerHeight - gridTop - pagerBlock - stagePadBottom;
+  let available;
+  const space = navSpaceMetrics();
+  if (space) {
+    available = space.available;
+  } else {
+    const gridTop = documentTop(els.siteGrid);
+    const stageStyle = window.getComputedStyle(els.stage);
+    const stagePadBottom = Math.max(parseFloat(stageStyle.paddingBottom) || 0, categoryTabsBottomReserve());
+    available = window.innerHeight - gridTop - stagePadBottom;
+  }
   const rowGap = parseFloat(window.getComputedStyle(els.siteGrid).rowGap) || 0;
   const idealTile = clamp(window.innerHeight * 0.091, 64, 88);
   const rowBlock = idealTile + estimateTileLabelBlock() + rowGap;
@@ -2165,7 +4872,7 @@ function keepTabVisible(tab) {
   tab.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
 }
 
-function selectCategory(index, { focusTab = false, direction, force = false, skipGuard = false } = {}) {
+function selectCategory(index, { focusTab = false, direction, force = false, skipGuard = false, reveal = false, lastPage = false } = {}) {
   const total = navCategories.length;
   if (!total) return;
   const nextIndex = ((index % total) + total) % total;
@@ -2181,10 +4888,18 @@ function selectCategory(index, { focusTab = false, direction, force = false, ski
     openCategoryUnlock(nextIndex, guardedCategory);
     return;
   }
+  if (reveal) revealNavBody();
   const changed = nextIndex !== currentCategory;
   const previousIndex = currentCategory;
   currentCategory = nextIndex;
-  if (changed) currentPage = 0;
+  if (lastPage) {
+    // 向前翻到上一个分类时落在它的最后一页
+    const pageSize = computeNavLayout().pageSize;
+    const totalLinks = guardedCategory && Array.isArray(guardedCategory.links) ? guardedCategory.links.length : 0;
+    currentPage = Math.max(0, Math.ceil(totalLinks / pageSize) - 1);
+  } else if (changed) {
+    currentPage = 0;
+  }
   const category = navCategories[currentCategory] || navCategories[0];
 
   const tabNodes = categoryTabNodes();
@@ -2194,8 +4909,6 @@ function selectCategory(index, { focusTab = false, direction, force = false, ski
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   });
-  positionCategoryIndicator(changed);
-
   buildPager();
 
   if (focusTab) {
@@ -2231,6 +4944,7 @@ function buildTile(link, category, index = 0) {
   anchor.href = link.url;
   anchor.target = '_blank';
   anchor.rel = 'noopener noreferrer';
+  anchor.draggable = false;
   anchor.title = link.fullName;
   anchor.dataset.url = link.url;
   anchor.dataset.linkId = link.id;
@@ -2316,24 +5030,30 @@ function layoutGrid(layout = computeNavLayout()) {
   const firstLabel = els.siteGrid.querySelector('.tile-label');
   if (!firstLabel) {
     els.siteGrid.style.removeProperty('--tile-size');
+    syncNavBodyPosition();
     return;
   }
 
   const rowGap = parseFloat(gridStyle.rowGap) || 0;
   const labelStyle = window.getComputedStyle(firstLabel);
   const labelBlock = firstLabel.offsetHeight + (parseFloat(labelStyle.marginTop) || 0);
-  const gridTop = documentTop(els.siteGrid);
-  const stagePadBottom = parseFloat(stageStyle.paddingBottom) || 0;
-  const pagerStyle = window.getComputedStyle(els.pager);
-  const pagerBlock = els.pager.offsetHeight + (parseFloat(pagerStyle.marginTop) || 0);
-  const available = window.innerHeight - gridTop - pagerBlock - stagePadBottom;
+  let available;
+  const space = navSpaceMetrics();
+  if (space) {
+    available = space.available;
+  } else {
+    const gridTop = documentTop(els.siteGrid);
+    const stagePadBottom = Math.max(parseFloat(stageStyle.paddingBottom) || 0, categoryTabsBottomReserve());
+    available = window.innerHeight - gridTop - stagePadBottom;
+  }
   const roomPerRow = (available - rowGap * (rows - 1)) / rows;
   const tileSize = clamp(Math.floor(Math.min(roomPerRow - labelBlock, cellWidth)), 40, 88);
   els.siteGrid.style.setProperty('--tile-size', `${tileSize}px`);
+  syncNavBodyPosition();
 }
 
 function renderEmptyHomeCategories() {
-  els.categoryTabs.replaceChildren();
+  els.categoryTabs.replaceChildren(els.pager);
   els.pager.replaceChildren();
   const empty = makeEl('div', 'grid-empty');
   empty.append(makeEl('strong', '', '暂无可用分类'), makeEl('span', '', '可在「设置中心 → 分类管理」中创建或启用分类'));
@@ -2342,7 +5062,7 @@ function renderEmptyHomeCategories() {
   els.siteGrid.setAttribute('aria-label', '暂无可用分类');
   els.siteGrid.style.removeProperty('--cols');
   els.siteGrid.style.removeProperty('--tile-size');
-  updateArrowsVisibility({ prev: false, next: false });
+  syncNavBodyPosition();
 }
 
 function renderGrid(animate = true, direction = 0) {
@@ -2391,16 +5111,122 @@ function renderGrid(animate = true, direction = 0) {
   }
 }
 
-function stepCategory(direction) {
-  selectCategory(currentCategory + direction, { direction });
+function stepCategory(direction, { lastPage = false } = {}) {
+  if (currentCategory < 0) {
+    selectCategory(direction >= 0 ? 0 : navCategories.length - 1, { direction, reveal: true, lastPage });
+    return;
+  }
+  selectCategory(currentCategory + direction, { direction, reveal: true, lastPage });
 }
 
 const DEFAULT_BACKUP_INTERVAL = 30;
 
-function updateArrowsVisibility({ prev = false, next = false } = {}) {
-  const enabled = !drawerOpen;
-  els.prevCategory.classList.toggle('is-visible', Boolean(prev) && enabled);
-  els.nextCategory.classList.toggle('is-visible', Boolean(next) && enabled);
+/**
+ * 让磁贴面板从浏览器可视页面底部缓慢弹出（先快后慢）：
+ * 由视口底部上移到最终位置（下边框距分类栏上边框 40px，上边框不越过搜索框下边框），
+ * 动画结束后完全交给 CSS 定位。
+ */
+function revealNavBody() {
+  if (!els.navBody || navBodyOpen) return;
+  if (navBodyAnimation) {
+    navBodyAnimation.cancel();
+    navBodyAnimation = null;
+  }
+  syncNavBodyPosition();
+  navBodyOpen = true;
+  els.navBody.classList.remove('is-closing');
+  els.navBody.classList.add('is-open');
+  els.navBody.setAttribute('aria-hidden', 'false');
+  els.pager.classList.add('is-visible');
+  if (reducedMotion() || typeof els.navBody.animate !== 'function') return;
+  const rect = els.navBody.getBoundingClientRect();
+  const startOffset = Math.max(0, window.innerHeight - rect.top) + 16;
+  navBodyAnimation = els.navBody.animate(
+    [
+      { transform: `translateY(${startOffset}px)`, opacity: 0 },
+      { transform: 'translateY(0)', opacity: 1 },
+    ],
+    { duration: navAnimMs(), easing: NAV_BODY_EASE },
+  );
+  const animation = navBodyAnimation;
+  const clear = () => {
+    if (navBodyAnimation === animation) navBodyAnimation = null;
+  };
+  animation.addEventListener('finish', clear);
+  animation.addEventListener('cancel', clear);
+}
+
+/** 面板关闭后清除分类高亮与选中状态：下次向下滚动滚轮仍从第一个分类开始打开。 */
+function clearCategorySelection() {
+  currentCategory = -1;
+  currentPage = 0;
+  categoryTabNodes().forEach((tab, index) => {
+    tab.classList.remove('is-active');
+    tab.setAttribute('aria-selected', 'false');
+    tab.tabIndex = index === 0 ? 0 : -1;
+  });
+}
+
+/**
+ * 收起磁贴面板：滑向浏览器可视底部并慢慢淡出（0.8 秒、先快后慢），结束后恢复 CSS 默认隐藏。
+ */
+function hideNavBody() {
+  if (!els.navBody || !navBodyOpen) return;
+  if (navBodyAnimation) {
+    navBodyAnimation.cancel();
+    navBodyAnimation = null;
+  }
+  navBodyOpen = false;
+  clearCategorySelection();
+  els.pager.classList.remove('is-visible');
+  els.navBody.setAttribute('aria-hidden', 'true');
+  const settleImmediate = () => {
+    els.navBody.classList.remove('is-open', 'is-closing');
+  };
+  if (reducedMotion() || typeof els.navBody.animate !== 'function') {
+    settleImmediate();
+    return;
+  }
+  els.navBody.classList.add('is-closing');
+  const rect = els.navBody.getBoundingClientRect();
+  const downOffset = Math.max(0, window.innerHeight - rect.top) + 16;
+  const animation = els.navBody.animate(
+    [
+      { transform: 'translateY(0)', opacity: 1 },
+      { transform: `translateY(${downOffset}px)`, opacity: 0 },
+    ],
+    // fill: 'forwards' 让动画结束到下一帧回调前保持在「已滑下并透明」状态，避免闪回可见
+    { duration: navAnimMs(), easing: NAV_BODY_EASE, fill: 'forwards' },
+  );
+  navBodyAnimation = animation;
+  const settle = () => {
+    if (navBodyAnimation !== animation) return;
+    navBodyAnimation = null;
+    if (!navBodyOpen) {
+      settleImmediate();
+      animation.cancel();
+    }
+  };
+  animation.addEventListener('finish', settle);
+  animation.addEventListener('cancel', settle);
+}
+
+/**
+ * 首页非编辑状态下，点击分类栏（含其上方的分页点）之外的区域时收起磁贴面板。
+ * 面板已展开时，右键菜单的「编辑导航 / 添加网站」及随后打开的站点编辑弹窗属于同一操作流程：
+ * 既不收起面板，也不重新播放展开动画。
+ */
+function onDocumentClickHideNavBody(event) {
+  if (editMode || !navBodyOpen) return;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) {
+    hideNavBody();
+    return;
+  }
+  if (target.closest('.category-tabs')) return;
+  if (target.closest('[data-keep-nav-open]')) return;
+  if (isLinkEditorOpen() && target.closest('#linkEditor, #linkEditorBackdrop, .modal-backdrop')) return;
+  hideNavBody();
 }
 
 /* ------------------------------ 搜索与搜索建议 ------------------------------ */
@@ -2409,13 +5235,8 @@ function renderEngineUi() {
   const engine = getEngineById(ui.engine) || getEngineList()[0];
   if (!engine) return;
   if (ui.engine !== engine.id) ui.engine = engine.id;
-  els.engineGlyph.textContent = engine.glyph;
-  els.engineGlyph.dataset.engine = engine.id;
-  if (els.bgPreviewGlyph) {
-    els.bgPreviewGlyph.textContent = engine.glyph;
-    els.bgPreviewGlyph.dataset.engine = engine.id;
-  }
-  els.engineSelect.value = engine.id;
+  setEngineGlyphContent(els.engineGlyph, engine);
+  if (els.bgPreviewGlyph) setEngineGlyphContent(els.bgPreviewGlyph, engine);
   Array.from(els.engineMenu.children).forEach((option) => {
     const active = option.dataset.engine === engine.id;
     option.classList.toggle('is-active', active);
@@ -2435,8 +5256,8 @@ function buildEngineMenu() {
     option.setAttribute('role', 'option');
     option.setAttribute('aria-selected', 'false');
 
-    const glyph = makeEl('span', 'engine-glyph', engine.glyph);
-    glyph.dataset.engine = engine.id;
+    const glyph = makeEl('span', 'engine-glyph');
+    setEngineGlyphContent(glyph, engine);
     glyph.setAttribute('aria-hidden', 'true');
     const name = makeEl('span', 'engine-name', engine.name);
     const check = svgIcon('i-check', 'engine-check');
@@ -2446,17 +5267,6 @@ function buildEngineMenu() {
     frag.appendChild(option);
   });
   els.engineMenu.replaceChildren(frag);
-
-  // 外观设置面板中的“默认搜索引擎”下拉选项
-  const selectFrag = document.createDocumentFragment();
-  engines.forEach((engine) => {
-    const option = document.createElement('option');
-    option.value = engine.id;
-    option.textContent = engine.name;
-    selectFrag.appendChild(option);
-  });
-  els.engineSelect.replaceChildren(selectFrag);
-  els.engineSelect.value = ui.engine;
 }
 
 function setEngine(key, { focusSearch = false, quiet = false } = {}) {
@@ -2473,14 +5283,79 @@ function setEngine(key, { focusSearch = false, quiet = false } = {}) {
 
 /* --------------------------- 设置中心：搜索引擎管理 --------------------------- */
 
+/** 刷新编辑弹窗内的图标预览（实时显示图片地址 / SVG 代码；非法输入回退为首字）。 */
+function updateEngineEditPreview() {
+  const node = els.engineEditPreview;
+  if (!node) return;
+  const name = els.engineEditName ? els.engineEditName.value.trim() : '';
+  const rawIcon = els.engineEditIcon ? els.engineEditIcon.value : '';
+  const result = normalizeEngineIcon(rawIcon);
+  const icon = typeof result === 'string' ? result : '';
+  setEngineGlyphContent(node, {
+    glyph: (Array.from(name)[0] || '?').toUpperCase(),
+    icon,
+  });
+}
+
+function openEngineEditor(id = '') {
+  if (!els.engineEditModal) return;
+  const engine = id ? getEngineById(id) : null;
+  if (id && !engine) return;
+  closeEngineMenu();
+  engineEditorReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  engineEditorId = engine ? engine.id : '';
+  if (els.engineEditTitle) els.engineEditTitle.textContent = engine ? '修改搜索引擎' : '添加搜索引擎';
+  if (els.engineEditSubmit) els.engineEditSubmit.textContent = engine ? '保存' : '添加';
+  if (els.engineEditName) els.engineEditName.value = engine ? engine.name : '';
+  if (els.engineEditUrl) els.engineEditUrl.value = engine ? engine.searchUrl : '';
+  if (els.engineEditIcon) els.engineEditIcon.value = engine ? engine.icon || '' : '';
+  if (els.engineEditError) els.engineEditError.textContent = '';
+  updateEngineEditPreview();
+  if (els.engineEditBackdrop) els.engineEditBackdrop.hidden = false;
+  els.engineEditModal.hidden = false;
+  document.body.classList.add('editor-open');
+  window.setTimeout(() => {
+    if (els.engineEditModal && !els.engineEditModal.hidden && els.engineEditName) {
+      els.engineEditName.focus();
+      els.engineEditName.select();
+    }
+  }, 40);
+}
+
+function closeEngineEditor({ restoreFocus = true } = {}) {
+  if (!els.engineEditModal || els.engineEditModal.hidden) return;
+  els.engineEditModal.hidden = true;
+  if (els.engineEditBackdrop) els.engineEditBackdrop.hidden = true;
+  document.body.classList.remove('editor-open');
+  engineEditorId = '';
+  if (els.engineEditError) els.engineEditError.textContent = '';
+  const target = engineEditorReturnFocus;
+  engineEditorReturnFocus = null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
+
 function renderEngineManageList() {
   if (!els.engineManageList) return;
   const engines = getEngineList();
   const frag = document.createDocumentFragment();
   engines.forEach((engine) => {
-    const row = makeEl('div', 'engine-manage-row');
-    const glyph = makeEl('span', 'engine-glyph', engine.glyph);
-    glyph.dataset.engine = engine.id;
+    const row = makeEl('div', `engine-manage-row${engine.id === ui.engine ? ' is-default' : ''}`);
+    row.dataset.engineId = engine.id;
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.title = '点击修改搜索引擎';
+    row.setAttribute('aria-label', `修改搜索引擎 ${engine.name}`);
+
+    const dragHandle = makeEl('span', 'engine-drag-handle');
+    dragHandle.title = '拖动调整顺序（同步到首页切换列表）';
+    dragHandle.setAttribute('aria-label', `拖动调整 ${engine.name} 的顺序`);
+    dragHandle.innerHTML =
+      '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.7"></circle><circle cx="15" cy="6" r="1.7"></circle><circle cx="9" cy="12" r="1.7"></circle><circle cx="15" cy="12" r="1.7"></circle><circle cx="9" cy="18" r="1.7"></circle><circle cx="15" cy="18" r="1.7"></circle></svg>';
+
+    const glyph = makeEl('span', 'engine-glyph');
+    setEngineGlyphContent(glyph, engine);
     glyph.setAttribute('aria-hidden', 'true');
 
     const info = makeEl('div', 'engine-manage-info');
@@ -2506,10 +5381,108 @@ function renderEngineManageList() {
     delBtn.addEventListener('click', () => deleteEngine(engine.id));
     actions.appendChild(delBtn);
 
-    row.append(glyph, info, actions);
+    row.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest('.engine-drag-handle') || target.closest('.engine-manage-actions')) return;
+      openEngineEditor(engine.id);
+    });
+    row.addEventListener('keydown', (event) => {
+      if (event.target !== row) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      openEngineEditor(engine.id);
+    });
+
+    row.append(dragHandle, glyph, info, actions);
     frag.appendChild(row);
   });
   els.engineManageList.replaceChildren(frag);
+}
+
+async function handleEngineEditorSubmit(event) {
+  event.preventDefault();
+  if (!els.engineEditModal || els.engineEditModal.hidden) return;
+  const errorEl = els.engineEditError;
+  if (errorEl) errorEl.textContent = '';
+  const editing = engineEditorId ? getEngineById(engineEditorId) : null;
+  if (engineEditorId && !editing) {
+    closeEngineEditor({ restoreFocus: false });
+    return;
+  }
+  const showError = (message, field) => {
+    if (errorEl) errorEl.textContent = message;
+    if (field && typeof field.focus === 'function') field.focus();
+  };
+  const name = cleanEngineText(els.engineEditName ? els.engineEditName.value : '', 16);
+  const searchUrl = els.engineEditUrl ? els.engineEditUrl.value.trim() : '';
+  const rawIcon = els.engineEditIcon ? els.engineEditIcon.value : '';
+  if (!name) {
+    showError('请填写搜索引擎名称', els.engineEditName);
+    return;
+  }
+  const engines = getEngineList();
+  if (engines.some((engine) => engine.id !== engineEditorId && engine.name.toLowerCase() === name.toLowerCase())) {
+    showError('已存在同名搜索引擎', els.engineEditName);
+    return;
+  }
+  if (!searchUrl) {
+    showError('请填写搜索网址', els.engineEditUrl);
+    return;
+  }
+  if (!/^https?:\/\/[^\s]+$/i.test(searchUrl)) {
+    showError('搜索网址须以 http:// 或 https:// 开头', els.engineEditUrl);
+    return;
+  }
+  if (searchUrl.length > 500) {
+    showError('搜索网址过长（最多 500 个字符）', els.engineEditUrl);
+    return;
+  }
+  const iconResult = normalizeEngineIcon(rawIcon);
+  if (iconResult === null) {
+    showError('图标仅支持 ico / png / jpg / svg 图片地址或完整 <svg>…</svg> 代码（图片按原地址显示，不转换为 data）', els.engineEditIcon);
+    return;
+  }
+  const icon = iconResult;
+  if (editing) {
+    if (editing.builtin) {
+      ui.engineOverrides = { ...(ui.engineOverrides || {}), [editing.id]: { name, icon, searchUrl } };
+    } else {
+      const glyph = (Array.from(name)[0] || '?').toUpperCase();
+      ui.customEngines = (ui.customEngines || []).map((item) =>
+        item.id === editing.id ? { ...item, name, glyph, icon, searchUrl } : item,
+      );
+    }
+    await persistUiNow();
+    buildEngineMenu();
+    renderEngineUi();
+    if (els.searchInput.value.trim()) updateSuggestions();
+    closeEngineEditor({ restoreFocus: false });
+    toast(`已保存搜索引擎：${name}`);
+    return;
+  }
+  if ((ui.customEngines || []).length >= MAX_CUSTOM_ENGINES) {
+    showError(`最多添加 ${MAX_CUSTOM_ENGINES} 个自定义搜索引擎`, els.engineEditName);
+    return;
+  }
+  const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const glyph = (Array.from(name)[0] || '?').toUpperCase();
+  const existingIds = getEngineList().map((engine) => engine.id);
+  const baseOrder = [];
+  (Array.isArray(ui.engineOrder) ? ui.engineOrder : []).forEach((engineId) => {
+    if (existingIds.includes(engineId) && !baseOrder.includes(engineId)) baseOrder.push(engineId);
+  });
+  existingIds.forEach((engineId) => {
+    if (!baseOrder.includes(engineId)) baseOrder.push(engineId);
+  });
+  ui.customEngines = [...(ui.customEngines || []), { id, name, glyph, icon, searchUrl }];
+  ui.engineOrder = [...baseOrder, id];
+  await persistUiNow();
+  buildEngineMenu();
+  renderEngineUi();
+  if (els.searchInput.value.trim()) updateSuggestions();
+  closeEngineEditor({ restoreFocus: false });
+  toast(`已添加搜索引擎：${name}`);
 }
 
 async function deleteEngine(id) {
@@ -2522,9 +5495,15 @@ async function deleteEngine(id) {
   }
   if (target.builtin) {
     if (!ui.removedEngines.includes(id)) ui.removedEngines.push(id);
+    if (ui.engineOverrides && Object.prototype.hasOwnProperty.call(ui.engineOverrides, id)) {
+      const nextOverrides = { ...ui.engineOverrides };
+      delete nextOverrides[id];
+      ui.engineOverrides = nextOverrides;
+    }
   } else {
-    ui.customEngines = ui.customEngines.filter((engine) => engine.id !== id);
+    ui.customEngines = (ui.customEngines || []).filter((engine) => engine.id !== id);
   }
+  if (Array.isArray(ui.engineOrder)) ui.engineOrder = ui.engineOrder.filter((engineId) => engineId !== id);
   if (ui.engine === id) {
     const remaining = getEngineList();
     ui.engine = remaining[0] ? remaining[0].id : DEFAULT_UI.engine;
@@ -2537,61 +5516,172 @@ async function deleteEngine(id) {
   toast(`已删除搜索引擎：${target.name}`);
 }
 
-async function handleEngineAddSubmit(event) {
+/* ---------- 设置中心 · 搜索引擎列表：拖动排序（同步首页切换列表顺序） ---------- */
+
+function onEngineDragPointerDown(event) {
+  if (engineDragState) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  const handle = event.target instanceof Element ? event.target.closest('.engine-drag-handle') : null;
+  if (!handle || !els.engineManageList) return;
+  const row = handle.closest('.engine-manage-row');
+  if (!row || !els.engineManageList.contains(row)) return;
+  const rows = Array.from(els.engineManageList.querySelectorAll('.engine-manage-row'));
+  if (rows.length < 2) return;
   event.preventDefault();
-  if (!els.engineAddForm) return;
-  const errorEl = els.engineAddError;
-  if (errorEl) errorEl.textContent = '';
-  const name = cleanEngineText(els.engineAddName.value, 16);
-  const searchUrl = els.engineAddUrl.value.trim();
-  const glyphRaw = els.engineAddGlyph.value.trim();
-  if (!name) {
-    if (errorEl) errorEl.textContent = '请填写搜索引擎名称';
-    els.engineAddName.focus();
+  const origRects = rows.map((item) => item.getBoundingClientRect());
+  const rowIndex = rows.indexOf(row);
+  let step = origRects[0].height + 8;
+  if (rows.length > 1 && origRects.length) {
+    const avg = (origRects[origRects.length - 1].top - origRects[0].top) / (rows.length - 1);
+    if (avg > 0) step = avg;
+  }
+  engineDragState = {
+    pointerId: event.pointerId,
+    row,
+    rowIndex,
+    rows,
+    origRects,
+    step,
+    dropIndex: rowIndex,
+    startX: event.clientX,
+    startY: event.clientY,
+    dragging: false,
+    ghost: null,
+    oldIds: rows.map((item) => item.dataset.engineId || ''),
+  };
+}
+
+/** 创建跟随指针的拖动副本（与原行同尺寸、同内容，固定在视口坐标上）。 */
+function createEngineDragGhost(state, event) {
+  const row = state.row;
+  const rect = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true);
+  ghost.classList.remove('is-dragging', 'is-swapping', 'is-dropped');
+  ghost.classList.add('engine-drag-ghost');
+  ghost.removeAttribute('tabindex');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  ghost.style.transform = `translate(${event.clientX - state.startX}px, ${event.clientY - state.startY}px) scale(1.02)`;
+  document.body.appendChild(ghost);
+  state.ghost = ghost;
+}
+
+/**
+ * 计算被拖行当前的落点序号（0..n-1）：按指针越过其他行垂直中线的数量决定。
+ * 拖拽期间不改动 DOM 顺序，只通过 translateY 预览：下方（或上方）受影响的行平滑让出空位，
+ * 松手后才真正把行插入目标位置。
+ */
+function updateEngineDropPreview(state, py) {
+  const { rows, rowIndex, origRects } = state;
+  let dropIndex = 0;
+  rows.forEach((item, index) => {
+    if (index === rowIndex) return;
+    const rect = origRects[index];
+    if (py > rect.top + rect.height / 2) dropIndex += 1;
+  });
+  dropIndex = Math.max(0, Math.min(rows.length - 1, dropIndex));
+  if (dropIndex === state.dropIndex) return;
+  state.dropIndex = dropIndex;
+  const { step, row } = state;
+  rows.forEach((item, index) => {
+    let offset = 0;
+    if (item === row) {
+      offset = (dropIndex - rowIndex) * step;
+    } else if (dropIndex > rowIndex && index > rowIndex && index <= dropIndex) {
+      // 向下拖动：经过的下方行整体垂直上移，空出目标位置
+      offset = -step;
+    } else if (dropIndex < rowIndex && index >= dropIndex && index < rowIndex) {
+      // 向上拖动：经过的上方行整体垂直下移，空出目标位置
+      offset = step;
+    }
+    item.style.transform = offset ? `translateY(${offset}px)` : '';
+    item.classList.toggle('is-shifting', offset !== 0);
+  });
+}
+
+function clearEngineDropPreview(state) {
+  if (!state) return;
+  (state.rows || []).forEach((item) => {
+    item.style.transform = '';
+    item.classList.remove('is-shifting');
+  });
+}
+
+function onEngineDragPointerMove(event) {
+  const state = engineDragState;
+  if (!state || event.pointerId !== state.pointerId) return;
+  if (!state.dragging) {
+    if (Math.abs(event.clientY - state.startY) < 4) return;
+    if (!state.row.isConnected) {
+      engineDragState = null;
+      return;
+    }
+    state.dragging = true;
+    createEngineDragGhost(state, event);
+    state.row.classList.add('is-dragging');
+    document.body.classList.add('is-engine-dragging');
+  }
+  event.preventDefault();
+  if (state.ghost) {
+    state.ghost.style.transform = `translate(${event.clientX - state.startX}px, ${event.clientY - state.startY}px) scale(1.02)`;
+  }
+  updateEngineDropPreview(state, event.clientY);
+}
+
+function finishEngineDrag(cancelled) {
+  const state = engineDragState;
+  engineDragState = null;
+  if (!state || !state.dragging) return;
+  const engineId = state.row.dataset.engineId || '';
+  if (state.ghost) {
+    state.ghost.remove();
+    state.ghost = null;
+  }
+  state.row.classList.remove('is-dragging');
+  document.body.classList.remove('is-engine-dragging');
+  engineDragSuppressClick = true;
+  window.setTimeout(() => {
+    engineDragSuppressClick = false;
+  }, 0);
+  clearEngineDropPreview(state);
+  if (cancelled || !els.engineManageList) {
+    renderEngineManageList();
     return;
   }
-  const engines = getEngineList();
-  if (engines.some((engine) => engine.name.toLowerCase() === name.toLowerCase())) {
-    if (errorEl) errorEl.textContent = '已存在同名搜索引擎';
-    els.engineAddName.focus();
+  // 松手后才按预览落点真正重排 DOM
+  if (state.dropIndex !== state.rowIndex && Array.isArray(state.rows)) {
+    const nextRows = state.rows.filter((item) => item !== state.row);
+    nextRows.splice(state.dropIndex, 0, state.row);
+    nextRows.forEach((item) => els.engineManageList.appendChild(item));
+  }
+  const newIds = Array.from(els.engineManageList.querySelectorAll('.engine-manage-row')).map(
+    (item) => item.dataset.engineId || '',
+  );
+  if (!newIds.length || state.oldIds.join('|') === newIds.join('|')) {
+    pulseEngineRowDrop(engineId);
     return;
   }
-  if (!searchUrl) {
-    if (errorEl) errorEl.textContent = '请填写搜索地址';
-    els.engineAddUrl.focus();
-    return;
-  }
-  if (!/^https?:\/\/[^\s]+$/i.test(searchUrl)) {
-    if (errorEl) errorEl.textContent = '搜索地址须以 http:// 或 https:// 开头';
-    els.engineAddUrl.focus();
-    return;
-  }
-  if (!/%s/.test(searchUrl)) {
-    if (errorEl) errorEl.textContent = '搜索地址需包含 %s 作为关键词占位，如 https://example.com/search?q=%s';
-    els.engineAddUrl.focus();
-    return;
-  }
-  if (searchUrl.length > 500) {
-    if (errorEl) errorEl.textContent = '搜索地址过长（最多 500 个字符）';
-    els.engineAddUrl.focus();
-    return;
-  }
-  if ((ui.customEngines || []).length >= MAX_CUSTOM_ENGINES) {
-    if (errorEl) errorEl.textContent = `最多添加 ${MAX_CUSTOM_ENGINES} 个自定义搜索引擎`;
-    return;
-  }
-  const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const glyphSource = glyphRaw || Array.from(name)[0] || '?';
-  const glyph = Array.from(glyphSource).slice(0, 2).join('').toUpperCase();
-  ui.customEngines = [...(ui.customEngines || []), { id, name, glyph, searchUrl }];
-  await persistUiNow();
+  ui.engineOrder = newIds;
   buildEngineMenu();
   renderEngineUi();
-  els.engineAddName.value = '';
-  els.engineAddGlyph.value = '';
-  els.engineAddUrl.value = '';
-  if (els.searchInput.value.trim()) updateSuggestions();
-  toast(`已添加搜索引擎：${name}`);
+  persistUiNow();
+  pulseEngineRowDrop(engineId);
+  toast('已调整搜索引擎顺序，首页切换列表已同步');
+}
+
+function onEngineDragPointerUp(event) {
+  if (engineDragState && event.pointerId === engineDragState.pointerId) finishEngineDrag(false);
+}
+
+function onEngineDragPointerCancel(event) {
+  if (engineDragState && event.pointerId === engineDragState.pointerId) finishEngineDrag(true);
+}
+
+function cancelEngineDrag() {
+  if (engineDragState) finishEngineDrag(true);
 }
 
 function openEngineMenu() {
@@ -2724,8 +5814,8 @@ function renderSuggestions() {
       const engine = getEngineById(ui.engine) || getEngineList()[0];
       icon = makeEl('span', 'suggest-icon');
       icon.style.background = '#eef3fa';
-      const glyph = makeEl('span', 'engine-glyph', engine.glyph);
-      glyph.dataset.engine = ui.engine;
+      const glyph = makeEl('span', 'engine-glyph');
+      setEngineGlyphContent(glyph, engine);
       icon.appendChild(glyph);
       name = `在 ${engine.name} 搜索 “${item.query}”`;
       meta = '搜索网页';
@@ -3195,8 +6285,8 @@ async function handleRestoreBackup(item) {
   const stats = item.stats || { bookmarks: 0, folders: 0 };
   const confirmed = window.confirm(
     `确定恢复「${formatRelative(item.createdAt)}」的备份吗？\n\n` +
-      `将在“其他书签”中新建一个「iNewTab 恢复 …」文件夹，并在其中还原 ${stats.bookmarks} 个书签、${stats.folders} 个文件夹。\n` +
-      '不会修改或删除你现有的书签。',
+    `将在“其他书签”中新建一个「iNewTab 恢复 …」文件夹，并在其中还原 ${stats.bookmarks} 个书签、${stats.folders} 个文件夹。\n` +
+    '不会修改或删除你现有的书签。',
   );
   if (!confirmed) return;
 
@@ -3436,15 +6526,15 @@ async function handleImportConfirm() {
         const finalCounts = restored.finalCounts || {};
         toast(
           `导入后校验异常：当前书签 ${Number(finalCounts.bookmarks) || 0} 个、文件夹 ${Number(finalCounts.folders) || 0} 个，` +
-            `与导入数量不一致，请打开书签管理器检查`,
+          `与导入数量不一致，请打开书签管理器检查`,
           true,
         );
         return;
       }
       toast(
         `覆盖导入完成：已清空 ${Number(removed.bookmarks) || 0} 个旧书签，` +
-          `导入 ${Number(created.bookmarks) || 0} 个书签、${Number(created.folders) || 0} 个文件夹` +
-          (skipped ? `（${skipped} 项失败）` : ''),
+        `导入 ${Number(created.bookmarks) || 0} 个书签、${Number(created.folders) || 0} 个文件夹` +
+        (skipped ? `（${skipped} 项失败）` : ''),
       );
     }
   } catch (error) {
@@ -3566,6 +6656,21 @@ async function compressWallpaper(file) {
   throw new Error('图片压缩失败');
 }
 
+/** 不压缩保存本地壁纸：先校验图片可正常解码，再按原始文件内容转成 data URL 保存。 */
+async function readUncompressedWallpaper(file) {
+  await loadImageFromFile(file);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result.startsWith('data:image/')) resolve(result);
+      else reject(new Error('读取图片失败'));
+    };
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function handleWallpaperUpload(file) {
   if (!file) return;
   if (!file.type || !file.type.startsWith('image/')) {
@@ -3577,12 +6682,15 @@ async function handleWallpaperUpload(file) {
     return;
   }
   try {
-    const dataUrl = await compressWallpaper(file);
+    const dataUrl = ui.compressWallpaper
+      ? await compressWallpaper(file)
+      : await readUncompressedWallpaper(file);
     ui.customWallpaper = dataUrl;
     ui.wallpaperId = 'custom';
     applyWallpaper(true);
     await persistUiNow();
     renderWallpaperGrid();
+    closeCustomWallModal({ restoreFocus: false });
     toast('已应用本地壁纸');
   } catch (error) {
     toast(`壁纸处理失败：${error.message || '请更换图片重试'}`, true);
@@ -3605,13 +6713,17 @@ function resetAppearance() {
   window.clearTimeout(persistUiTimer);
   wallpapersExpanded = false;
   const security = ui.security;
-  // 恢复默认外观时保留用户添加/删除的搜索引擎配置，仅将默认引擎重置为可用项（优先必应）
+  // 恢复默认外观时保留用户添加/删除/修改过的搜索引擎配置与排序，仅将默认引擎重置为可用项（优先必应）
   const customEngines = ui.customEngines;
   const removedEngines = ui.removedEngines;
+  const engineOverrides = ui.engineOverrides && typeof ui.engineOverrides === 'object' ? { ...ui.engineOverrides } : {};
+  const engineOrder = Array.isArray(ui.engineOrder) ? [...ui.engineOrder] : [];
   ui = {
     ...DEFAULT_UI,
     customEngines: Array.isArray(customEngines) ? [...customEngines] : [],
     removedEngines: Array.isArray(removedEngines) ? [...removedEngines] : [],
+    engineOverrides,
+    engineOrder,
     security: security || { ...DEFAULT_SECURITY },
   };
   const available = getEngineList();
@@ -3643,7 +6755,7 @@ const PANEL_TITLES = {
   categories: '分类管理',
   backup: '书签备份',
   appearance: '外观设置',
-  siteTools: '网站工具',
+  siteTools: '页面工具',
   security: '访问密码',
   update: '检查更新',
 };
@@ -4123,6 +7235,7 @@ function lockSettingsNow() {
 
 function switchDrawerTab(name, { focus = false, scrollTo = '' } = {}) {
   if (!PANEL_FOR_TAB[name]) return;
+  stopClockTimerKeyCapture();
   if (isSettingsLocked()) {
     pendingDrawerTab = name;
     pendingDrawerScrollTo = scrollTo;
@@ -4157,13 +7270,16 @@ function switchDrawerTab(name, { focus = false, scrollTo = '' } = {}) {
     renderWallpaperGrid();
     renderLogoUi();
     renderBrandStyleUi();
-    if (scrollTo === 'logo') {
+    if (scrollTo === 'logo' || scrollTo === 'background') {
+      const target = scrollTo === 'background' ? els.backgroundSection : els.logoSection;
       window.setTimeout(() => {
-        if (els.logoSection) els.logoSection.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        if (target) target.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
       }, 120);
     }
   } else if (name === 'siteTools') {
     renderHomeDisplayControls();
+    // 时钟卡片位于「页面工具」首位：直达时保持在设置内容顶部，完整显示时钟卡片
+    if (scrollTo === 'clock') els.drawerBody.scrollTop = 0;
   } else if (name === 'security') {
     renderSecurityPanel({ reset: true });
   } else if (name === 'update') {
@@ -4190,7 +7306,6 @@ function openDrawer(tab = 'nav', { scrollTo = '' } = {}) {
   els.drawer.setAttribute('aria-hidden', 'false');
   els.drawerBackdrop.classList.add('is-open');
   els.body.classList.add('drawer-open');
-  updateArrowsVisibility({ prev: false, next: false });
   updateAdminLockUi();
   if (isSettingsLocked()) {
     showAdminLock(true);
@@ -4205,9 +7320,15 @@ function openDrawer(tab = 'nav', { scrollTo = '' } = {}) {
 
 function closeDrawer() {
   if (!drawerOpen) return;
+  stopClockTimerKeyCapture();
+  cancelEngineDrag();
+  closeEngineEditor({ restoreFocus: false });
+  closeNavDeleteConfirm(false, { restoreFocus: false });
   closeImportConfirm({ restoreFocus: false });
   closeLinkEditor();
   closeCategoryEditor();
+  closeCustomWallModal({ restoreFocus: false });
+  closeBingGalleryModal({ restoreFocus: false });
   closeCategorySortModal();
   closeCategoryMoveModal();
   closeCategoryUnlock({ restoreFocus: false });
@@ -4260,6 +7381,15 @@ function onDrawerKeydown(event) {
 }
 
 function onGlobalKeydown(event) {
+  if (countdownModalOpen) {
+    // 自定义倒计时弹窗打开时：Esc 仅关闭弹窗（不进入 Esc 待确认），其余按键完全交给弹窗内控件 / 表单，不触发日历快捷键
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) closeCountdownModal();
+    }
+    return;
+  }
   if (calendarJumpOpen) {
     // 日期跳转弹窗打开时：Esc 关闭弹窗（不进入 Esc 待确认），Enter 确认跳转；其余按键交给弹窗内控件
     if (event.key === 'Escape') {
@@ -4277,6 +7407,15 @@ function onGlobalKeydown(event) {
     return;
   }
   if (clockViewOpen || calendarViewOpen) {
+    // 分段详情弹窗打开时：Esc 仅关闭弹窗，其余按键交给弹窗内控件（备注输入等）
+    if (isTimerLapModalOpen()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) closeTimerLapModal();
+      }
+      return;
+    }
     // 全屏日历：上 / 左方向键切换到上个月，下 / 右方向键切换到下个月；T 键切换中 / 英文
     if (calendarViewOpen) {
       if (event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'ArrowDown' || event.key === 'ArrowRight') {
@@ -4295,29 +7434,46 @@ function onGlobalKeydown(event) {
         return;
       }
     }
-    // 全屏时钟计时器内：空格键开始 / 暂停 / 继续（输入框聚焦或长按重置中不触发）
-    if (
-      clockViewOpen &&
-      clockViewMode === 'timer' &&
-      (event.key === ' ' || event.code === 'Space')
-    ) {
+    // 全屏时钟计时器内：开始 / 分段 / 结束快捷键（可在「页面工具-时钟」自定义；输入框聚焦时不触发）
+    if (clockViewOpen && clockViewMode === 'timer') {
       const target = event.target;
       const isField =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         (target instanceof HTMLElement && target.isContentEditable);
-      if (isField) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || timerResetHold.holding) return;
-      if (timerState.status === 'running') {
-        // 计时中：长按空格满 1 秒暂停（与长按暂停按钮一致）
-        timerPauseHold.begin(null);
-        return;
+      if (!isField) {
+        const binding = timerBindingFromEvent(event);
+        const keys = clockPrefs.timerKeys;
+        if (binding && binding === keys.start) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || timerResetHold.holding) return;
+          if (timerState.status === 'running') {
+            // 计时中：按一下开始快捷键立即暂停（与点击暂停按钮一致）
+            pauseTimer();
+            return;
+          }
+          handleTimerStart();
+          return;
+        }
+        if (binding && binding === keys.lap) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+          recordTimerLap();
+          return;
+        }
+        if (binding && binding === keys.end) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || timerResetHold.holding) return;
+          // 正计时仅在计时中 / 已暂停时可长按结束；倒计时任意状态可长按重置
+          if (timerState.mode === 'up' && timerState.status !== 'running' && timerState.status !== 'paused') return;
+          timerResetHold.begin(null);
+          return;
+        }
       }
-      handleTimerStart();
-      return;
     }
     // 全屏时钟内按 T 在时间与计时器之间快速切换（输入框等聚焦 / 长按重置中不触发）
     if (clockViewOpen && (event.key === 't' || event.key === 'T')) {
@@ -4363,6 +7519,14 @@ function onGlobalKeydown(event) {
     }
     return;
   }
+  if (navDeleteConfirmOpen) {
+    // 删除网站确认弹窗打开时：Esc 取消，其余按键交给弹窗按钮，不触发首页快捷键 / 退出编辑模式
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeNavDeleteConfirm(false);
+    }
+    return;
+  }
   if (isLinkEditorOpen()) {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -4376,6 +7540,7 @@ function onGlobalKeydown(event) {
   }
   // 自定义弹窗打开时屏蔽首页快捷键（分类管理弹窗 / 解锁分类 / 帮助 / 协议）
   if (
+    isTimerLapModalOpen() ||
     !els.catUnlockModal.hidden ||
     !els.catEditor.hidden ||
     !els.catSortModal.hidden ||
@@ -4433,14 +7598,10 @@ function onGlobalKeydown(event) {
     return;
   }
   if (searchFocusActive) return;
-  if (event.key === 'ArrowLeft') {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
-    stepCategory(-1);
-    return;
-  }
-  if (event.key === 'ArrowRight') {
-    event.preventDefault();
-    stepCategory(1);
+    if (event.repeat) return;
+    navigateDirection(event.key === 'ArrowLeft' ? -1 : 1);
     return;
   }
   if (event.key === 'Escape') {
@@ -4522,18 +7683,39 @@ function bindSearchEvents() {
 /* ------------------------- 手势切换：鼠标滚轮 / 触摸板 ------------------------- */
 
 const WHEEL_SWITCH_THRESHOLD = 30;
-const WHEEL_GESTURE_GAP = 110;
-const WHEEL_STEP_COOLDOWN = 90;
+const WHEEL_IDLE_RESET_MS = 100; // 滚轮停止 100ms 后才允许下一次切换
 const WHEEL_DISCRETE_DELTA = 40;
 
 let wheelAccum = 0;
 let wheelAxis = '';
-let wheelTrackpadLocked = false;
-let wheelLastEventAt = 0;
-let wheelLastStepAt = 0;
+let wheelLocked = false;
+let wheelIdleTimer = 0;
 
-/** 滚轮 / 触摸板一次手势：当前分类有多页时先翻一页；单页或翻到边界时再切换分类。 */
-function wheelNavigate(direction) {
+function resetWheelGesture() {
+  wheelLocked = false;
+  wheelAccum = 0;
+  wheelAxis = '';
+  wheelIdleTimer = 0;
+}
+
+/** 每次滚轮事件都重新计时：连续滚动期间保持锁定，停止 100ms 后才解锁下一次切换。 */
+function armWheelIdleReset() {
+  if (wheelIdleTimer) window.clearTimeout(wheelIdleTimer);
+  wheelIdleTimer = window.setTimeout(resetWheelGesture, WHEEL_IDLE_RESET_MS);
+}
+
+/**
+ * 滚轮 / 触摸板 / 键盘左右方向键统一切换逻辑：
+ * - 尚未选择分类：向前高亮第一个分类，向后高亮最后一个分类；
+ * - 当前分类有多页且相邻页存在时先翻页；
+ * - 向后（上滑 / ←）翻到上一个分类时落在其最后一页，向前翻到下一个分类时落在第一页。
+ */
+function navigateDirection(direction) {
+  if (!navCategories.length) return;
+  if (currentCategory < 0) {
+    stepCategory(direction, { lastPage: direction < 0 });
+    return;
+  }
   const category = navCategories[currentCategory] || navCategories[0];
   if (!category) return;
   const pageSize = computeNavLayout().pageSize;
@@ -4545,7 +7727,7 @@ function wheelNavigate(direction) {
       return;
     }
   }
-  stepCategory(direction);
+  stepCategory(direction, { lastPage: direction < 0 });
 }
 
 function wheelGestureBlocked(target) {
@@ -4575,27 +7757,19 @@ function onWheelSwitch(event) {
   // 接管主体区域的滚动，避免页面上下晃动
   event.preventDefault();
 
-  const now = performance.now();
-  if (now - wheelLastEventAt > WHEEL_GESTURE_GAP) {
-    wheelAccum = 0;
-    wheelAxis = '';
-    wheelTrackpadLocked = false;
-  }
-  wheelLastEventAt = now;
+  // 每次滚轮事件都会推迟解锁时间：一次连续滚动无论多远只切换一次，停止 100ms 后才可再次切换
+  armWheelIdleReset();
+  if (wheelLocked) return;
 
   const horizontal = Math.abs(dx) > Math.abs(dy);
   const delta = horizontal ? dx : dy;
 
   if (Math.abs(delta) >= WHEEL_DISCRETE_DELTA) {
     wheelAccum = 0;
-    if (now - wheelLastStepAt < WHEEL_STEP_COOLDOWN) return;
-    wheelLastStepAt = now;
-    wheelTrackpadLocked = true;
-    wheelNavigate(delta > 0 ? 1 : -1);
+    wheelLocked = true;
+    navigateDirection(delta > 0 ? 1 : -1);
     return;
   }
-
-  if (wheelTrackpadLocked) return;
 
   const axis = horizontal ? 'x' : 'y';
   if (axis !== wheelAxis) {
@@ -4607,15 +7781,11 @@ function onWheelSwitch(event) {
   if (Math.abs(wheelAccum) < WHEEL_SWITCH_THRESHOLD) return;
 
   wheelAccum = 0;
-  wheelTrackpadLocked = true;
-  wheelLastStepAt = now;
-  wheelNavigate(delta > 0 ? 1 : -1);
+  wheelLocked = true;
+  navigateDirection(delta > 0 ? 1 : -1);
 }
 
 function bindNavigationEvents() {
-  els.prevCategory.addEventListener('click', () => stepCategory(-1));
-  els.nextCategory.addEventListener('click', () => stepCategory(1));
-
   // 滚轮 / 触摸板滑动切换分类（non-passive 以便拦截页面滚动）
   window.addEventListener('wheel', onWheelSwitch, { passive: false });
 
@@ -4624,6 +7794,7 @@ function bindNavigationEvents() {
     if (resizeRaf) return;
     resizeRaf = window.requestAnimationFrame(() => {
       resizeRaf = 0;
+      applySearchOffset();
       const layout = computeNavLayout();
       if (layoutSignature(layout) !== appliedLayoutKey) {
         buildPager();
@@ -4631,26 +7802,24 @@ function bindNavigationEvents() {
       } else {
         layoutGrid(layout);
       }
-      positionCategoryIndicator(false);
+      syncEditBannerBottom();
+      syncTimerLapPanelFit();
     });
   });
-
-  let arrowRaf = 0;
-  let lastPointerX = -1;
-  document.addEventListener('mousemove', (event) => {
-    lastPointerX = event.clientX;
-    if (arrowRaf) return;
-    arrowRaf = window.requestAnimationFrame(() => {
-      arrowRaf = 0;
-      const nearLeft = lastPointerX <= 110;
-      const nearRight = lastPointerX >= window.innerWidth - 110;
-      updateArrowsVisibility({ prev: nearLeft, next: nearRight });
+  if (typeof ResizeObserver === 'function' && els.categoryTabs) {
+    const bannerObserver = new ResizeObserver(() => {
+      applySearchOffset();
+      const layout = computeNavLayout();
+      if (layoutSignature(layout) !== appliedLayoutKey) {
+        buildPager();
+        renderGrid(false);
+      } else {
+        layoutGrid(layout);
+      }
+      syncEditBannerBottom();
     });
-  });
-  document.documentElement.addEventListener('mouseleave', () => updateArrowsVisibility({ prev: false, next: false }));
-
-  els.prevCategory.addEventListener('mouseenter', () => updateArrowsVisibility({ prev: true }));
-  els.nextCategory.addEventListener('mouseenter', () => updateArrowsVisibility({ next: true }));
+    bannerObserver.observe(els.categoryTabs);
+  }
 }
 
 function bindDrawerEvents() {
@@ -4819,10 +7988,6 @@ function bindNavAdminEvents() {
     renderNavAdminPanel();
     toast('站点列表已刷新');
   });
-  els.navEditModeBtn.addEventListener('click', () => {
-    closeDrawer();
-    enterEditMode();
-  });
   els.navResetBtn.addEventListener('click', handleNavReset);
   els.navPrevPage.addEventListener('click', () => {
     navAdminPage = Math.max(1, navAdminPage - 1);
@@ -4878,6 +8043,10 @@ function bindContextMenuEvents() {
   });
   window.addEventListener('resize', closeContextMenu);
   els.editDoneBtn.addEventListener('click', () => exitEditMode());
+  if (els.navDeleteConfirmClose) els.navDeleteConfirmClose.addEventListener('click', () => closeNavDeleteConfirm(false));
+  if (els.navDeleteCancelBtn) els.navDeleteCancelBtn.addEventListener('click', () => closeNavDeleteConfirm(false));
+  if (els.navDeleteConfirmBackdrop) els.navDeleteConfirmBackdrop.addEventListener('click', () => closeNavDeleteConfirm(false));
+  if (els.navDeleteConfirmBtn) els.navDeleteConfirmBtn.addEventListener('click', () => closeNavDeleteConfirm(true));
   document.addEventListener('click', onDocumentClickExitEdit);
   // 捕获阶段拦截：编辑模式下点击磁贴打开编辑弹窗，点击红色 ❌ 直接删除
   els.siteGrid.addEventListener('click', onGridClick, true);
@@ -4950,11 +8119,82 @@ function bindAppearanceEvents() {
     const file = els.wallpaperFile.files && els.wallpaperFile.files[0];
     if (file) handleWallpaperUpload(file);
   });
-  els.replaceWallBtn.addEventListener('click', () => {
-    els.wallpaperFile.value = '';
-    els.wallpaperFile.click();
-  });
+  if (els.uploadWallBtn) {
+    els.uploadWallBtn.addEventListener('click', () => {
+      els.wallpaperFile.value = '';
+      els.wallpaperFile.click();
+    });
+  }
+  els.replaceWallBtn.addEventListener('click', openCustomWallModal);
   els.removeWallBtn.addEventListener('click', removeCustomWallpaper);
+  if (els.customWallBackdrop) els.customWallBackdrop.addEventListener('click', () => closeCustomWallModal());
+  if (els.customWallClose) els.customWallClose.addEventListener('click', () => closeCustomWallModal());
+  if (els.customWallCancelBtn) els.customWallCancelBtn.addEventListener('click', () => closeCustomWallModal());
+  if (els.compressWallpaperToggle) {
+    els.compressWallpaperToggle.addEventListener('change', () => {
+      ui.compressWallpaper = els.compressWallpaperToggle.checked;
+      persistUiNow();
+      updateCustomWallRow();
+      toast(ui.compressWallpaper ? '已开启压缩背景图片' : '已关闭压缩背景图片（按原图保存）');
+    });
+  }
+  if (els.bingGalleryBackdrop) els.bingGalleryBackdrop.addEventListener('click', () => closeBingGalleryModal());
+  if (els.bingGalleryClose) els.bingGalleryClose.addEventListener('click', () => closeBingGalleryModal());
+  if (els.bingGalleryRetryBtn) {
+    els.bingGalleryRetryBtn.addEventListener('click', () => void loadBingGalleryModal({ force: true, notify: true }));
+  }
+  if (els.bingGalleryRefreshBtn) {
+    els.bingGalleryRefreshBtn.addEventListener('click', () => void loadBingGalleryModal({ force: true, notify: true }));
+  }
+  if (els.bingGallerySelectBtn) {
+    els.bingGallerySelectBtn.addEventListener('click', () => {
+      hideBingGalleryContextMenu();
+      toggleBingGallerySelectMode();
+    });
+  }
+  if (els.bingGallerySelectAllBtn) {
+    els.bingGallerySelectAllBtn.addEventListener('click', toggleBingGallerySelectAll);
+  }
+  if (els.bingGalleryDownloadBtn) {
+    els.bingGalleryDownloadBtn.addEventListener('click', () => void downloadSelectedBingGallery());
+  }
+  if (els.bingGalleryModal) {
+    els.bingGalleryModal.addEventListener('contextmenu', onBingGalleryContextMenu);
+    els.bingGalleryModal.addEventListener('scroll', hideBingGalleryContextMenu, true);
+  }
+  if (els.bingGalleryContextDownload) {
+    els.bingGalleryContextDownload.addEventListener('click', () => {
+      const item = bingGalleryContextItem;
+      hideBingGalleryContextMenu();
+      if (item) void downloadBingGalleryItem(item);
+    });
+  }
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!els.bingGalleryContextMenu || els.bingGalleryContextMenu.hidden) return;
+      if (!els.bingGalleryContextMenu.contains(event.target)) hideBingGalleryContextMenu();
+    },
+    true,
+  );
+  window.addEventListener('blur', hideBingGalleryContextMenu);
+  window.addEventListener('resize', hideBingGalleryContextMenu);
+  if (els.wallpaperUrlInput) {
+    els.wallpaperUrlInput.addEventListener('input', () => {
+      els.wallpaperUrlInput.classList.remove('is-invalid');
+      els.wallpaperUrlInput.removeAttribute('aria-invalid');
+    });
+    els.wallpaperUrlInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      void handleWallpaperUrlApply();
+    });
+  }
+  if (els.wallpaperUrlApplyBtn) {
+    els.wallpaperUrlApplyBtn.addEventListener('click', () => {
+      void handleWallpaperUrlApply();
+    });
+  }
   if (els.wallpaperToggleBtn) {
     els.wallpaperToggleBtn.addEventListener('click', () => {
       wallpapersExpanded = !wallpapersExpanded;
@@ -4962,33 +8202,60 @@ function bindAppearanceEvents() {
     });
   }
 
-  Object.keys(STEPPED_RANGES).forEach((name) => {
-    const config = STEPPED_RANGES[name];
-    const range = els[name];
-    if (!range) return;
-    range.addEventListener('input', () => {
-      const index = clamp(Math.round(Number(range.value) || 0), 0, config.steps.length - 1);
-      ui[config.uiKey] = config.steps[index];
-      syncSteppedRange(name);
-      applyOverlayAndBlur();
-      persistUiSoon();
+  const bindFocusInput = (input, kind) => {
+    if (!input) return;
+    input.addEventListener('input', () => setBackgroundFocusValue(kind, input.value));
+    input.addEventListener('change', () => setBackgroundFocusValue(kind, input.value, { commit: true }));
+    input.addEventListener('blur', () => setBackgroundFocusValue(kind, input.value, { commit: true }));
+  };
+  bindFocusInput(els.overlayInput, 'overlay');
+  bindFocusInput(els.focusOverlayInput, 'focusOverlay');
+  bindFocusInput(els.focusBlurInput, 'focusBlur');
+
+  // 搜索引擎：添加 / 修改弹窗
+  if (els.engineAddBtn) els.engineAddBtn.addEventListener('click', () => openEngineEditor(''));
+  if (els.engineEditClose) els.engineEditClose.addEventListener('click', () => closeEngineEditor());
+  if (els.engineEditCancel) els.engineEditCancel.addEventListener('click', () => closeEngineEditor());
+  if (els.engineEditBackdrop) els.engineEditBackdrop.addEventListener('click', () => closeEngineEditor());
+  if (els.engineEditForm) els.engineEditForm.addEventListener('submit', handleEngineEditorSubmit);
+  [els.engineEditName, els.engineEditUrl, els.engineEditIcon].forEach((input) => {
+    if (!input) return;
+    input.addEventListener('input', () => {
+      updateEngineEditPreview();
+      if (els.engineEditError && els.engineEditError.textContent) els.engineEditError.textContent = '';
     });
   });
 
-  els.engineSelect.addEventListener('change', () => {
-    setEngine(els.engineSelect.value, { quiet: true });
-    if (document.activeElement === els.engineSelect) els.engineSelect.blur();
-  });
-
-  if (els.engineAddForm) {
-    els.engineAddForm.addEventListener('submit', handleEngineAddSubmit);
-    [els.engineAddName, els.engineAddGlyph, els.engineAddUrl].forEach((input) => {
-      if (!input) return;
-      input.addEventListener('input', () => {
-        if (els.engineAddError && els.engineAddError.textContent) els.engineAddError.textContent = '';
-      });
-    });
+  // 搜索引擎列表：点击整行修改（行内处理），拖动左侧手柄排序并同步首页切换列表
+  if (els.engineManageList) {
+    els.engineManageList.addEventListener('pointerdown', onEngineDragPointerDown);
+    els.engineManageList.addEventListener(
+      'click',
+      (event) => {
+        if (!engineDragSuppressClick) return;
+        engineDragSuppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
   }
+  window.addEventListener('pointermove', onEngineDragPointerMove, { passive: false });
+  window.addEventListener('pointerup', onEngineDragPointerUp);
+  window.addEventListener('pointercancel', onEngineDragPointerCancel);
+  window.addEventListener('blur', cancelEngineDrag);
+  window.addEventListener('resize', cancelEngineDrag);
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && engineDragState) {
+        event.preventDefault();
+        event.stopPropagation();
+        finishEngineDrag(true);
+      }
+    },
+    true,
+  );
 
   if (els.layoutSelect) {
     els.layoutSelect.addEventListener('change', () => {
@@ -5001,6 +8268,12 @@ function bindAppearanceEvents() {
       renderGrid(false);
       persistUiNow();
     });
+  }
+
+  if (els.navAnimInput) {
+    els.navAnimInput.addEventListener('input', () => setNavAnimValue(els.navAnimInput.value));
+    els.navAnimInput.addEventListener('change', () => setNavAnimValue(els.navAnimInput.value, { commit: true }));
+    els.navAnimInput.addEventListener('blur', () => setNavAnimValue(els.navAnimInput.value, { commit: true }));
   }
 
   els.resetAppearanceBtn.addEventListener('click', resetAppearance);
@@ -5105,7 +8378,7 @@ async function handleLogoFile(file) {
     applyLogo();
     renderLogoUi();
     await persistUiNow();
-    toast('品牌 Logo 已更新');
+    toast('网站 Logo 已更新');
   } catch (error) {
     toast(`Logo 处理失败：${error.message || '请更换图片重试'}`, true);
   } finally {
@@ -5181,7 +8454,11 @@ function hasCategoryCustomizations() {
 
 function hasNavCustomizations() {
   return Boolean(
-    navStore.removed.length || navStore.custom.length || Object.keys(navStore.overrides).length || hasCategoryCustomizations(),
+    navStore.removed.length ||
+    navStore.custom.length ||
+    Object.keys(navStore.overrides).length ||
+    Object.keys(navStore.order || {}).length ||
+    hasCategoryCustomizations(),
   );
 }
 
@@ -5219,6 +8496,8 @@ function afterNavMutation({ categoryId } = {}) {
   } else {
     renderEmptyHomeCategories();
   }
+  // 首页上的新增 / 编辑 / 删除 / 排序后自动展开磁贴面板；设置中心内的修改等关闭抽屉后再由用户点击分类
+  if (!drawerOpen && navCategories.length) revealNavBody();
   if (editMode) {
     els.body.classList.add('is-editing');
     els.editBanner.hidden = false;
@@ -5229,9 +8508,116 @@ function afterNavMutation({ categoryId } = {}) {
   }
 }
 
-async function deleteLinkById(id) {
+/** 将可见项的新顺序映射回分类完整顺序（页内 / 筛选结果之外的站点位置保持不变）。 */
+function buildReorderedCategoryIds(categoryId, oldVisibleIds, newVisibleIds) {
+  const category = categoryList.find((item) => item.id === categoryId);
+  if (!category) return null;
+  const full = category.links.map((link) => link.id);
+  const slots = [];
+  oldVisibleIds.forEach((id) => {
+    const index = full.indexOf(id);
+    if (index >= 0) slots.push(index);
+  });
+  slots.sort((a, b) => a - b);
+  if (slots.length !== newVisibleIds.length || !slots.length) return null;
+  const next = full.slice();
+  slots.forEach((slot, index) => {
+    next[slot] = newVisibleIds[index];
+  });
+  return next;
+}
+
+/** 保存分类内站点新顺序并刷新首页与设置中心列表。 */
+async function commitCategoryOrder(categoryId, orderedIds) {
+  if (!categoryId || !Array.isArray(orderedIds) || !orderedIds.length) return false;
+  if (!navStore.order || typeof navStore.order !== 'object') navStore.order = {};
+  navStore.order[categoryId] = orderedIds.slice();
+  const saved = await persistNavStore();
+  if (!saved) {
+    afterNavMutation({ categoryId });
+    return false;
+  }
+  afterNavMutation({ categoryId });
+  return true;
+}
+
+const NAV_DELETE_CONFIRM_KEY = 'inewtab.navDeleteConfirmAt.v1';
+const NAV_DELETE_CONFIRM_WINDOW_MS = 5 * 60 * 1000;
+
+function readNavDeleteConfirmAt() {
+  try {
+    const raw = localStorage.getItem(NAV_DELETE_CONFIRM_KEY);
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  } catch (_) {
+    return navDeleteConfirmFallbackAt;
+  }
+}
+
+function writeNavDeleteConfirmAt(timestamp = Date.now()) {
+  navDeleteConfirmFallbackAt = timestamp;
+  try {
+    localStorage.setItem(NAV_DELETE_CONFIRM_KEY, String(timestamp));
+  } catch (_) {
+    /* 本地存储不可用时本次页面会话内仍按内存时间生效 */
+  }
+}
+
+/** 是否处于上次确认删除后的 5 分钟免确认窗口内。 */
+function hasRecentNavDeleteConfirm(now = Date.now()) {
+  const confirmedAt = readNavDeleteConfirmAt();
+  return confirmedAt > 0 && now >= confirmedAt && now - confirmedAt < NAV_DELETE_CONFIRM_WINDOW_MS;
+}
+
+function openNavDeleteConfirm(link) {
+  if (navDeleteConfirmOpen) return Promise.resolve(false);
+  if (!els.navDeleteConfirm || !els.navDeleteConfirmBackdrop) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    navDeleteConfirmOpen = true;
+    pendingNavDelete = {
+      id: link.id,
+      name: link.name,
+      resolve,
+      returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    };
+    if (els.navDeleteConfirmText) {
+      els.navDeleteConfirmText.textContent = `确定要删除网站「${link.name}」吗？`;
+    }
+    els.navDeleteConfirmBackdrop.hidden = false;
+    els.navDeleteConfirm.hidden = false;
+    document.body.classList.add('editor-open');
+    window.setTimeout(() => {
+      if (navDeleteConfirmOpen && els.navDeleteCancelBtn) els.navDeleteCancelBtn.focus({ preventScroll: true });
+    }, 40);
+  });
+}
+
+function closeNavDeleteConfirm(confirmed = false, { restoreFocus = true } = {}) {
+  if (!navDeleteConfirmOpen) return;
+  navDeleteConfirmOpen = false;
+  const pending = pendingNavDelete;
+  pendingNavDelete = null;
+  if (els.navDeleteConfirm) els.navDeleteConfirm.hidden = true;
+  if (els.navDeleteConfirmBackdrop) els.navDeleteConfirmBackdrop.hidden = true;
+  if (!isLinkEditorOpen() && !isImportConfirmOpen()) document.body.classList.remove('editor-open');
+  const target = pending ? pending.returnFocus : null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+  if (pending && typeof pending.resolve === 'function') pending.resolve(!!confirmed);
+}
+
+async function deleteLinkById(id, { skipConfirm = false } = {}) {
   const found = findLinkById(id);
   if (!found) return;
+  let confirmedNow = false;
+  // 仅首页编辑模式需要确认；确认删除后 5 分钟内再次删除直接执行
+  if (!skipConfirm && editMode && !hasRecentNavDeleteConfirm()) {
+    const confirmed = await openNavDeleteConfirm(found.link);
+    if (!confirmed) return;
+    if (!findLinkById(id)) return;
+    confirmedNow = true;
+  }
   const customIndex = navStore.custom.findIndex((item) => item.id === id);
   if (customIndex >= 0) {
     navStore.custom.splice(customIndex, 1);
@@ -5242,6 +8628,7 @@ async function deleteLinkById(id) {
   }
   const saved = await persistNavStore();
   if (!saved) return;
+  if (confirmedNow) writeNavDeleteConfirmAt();
   closeContextMenu();
   afterNavMutation({ categoryId: found.category.id });
   toast(`已删除「${found.link.name}」`);
@@ -5251,6 +8638,46 @@ async function deleteLinkById(id) {
 
 function isLinkEditorOpen() {
   return !els.linkEditor.hidden;
+}
+
+const EDITOR_ICON_URL_PLACEHOLDER = '图标地址（https://…）或粘贴 SVG 代码';
+const EDITOR_ICON_LOCAL_PLACEHOLDER = '当前为本地图标，可上传新图标、填入 https:// 地址或粘贴 SVG 代码替换';
+
+/** 把 data:image/svg+xml 图标解码回 SVG 代码，避免在图标地址输入框中展示 base64 长串。 */
+function svgDataUrlToCode(dataUrl) {
+  const value = String(dataUrl || '').trim();
+  const match = /^data:image\/svg\+xml((?:;[^,]*)?),(.*)$/is.exec(value);
+  if (!match) return '';
+  let text = '';
+  try {
+    if (/;base64/i.test(match[1])) {
+      const binary = atob(match[2].replace(/\s+/g, ''));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      text = new TextDecoder('utf-8').decode(bytes);
+    } else {
+      text = decodeURIComponent(match[2]);
+    }
+  } catch (_) {
+    return '';
+  }
+  return /<svg[\s>]/i.test(text) ? text.replace(/\s*\r?\n\s*/g, ' ').trim() : '';
+}
+
+/** 图标地址输入框的展示值：远程地址原样回显；本地 SVG 图标回显 SVG 代码；本地位图不回显 data: 长串。 */
+function editorIconSourceText(icon) {
+  const value = String(icon || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  if (/^data:image\/svg\+xml/i.test(value)) return svgDataUrlToCode(value);
+  return '';
+}
+
+/** 本地图标不回显 base64 时，用占位文案说明当前仍在使用本地图标。 */
+function syncEditorIconSourcePlaceholder() {
+  if (!els.linkIconUrlInput) return;
+  const isLocalDataIcon = /^data:image\//i.test(editorIcon) && !editorIconSourceText(editorIcon);
+  els.linkIconUrlInput.placeholder = isLocalDataIcon ? EDITOR_ICON_LOCAL_PLACEHOLDER : EDITOR_ICON_URL_PLACEHOLDER;
 }
 
 function refreshEditorIconPreview() {
@@ -5264,6 +8691,7 @@ function refreshEditorIconPreview() {
 function setEditorIcon(icon) {
   editorIcon = typeof icon === 'string' ? icon : '';
   refreshEditorIconPreview();
+  syncEditorIconSourcePlaceholder();
 }
 
 function updateEditorIconResetButton() {
@@ -5500,6 +8928,25 @@ async function handleEditorAutoFetch() {
   }
 }
 
+/** 为新建站点分配下一个数字 ID（在内置与自定义站点的最大数字 ID 基础上 +1）。 */
+function nextNumericLinkId() {
+  let max = 0;
+  const consider = (value) => {
+    const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+    if (!/^\d+$/.test(text)) return;
+    const num = Number(text);
+    if (Number.isFinite(num) && num > max) max = num;
+  };
+  NAV_CATEGORIES.forEach((category) => category.links.forEach((link) => consider(link.id)));
+  (navStore.custom || []).forEach((item) => consider(item.id));
+  Object.keys(navStore.overrides || {}).forEach(consider);
+  Object.values(navStore.order || {}).forEach((list) => {
+    if (Array.isArray(list)) list.forEach(consider);
+  });
+  (navStore.removed || []).forEach(consider);
+  return String(max + 1);
+}
+
 function openLinkEditor(linkId = null, { categoryId } = {}) {
   closeContextMenu();
   closeEngineMenu();
@@ -5530,7 +8977,7 @@ function openLinkEditor(linkId = null, { categoryId } = {}) {
     els.linkNameInput.value = found.link.name;
     els.linkDescInput.value = found.link.fullName !== found.link.name ? found.link.fullName : '';
     els.linkUrlInput.value = found.link.url;
-    els.linkIconUrlInput.value = /^(data:|https?:)/i.test(found.link.icon || '') ? found.link.icon : '';
+    els.linkIconUrlInput.value = editorIconSourceText(found.link.icon || '');
     els.linkDeleteBtn.hidden = false;
     els.linkAutoFetchBtn.hidden = false;
     setEditorIcon(found.link.icon || '');
@@ -5539,7 +8986,7 @@ function openLinkEditor(linkId = null, { categoryId } = {}) {
     els.linkEditorTitle.textContent = '添加网站';
     els.linkIconUrlInput.value = '';
     els.linkDeleteBtn.hidden = true;
-    els.linkAutoFetchBtn.hidden = true;
+    els.linkAutoFetchBtn.hidden = false;
     setEditorIcon('');
   }
   updateEditorIconResetButton();
@@ -5619,7 +9066,7 @@ async function handleSaveLinkEditor(event) {
         navStore.overrides[editorLinkId] = { name, fullName, url, icon: editorIcon, categoryId };
       }
     } else {
-      const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const id = nextNumericLinkId();
       navStore.custom.push({ id, categoryId, name, fullName, url, icon: editorIcon });
     }
     const saved = await persistNavStore();
@@ -5683,7 +9130,7 @@ async function handleEditorIconUrlApply() {
   } else {
     value = normalizeImageUrl(raw);
     if (!value || !(/^https?:\/\//i.test(value) || IMAGE_DATA_URL_RE.test(value))) {
-      els.linkEditorError.textContent = '仅支持 https:// 图片地址、data:image 图片数据或 SVG 代码';
+      els.linkEditorError.textContent = '仅支持 https:// 图片地址或 SVG 代码';
       return;
     }
   }
@@ -5691,6 +9138,8 @@ async function handleEditorIconUrlApply() {
   try {
     await testImageSource(value);
     setEditorIcon(value);
+    // 粘贴 SVG 代码或 data: 地址后统一回显为可读形式（SVG 代码 / 远程地址），不展示 data:...base64 长串
+    els.linkIconUrlInput.value = editorIconSourceText(value);
     updateEditorIconResetButton();
     toast(/^data:image\/svg\+xml/i.test(value) && /<svg[\s>]/i.test(raw) ? 'SVG 图标已应用，保存后生效' : '图标已应用，保存后生效');
   } catch (error) {
@@ -5777,7 +9226,7 @@ function renderNavAdminPanel() {
   if (!pageRows.length) {
     const emptyRow = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     cell.className = 'table-empty';
     cell.textContent = allRows.length ? '没有匹配的站点记录，试试更换关键词或分类' : '还没有站点，点击左上角「添加网站」创建';
     emptyRow.appendChild(cell);
@@ -5786,6 +9235,16 @@ function renderNavAdminPanel() {
     pageRows.forEach(({ link, category }, index) => {
       const row = document.createElement('tr');
       row.dataset.linkId = link.id;
+      row.dataset.categoryId = category.id;
+
+      const sortCell = document.createElement('td');
+      sortCell.className = 'cell-sort';
+      const dragHandle = makeEl('span', 'nav-drag-handle');
+      dragHandle.title = '拖动调整顺序';
+      dragHandle.setAttribute('aria-label', `拖动调整 ${link.name} 的顺序`);
+      dragHandle.innerHTML =
+        '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.7"></circle><circle cx="15" cy="6" r="1.7"></circle><circle cx="9" cy="12" r="1.7"></circle><circle cx="15" cy="12" r="1.7"></circle><circle cx="9" cy="18" r="1.7"></circle><circle cx="15" cy="18" r="1.7"></circle></svg>';
+      sortCell.appendChild(dragHandle);
 
       const idCell = makeEl('td', 'cell-id', link.id);
       idCell.title = link.id;
@@ -5831,7 +9290,7 @@ function renderNavAdminPanel() {
       deleteBtn.addEventListener('click', () => deleteLinkById(link.id));
       actionCell.append(editBtn, deleteBtn);
 
-      row.append(idCell, iconCell, categoryCell, nameCell, descCell, urlCell, statusCell, actionCell);
+      row.append(sortCell, idCell, iconCell, categoryCell, nameCell, descCell, urlCell, statusCell, actionCell);
       row.style.setProperty('--row-delay', `${Math.min(index, 12) * 18}ms`);
       frag.appendChild(row);
     });
@@ -5859,7 +9318,7 @@ async function handleNavReset() {
     toast('当前已经是默认导航');
     return;
   }
-  const confirmed = window.confirm('确定恢复默认导航吗？\n\n将清除所有新增、删除、改名、自定义图标以及分类管理的全部调整，恢复内置的 10 个分类 138 个站点。');
+  const confirmed = window.confirm('确定恢复默认导航吗？\n\n将清除所有新增、删除、改名、图标、站点排序以及分类管理的全部调整，恢复内置的 10 个分类 138 个站点。');
   if (!confirmed) return;
   const preserveCategoryId = currentHomeCategoryId();
   navStore = normalizeNavStore(null);
@@ -6329,7 +9788,7 @@ function closeCategoryUnlock({ restoreFocus = true } = {}) {
   els.catUnlockInput.value = '';
   els.catUnlockError.textContent = '';
   catUnlockPending = null;
-  if (restoreFocus) {
+  if (restoreFocus && currentCategory >= 0) {
     const tab = categoryTabNodes()[currentCategory];
     if (tab && typeof tab.focus === 'function') tab.focus({ preventScroll: true });
   }
@@ -6355,7 +9814,7 @@ async function handleCategoryUnlockSubmit(event) {
     const { index, id } = catUnlockPending;
     catUnlockedIds.add(id);
     closeCategoryUnlock({ restoreFocus: false });
-    selectCategory(index, { skipGuard: true });
+    selectCategory(index, { skipGuard: true, reveal: true });
   } finally {
     els.catUnlockSubmitBtn.disabled = false;
   }
@@ -6756,6 +10215,30 @@ function handleCopyrightEasterClick() {
 
 // Esc 依次关闭最上层自定义弹窗；返回 true 表示已处理
 function handleAppModalEscape() {
+  if (els.bingGalleryContextMenu && !els.bingGalleryContextMenu.hidden) {
+    hideBingGalleryContextMenu();
+    return true;
+  }
+  if (isTimerLapModalOpen()) {
+    closeTimerLapModal();
+    return true;
+  }
+  if (els.bingGalleryModal && !els.bingGalleryModal.hidden) {
+    closeBingGalleryModal();
+    return true;
+  }
+  if (els.customWallModal && !els.customWallModal.hidden) {
+    closeCustomWallModal();
+    return true;
+  }
+  if (navDeleteConfirmOpen) {
+    closeNavDeleteConfirm(false);
+    return true;
+  }
+  if (els.engineEditModal && !els.engineEditModal.hidden) {
+    closeEngineEditor();
+    return true;
+  }
   if (!els.catUnlockModal.hidden) {
     closeCategoryUnlock();
     return true;
@@ -6925,10 +10408,10 @@ function showContextMenu(x, y) {
   closeContextMenu();
   const items = [
     { label: '设置中心', icon: 'i-gear', action: () => openDrawer('nav') },
-    { label: '更换壁纸', icon: 'i-refresh', action: () => cycleWallpaper() },
+    { label: '背景设置', icon: 'i-refresh', action: () => openDrawer('appearance', { scrollTo: 'background' }) },
     { separator: true },
-    { label: editMode ? '退出编辑模式' : '编辑导航', icon: 'i-edit', action: () => (editMode ? exitEditMode() : enterEditMode()) },
-    { label: '添加网站', icon: 'i-plus', action: () => openLinkEditor(null) },
+    { label: editMode ? '退出编辑模式' : '编辑导航', icon: 'i-edit', keepNavOpen: true, action: () => (editMode ? exitEditMode() : enterEditMode()) },
+    { label: '添加网站', icon: 'i-plus', keepNavOpen: true, action: () => openLinkEditor(null) },
   ];
   const frag = document.createDocumentFragment();
   items.forEach((item) => {
@@ -6940,6 +10423,7 @@ function showContextMenu(x, y) {
     button.type = 'button';
     button.className = 'context-item';
     button.setAttribute('role', 'menuitem');
+    if (item.keepNavOpen) button.dataset.keepNavOpen = 'true';
     button.append(svgIcon(item.icon, 'ico context-ico'), makeEl('span', '', item.label));
     button.addEventListener('click', () => {
       closeContextMenu();
@@ -6967,7 +10451,7 @@ function cancelRightHold() {
 function handleContextMenu(event) {
   if (isEditableTarget(event.target)) return; // 输入框保留系统菜单，方便复制粘贴
   event.preventDefault();
-  if (drawerOpen || isLinkEditorOpen() || clockViewOpen || calendarViewOpen) return;
+  if (isBingGalleryOpen() || drawerOpen || isLinkEditorOpen() || clockViewOpen || calendarViewOpen) return;
   if (rightHoldFired) {
     rightHoldFired = false;
     cancelRightHold();
@@ -6990,7 +10474,7 @@ function handleContextMenu(event) {
 
 function onRightHoldStart(event) {
   if (!els.contextMenu.hidden && !els.contextMenu.contains(event.target)) closeContextMenu();
-  if (event.button !== 2 || drawerOpen || isLinkEditorOpen() || clockViewOpen || calendarViewOpen || isEditableTarget(event.target)) return;
+  if (event.button !== 2 || isBingGalleryOpen() || drawerOpen || isLinkEditorOpen() || clockViewOpen || calendarViewOpen || isEditableTarget(event.target)) return;
   cancelRightHold();
   rightHoldFired = false;
   rightHoldStart = { x: event.clientX, y: event.clientY };
@@ -7023,6 +10507,594 @@ function onRightHoldEnd(event) {
   }
 }
 
+/* ------------------------- 首页搜索框垂直位置（编辑模式拖动） ------------------------- */
+
+let searchDragState = null;
+let searchLastTapAt = 0;
+
+/** 限制搜索框垂直偏移：上不压顶栏、下不挡分类栏并保持至少一行磁贴空间。 */
+function clampSearchOffset(value) {
+  let num = Number(value);
+  if (!Number.isFinite(num)) num = 0;
+  let lo = SEARCH_OFFSET_MIN;
+  let hi = SEARCH_OFFSET_MAX;
+  if (els.stage && els.searchShell) {
+    const stageTop = parseFloat(window.getComputedStyle(els.stage).paddingTop) || 0;
+    lo = Math.max(SEARCH_OFFSET_MIN, Math.min(0, 64 - stageTop));
+    const tabs = els.categoryTabs ? els.categoryTabs.getBoundingClientRect() : null;
+    if (tabs && tabs.height) {
+      const shellH = els.searchShell.offsetHeight || 56;
+      const limit = tabs.top - shellH - stageTop - 90 - 140;
+      hi = Math.max(0, Math.min(SEARCH_OFFSET_MAX, Math.floor(limit)));
+    }
+  }
+  return Math.round(clamp(num, lo, Math.max(lo, hi)));
+}
+
+/** 把搜索框垂直偏移写入 CSS 变量（通过 margin-top 进入文档流，磁贴面板顶部仍距搜索框 90px）。 */
+function applySearchOffset({ persist = true } = {}) {
+  const value = clampSearchOffset(ui.searchOffset);
+  if (value !== ui.searchOffset) {
+    ui.searchOffset = value;
+    if (persist) persistUiSoon();
+  }
+  document.documentElement.style.setProperty('--search-offset', `${value}px`);
+}
+
+/** 搜索框位置变化后刷新磁贴网格布局（可用高度变化会改变自动行数）。 */
+function refreshHomeLayoutForSearchOffset() {
+  const layout = computeNavLayout();
+  if (layoutSignature(layout) !== appliedLayoutKey) {
+    buildPager();
+    renderGrid(false);
+  } else {
+    layoutGrid(layout);
+  }
+  syncEditBannerBottom();
+}
+
+function onSearchShellPointerDown(event) {
+  if (!editMode || event.button !== 0) return;
+  if (event.target instanceof Element && event.target.closest('.engine-menu, .suggest-panel')) return;
+  if (searchDragState) cancelSearchDrag({ restore: true });
+  searchDragState = {
+    pointerId: event.pointerId,
+    startY: event.clientY,
+    startOffset: ui.searchOffset,
+    moved: false,
+  };
+  els.searchShell.classList.add('is-dragging');
+  els.body.classList.add('is-search-dragging');
+  closeEngineMenu();
+  closeSuggestions();
+  try {
+    els.searchShell.setPointerCapture(event.pointerId);
+  } catch (_) {
+    /* 忽略不支持指针捕获的环境 */
+  }
+  event.preventDefault();
+}
+
+function onSearchShellPointerMove(event) {
+  const state = searchDragState;
+  if (!state || event.pointerId !== state.pointerId) return;
+  const delta = event.clientY - state.startY;
+  if (!state.moved && Math.abs(delta) < 3) return;
+  state.moved = true;
+  event.preventDefault();
+  ui.searchOffset = clampSearchOffset(state.startOffset + delta);
+  applySearchOffset({ persist: false });
+}
+
+function resetSearchOffset() {
+  if (!ui.searchOffset) return;
+  ui.searchOffset = 0;
+  applySearchOffset({ persist: false });
+  persistUiNow();
+  refreshHomeLayoutForSearchOffset();
+  toast('搜索框位置已复位');
+}
+
+function onSearchShellPointerUp(event) {
+  const state = searchDragState;
+  if (!state || event.pointerId !== state.pointerId) return;
+  searchDragState = null;
+  els.searchShell.classList.remove('is-dragging');
+  els.body.classList.remove('is-search-dragging');
+  try {
+    els.searchShell.releasePointerCapture(event.pointerId);
+  } catch (_) {
+    /* 指针捕获可能已自动释放 */
+  }
+  if (!state.moved) {
+    // 未拖动视为点击：300ms 内连续两次点击复位搜索框位置
+    const now = window.performance && typeof performance.now === 'function' ? performance.now() : Date.now();
+    if (now - searchLastTapAt <= 320) {
+      searchLastTapAt = 0;
+      resetSearchOffset();
+    } else {
+      searchLastTapAt = now;
+    }
+    return;
+  }
+  searchLastTapAt = 0;
+  ui.searchOffset = clampSearchOffset(ui.searchOffset);
+  applySearchOffset({ persist: false });
+  persistUiNow();
+  refreshHomeLayoutForSearchOffset();
+  toast(`搜索框位置已调整（${ui.searchOffset >= 0 ? '+' : ''}${ui.searchOffset}px）`);
+}
+
+function onSearchShellPointerCancel(event) {
+  const state = searchDragState;
+  if (!state || event.pointerId !== state.pointerId) return;
+  cancelSearchDrag({ restore: true });
+}
+
+/** 取消进行中的搜索框拖动（Esc 等场景可恢复到拖动前位置）。 */
+function cancelSearchDrag({ restore = true } = {}) {
+  const state = searchDragState;
+  if (!state) return;
+  searchDragState = null;
+  if (els.searchShell) els.searchShell.classList.remove('is-dragging');
+  if (els.body) els.body.classList.remove('is-search-dragging');
+  if (restore) {
+    ui.searchOffset = state.startOffset;
+    applySearchOffset({ persist: false });
+  }
+}
+
+function bindSearchOffsetEvents() {
+  if (!els.searchShell) return;
+  els.searchShell.addEventListener('pointerdown', onSearchShellPointerDown);
+  els.searchShell.addEventListener('pointermove', onSearchShellPointerMove);
+  els.searchShell.addEventListener('pointerup', onSearchShellPointerUp);
+  els.searchShell.addEventListener('pointercancel', onSearchShellPointerCancel);
+  // 编辑模式下搜索框仅作为拖动区域，不触发输入框聚焦 / 引擎按钮点击
+  els.searchShell.addEventListener(
+    'click',
+    (event) => {
+      if (!editMode) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !searchDragState) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelSearchDrag({ restore: true });
+    },
+    true,
+  );
+  window.addEventListener('blur', () => cancelSearchDrag({ restore: false }));
+}
+
+/* --------------------------- 拖拽排序（首页磁贴 + 网站管理列表） --------------------------- */
+
+function bindSortableEvents() {
+  if (els.siteGrid) {
+    els.siteGrid.addEventListener('pointerdown', onTilePointerDown);
+    els.siteGrid.addEventListener('dragstart', (event) => {
+      if (editMode || tileDragState) event.preventDefault();
+    });
+  }
+  window.addEventListener('pointermove', onSortPointerMove, { passive: false });
+  window.addEventListener('pointerup', onSortPointerUp);
+  window.addEventListener('pointercancel', onSortPointerCancel);
+  window.addEventListener('blur', cancelActiveSorts);
+  window.addEventListener('resize', cancelActiveSorts);
+  // 捕获阶段：拖拽中按 Esc 只取消拖拽，不退出编辑模式
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape') return;
+      if (tileDragState && tileDragState.dragging) {
+        event.preventDefault();
+        event.stopPropagation();
+        finishTileDrag(true);
+      } else if (tableDragState && tableDragState.dragging) {
+        event.preventDefault();
+        event.stopPropagation();
+        finishTableDrag(true);
+      }
+    },
+    true,
+  );
+  if (els.navTableBody) els.navTableBody.addEventListener('pointerdown', onTablePointerDown);
+}
+
+/* ---------- 首页磁贴：编辑模式下拖动排序 ---------- */
+
+function onTilePointerDown(event) {
+  suppressGridClick = false;
+  if (!editMode || tileDragState || tableDragState) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (event.target instanceof Element && event.target.closest('.tile-delete')) return;
+  const tile = event.target instanceof Element ? event.target.closest('#siteGrid .tile') : null;
+  if (!tile) return;
+  const category = navCategories[currentCategory] || navCategories[0];
+  if (!category) return;
+  const tiles = Array.from(els.siteGrid.querySelectorAll('.tile'));
+  if (tiles.length < 2) return;
+  tileDragState = {
+    pointerId: event.pointerId,
+    tile,
+    startX: event.clientX,
+    startY: event.clientY,
+    dragging: false,
+    ghost: null,
+    categoryId: category.id,
+    oldIds: tiles.map((node) => node.dataset.linkId),
+  };
+}
+
+function beginTileDrag(state, event) {
+  const tile = state.tile;
+  const rect = tile.getBoundingClientRect();
+  state.dragging = true;
+  const ghost = tile.cloneNode(true);
+  ghost.classList.remove('is-dragging');
+  ghost.classList.add('tile-drag-ghost');
+  ghost.removeAttribute('href');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  const tileSize = window.getComputedStyle(tile).getPropertyValue('--tile-size');
+  if (tileSize) ghost.style.setProperty('--tile-size', tileSize.trim());
+  ghost.style.transform = `translate(${event.clientX - state.startX}px, ${event.clientY - state.startY}px) scale(1.05)`;
+  document.body.appendChild(ghost);
+  state.ghost = ghost;
+  tile.classList.add('is-dragging');
+  document.body.classList.add('is-tile-dragging');
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+const SORT_FLIP_ID = 'sortFlip';
+const sortPulseTimers = new WeakMap();
+
+/** 取消尚未结束的换位 FLIP 动画，保证下一次测量基于最终布局位置。 */
+function cancelSortFlips(nodes) {
+  nodes.forEach((node) => {
+    if (typeof node.getAnimations !== 'function') return;
+    node.getAnimations().forEach((animation) => {
+      if (animation.id === SORT_FLIP_ID) animation.cancel();
+    });
+  });
+}
+
+function snapshotSortRects(nodes) {
+  const map = new Map();
+  nodes.forEach((node) => map.set(node, node.getBoundingClientRect()));
+  return map;
+}
+
+/** 换位 FLIP：按拖拽前的快照与插入后的位置差，让所有被挤动 / 换位的元素平滑滑到新位置。 */
+function animateSortFlip(nodes, beforeRects, onMoved) {
+  if (reducedMotion()) return;
+  nodes.forEach((node) => {
+    const before = beforeRects.get(node);
+    if (!before) return;
+    const after = node.getBoundingClientRect();
+    const dx = before.left - after.left;
+    const dy = before.top - after.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    if (typeof node.animate === 'function') {
+      node.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
+        { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', id: SORT_FLIP_ID },
+      );
+    }
+    if (typeof onMoved === 'function') onMoved(node);
+  });
+}
+
+/** 给换位 / 落位元素临时加动画类，到时自动移除。 */
+function pulseSwapClass(node, className = 'is-swapping', duration = 400) {
+  if (!node || reducedMotion()) return;
+  node.classList.remove(className);
+  void node.offsetWidth; // 让重复触发的 CSS 动画从头播放
+  node.classList.add(className);
+  const prev = sortPulseTimers.get(node);
+  if (prev) window.clearTimeout(prev);
+  sortPulseTimers.set(
+    node,
+    window.setTimeout(() => {
+      node.classList.remove(className);
+      sortPulseTimers.delete(node);
+    }, duration),
+  );
+}
+
+/** 网站管理列表行换位 / 落位时的高亮波纹与轻微弹跳（WAAPI，避开 tr 自带的入场动画）。 */
+function flashNavRow(node, kind = 'swap') {
+  if (!node || reducedMotion() || typeof node.animate !== 'function') return;
+  node.getAnimations().forEach((animation) => {
+    if (animation.id === 'rowFlash' || animation.id === 'rowDropBounce') animation.cancel();
+  });
+  const drop = kind === 'drop';
+  node.animate(
+    [
+      { backgroundColor: `rgba(58, 134, 255, ${drop ? 0.34 : 0.2})` },
+      { backgroundColor: 'rgba(58, 134, 255, 0.09)', offset: 0.55 },
+      { backgroundColor: 'rgba(58, 134, 255, 0)' },
+    ],
+    { duration: drop ? 520 : 380, easing: 'ease-out', id: 'rowFlash' },
+  );
+  if (drop) {
+    node.animate(
+      [
+        { transform: 'translateY(0px) scale(1)' },
+        { transform: 'translateY(-3px) scale(1.006)', offset: 0.35 },
+        { transform: 'translateY(0px) scale(1)' },
+      ],
+      { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', id: 'rowDropBounce' },
+    );
+  }
+}
+
+function pulseTileLanding(linkId) {
+  if (!els.siteGrid || !linkId) return;
+  const tile = Array.from(els.siteGrid.querySelectorAll('.tile')).find((node) => node.dataset.linkId === linkId);
+  if (tile) pulseSwapClass(tile, 'is-dropped', 560);
+}
+
+function pulseEngineRowDrop(engineId) {
+  if (!els.engineManageList || !engineId) return;
+  const row = Array.from(els.engineManageList.querySelectorAll('.engine-manage-row')).find(
+    (node) => node.dataset.engineId === engineId,
+  );
+  if (row) pulseSwapClass(row, 'is-dropped', 560);
+}
+
+function pulseNavRowDrop(linkId) {
+  if (!els.navTableBody || !linkId) return;
+  const row = Array.from(els.navTableBody.querySelectorAll('tr[data-link-id]')).find(
+    (node) => node.dataset.linkId === linkId,
+  );
+  if (row) flashNavRow(row, 'drop');
+}
+
+/** 根据指针位置把被拖磁贴插入网格中的对应行 / 列（按最近行 + 行内水平中线确定插入点）。 */
+function reorderTileAtPoint(state, px, py) {
+  const tile = state.tile;
+  const allTiles = Array.from(els.siteGrid.querySelectorAll('.tile'));
+  const items = allTiles.filter((node) => node !== tile);
+  if (!items.length) return;
+  cancelSortFlips(allTiles);
+  const beforeRects = snapshotSortRects(allTiles);
+  const rows = [];
+  items.forEach((node) => {
+    const rect = node.getBoundingClientRect();
+    let row = rows.find((item) => Math.abs(item.top - rect.top) < 8);
+    if (!row) {
+      row = { top: rect.top, items: [] };
+      rows.push(row);
+    }
+    row.items.push({ node, rect });
+  });
+  rows.sort((a, b) => a.top - b.top);
+  rows.forEach((row) => row.items.sort((a, b) => a.rect.left - b.rect.left));
+  let bestRow = rows[0];
+  let bestDist = Infinity;
+  rows.forEach((row) => {
+    const sample = row.items[0].rect;
+    const dist = Math.abs(py - (sample.top + sample.height / 2));
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestRow = row;
+    }
+  });
+  let beforeNode = null;
+  for (const item of bestRow.items) {
+    const cx = item.rect.left + item.rect.width / 2;
+    if (px < cx) {
+      beforeNode = item.node;
+      break;
+    }
+  }
+  let changed = false;
+  if (beforeNode) {
+    if (tile.nextElementSibling !== beforeNode) {
+      els.siteGrid.insertBefore(tile, beforeNode);
+      changed = true;
+    }
+  } else {
+    const last = bestRow.items[bestRow.items.length - 1].node;
+    if (last.nextElementSibling !== tile) {
+      els.siteGrid.insertBefore(tile, last.nextElementSibling);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  animateSortFlip(allTiles, beforeRects, (node) => pulseSwapClass(node, 'is-swapping', 400));
+  pulseSwapClass(tile, 'is-swapping', 400);
+}
+
+function finishTileDrag(cancelled) {
+  const state = tileDragState;
+  tileDragState = null;
+  if (!state || !state.dragging) return;
+  const linkId = state.tile.dataset.linkId || '';
+  if (state.ghost) state.ghost.remove();
+  state.tile.classList.remove('is-dragging');
+  document.body.classList.remove('is-tile-dragging');
+  suppressGridClick = true;
+  window.setTimeout(() => {
+    suppressGridClick = false;
+  }, 350);
+  if (cancelled) {
+    renderGrid(false);
+    return;
+  }
+  const newIds = Array.from(els.siteGrid.querySelectorAll('.tile')).map((node) => node.dataset.linkId);
+  if (state.oldIds.join('|') === newIds.join('|')) {
+    pulseTileLanding(linkId);
+    return;
+  }
+  const ordered = buildReorderedCategoryIds(state.categoryId, state.oldIds, newIds);
+  if (!ordered) {
+    renderGrid(false);
+    return;
+  }
+  commitCategoryOrder(state.categoryId, ordered).then((saved) => {
+    if (saved) pulseTileLanding(linkId);
+  });
+}
+
+/* ---------- 设置中心 · 网站管理：拖动行首手柄调整顺序 ---------- */
+
+function onTablePointerDown(event) {
+  if (tableDragState || tileDragState) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  const handle = event.target instanceof Element ? event.target.closest('.nav-drag-handle') : null;
+  if (!handle || !els.navTableBody) return;
+  const row = handle.closest('tr[data-link-id]');
+  if (!row || !els.navTableBody.contains(row)) return;
+  const categoryId = row.dataset.categoryId || '';
+  const rows = Array.from(els.navTableBody.querySelectorAll('tr[data-link-id]')).filter(
+    (item) => (item.dataset.categoryId || '') === categoryId,
+  );
+  if (rows.length < 2) return;
+  event.preventDefault();
+  tableDragState = {
+    pointerId: event.pointerId,
+    row,
+    startY: event.clientY,
+    dragging: false,
+    categoryId,
+    oldIds: rows.map((item) => item.dataset.linkId),
+  };
+}
+
+function reorderTableRowAtPoint(state, py) {
+  const allRows = Array.from(els.navTableBody.querySelectorAll('tr[data-link-id]'));
+  const rows = allRows.filter(
+    (item) => item !== state.row && item.dataset.categoryId === state.categoryId,
+  );
+  if (!rows.length) return;
+  cancelSortFlips(allRows);
+  const beforeRects = snapshotSortRects(allRows);
+  let target = null;
+  let best = Infinity;
+  rows.forEach((item) => {
+    const rect = item.getBoundingClientRect();
+    const dist = Math.abs(py - (rect.top + rect.height / 2));
+    if (dist < best) {
+      best = dist;
+      target = item;
+    }
+  });
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  const after = py > rect.top + rect.height / 2;
+  let changed = false;
+  if (after) {
+    if (state.row.previousElementSibling !== target) {
+      target.after(state.row);
+      changed = true;
+    }
+  } else if (target.previousElementSibling !== state.row) {
+    target.before(state.row);
+    changed = true;
+  }
+  if (!changed) return;
+  animateSortFlip(allRows, beforeRects, (node) => flashNavRow(node, 'swap'));
+  flashNavRow(state.row, 'swap');
+}
+
+function finishTableDrag(cancelled) {
+  const state = tableDragState;
+  tableDragState = null;
+  if (!state || !state.dragging) return;
+  const linkId = state.row.dataset.linkId || '';
+  state.row.classList.remove('is-dragging');
+  document.body.classList.remove('is-row-dragging');
+  if (cancelled) {
+    renderNavAdminPanel();
+    return;
+  }
+  const newIds = Array.from(els.navTableBody.querySelectorAll('tr[data-link-id]'))
+    .filter((item) => item.dataset.categoryId === state.categoryId)
+    .map((item) => item.dataset.linkId);
+  if (state.oldIds.join('|') === newIds.join('|')) {
+    flashNavRow(state.row, 'drop');
+    return;
+  }
+  const ordered = buildReorderedCategoryIds(state.categoryId, state.oldIds, newIds);
+  if (!ordered) {
+    renderNavAdminPanel();
+    return;
+  }
+  commitCategoryOrder(state.categoryId, ordered).then((saved) => {
+    if (saved) pulseNavRowDrop(linkId);
+  });
+  toast('已调整站点顺序');
+}
+
+/* ---------- 通用指针事件分发 ---------- */
+
+function onSortPointerMove(event) {
+  if (tileDragState && event.pointerId === tileDragState.pointerId) {
+    const state = tileDragState;
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    if (!state.dragging) {
+      if (Math.hypot(dx, dy) < 6) return;
+      if (!editMode || !state.tile.isConnected) {
+        tileDragState = null;
+        return;
+      }
+      beginTileDrag(state, event);
+    }
+    event.preventDefault();
+    if (state.ghost) state.ghost.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
+    reorderTileAtPoint(state, event.clientX, event.clientY);
+    return;
+  }
+  if (tableDragState && event.pointerId === tableDragState.pointerId) {
+    const state = tableDragState;
+    if (!state.dragging) {
+      if (Math.abs(event.clientY - state.startY) < 4) return;
+      if (!state.row.isConnected) {
+        tableDragState = null;
+        return;
+      }
+      state.dragging = true;
+      state.row.classList.add('is-dragging');
+      document.body.classList.add('is-row-dragging');
+    }
+    event.preventDefault();
+    reorderTableRowAtPoint(state, event.clientY);
+  }
+}
+
+function onSortPointerUp(event) {
+  if (tileDragState && event.pointerId === tileDragState.pointerId) finishTileDrag(false);
+  if (tableDragState && event.pointerId === tableDragState.pointerId) finishTableDrag(false);
+}
+
+function onSortPointerCancel(event) {
+  if (tileDragState && event.pointerId === tileDragState.pointerId) finishTileDrag(true);
+  if (tableDragState && event.pointerId === tableDragState.pointerId) finishTableDrag(true);
+}
+
+function cancelActiveSorts() {
+  if (tileDragState) {
+    if (tileDragState.dragging) finishTileDrag(true);
+    else tileDragState = null;
+  }
+  if (tableDragState) {
+    if (tableDragState.dragging) finishTableDrag(true);
+    else tableDragState = null;
+  }
+}
+
 function enterEditMode() {
   if (drawerOpen) return;
   if (editMode) return;
@@ -7030,12 +11102,16 @@ function enterEditMode() {
   closeEngineMenu();
   closeSuggestions();
   editMode = true;
+  syncEditBannerBottom();
   els.body.classList.add('is-editing');
   els.editBanner.hidden = false;
+  revealNavBody();
 }
 
 function exitEditMode({ silent = false } = {}) {
   if (!editMode) return;
+  cancelSearchDrag({ restore: false });
+  closeNavDeleteConfirm(false, { restoreFocus: false });
   editMode = false;
   els.body.classList.remove('is-editing');
   els.editBanner.hidden = true;
@@ -7043,6 +11119,11 @@ function exitEditMode({ silent = false } = {}) {
 }
 
 function onGridClick(event) {
+  if (suppressGridClick) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
   const tile = event.target instanceof Element ? event.target.closest('#siteGrid .tile') : null;
   if (!tile) return;
   const linkId = tile.dataset.linkId;
@@ -7070,7 +11151,7 @@ function onDocumentClickExitEdit(event) {
   // 分页圆点点击后会重建分页按钮，原目标从文档移除，此时不应视为“点击空白处”
   if (!target.isConnected) return;
   const interactive = target.closest(
-    '#siteGrid .tile, #editBanner, #contextMenu, .pager, .category-tabs, .page-arrow, #searchShell, .admin, .drawer-backdrop, #linkEditor, .modal-backdrop, .toast',
+    '#siteGrid .tile, #editBanner, #contextMenu, .pager, .category-tabs, #searchShell, .admin, .drawer-backdrop, #linkEditor, #navDeleteConfirm, .modal-backdrop, .toast',
   );
   if (interactive) return;
   exitEditMode();
@@ -7080,6 +11161,83 @@ function onDocumentClickExitEdit(event) {
 
 const CLOCK_PREF_KEY = 'inewtab.clockPrefs.v1';
 const WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+// 计时器快捷键：开始（默认 Space）/ 分段（默认 Enter）/ 结束（默认 Del）
+const TIMER_KEY_ACTIONS = ['start', 'lap', 'end'];
+const TIMER_KEY_DEFAULTS = Object.freeze({ start: 'Space', lap: 'Enter', end: 'Delete' });
+const TIMER_KEY_ACTION_LABELS = { start: '开始', lap: '分段', end: '结束' };
+const TIMER_KEY_IGNORED = new Set([
+  'Escape', 'Esc', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'OS', 'AltGraph', 'Dead', 'Process', 'Unidentified',
+]);
+
+/** 把保存的按键值规范化为内部标识（Space / Enter / Delete / KeyA / Digit1…）。 */
+function normalizeClockTimerBinding(raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (!value) return '';
+  if (value === ' ' || value === 'Space' || value === 'Spacebar') return 'Space';
+  if (value === 'Enter' || value === 'NumpadEnter') return 'Enter';
+  if (value === 'Delete' || value === 'Del' || value === 'Backspace') return 'Delete';
+  if (TIMER_KEY_IGNORED.has(value)) return '';
+  return value.slice(0, 32);
+}
+
+function normalizeClockTimerKeys(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const keys = {};
+  const used = new Set();
+  TIMER_KEY_ACTIONS.forEach((action) => {
+    const value = normalizeClockTimerBinding(source[action]);
+    if (value && !used.has(value)) {
+      keys[action] = value;
+      used.add(value);
+    }
+  });
+  TIMER_KEY_ACTIONS.forEach((action) => {
+    if (keys[action]) return;
+    let fallback = TIMER_KEY_DEFAULTS[action];
+    if (used.has(fallback)) {
+      fallback = TIMER_KEY_ACTIONS.map((a) => TIMER_KEY_DEFAULTS[a]).find((v) => !used.has(v)) || fallback;
+    }
+    keys[action] = fallback;
+    used.add(fallback);
+  });
+  return keys;
+}
+
+/** 从键盘事件提取可绑定标识；修饰键组合 / Esc / Tab 等返回空字符串。 */
+function timerBindingFromEvent(event) {
+  if (!event) return '';
+  const key = typeof event.key === 'string' ? event.key : '';
+  const code = typeof event.code === 'string' ? event.code : '';
+  if (event.ctrlKey || event.metaKey || event.altKey) return '';
+  if (code === 'Space' || key === ' ' || key === 'Spacebar') return 'Space';
+  if (code === 'Enter' || code === 'NumpadEnter' || key === 'Enter') return 'Enter';
+  if (code === 'Delete' || code === 'Backspace' || key === 'Delete' || key === 'Backspace') return 'Delete';
+  if (!key && !code) return '';
+  if (TIMER_KEY_IGNORED.has(key)) return '';
+  if (code) return code;
+  if (key.length === 1) {
+    if (/[a-z]/i.test(key)) return `Key${key.toUpperCase()}`;
+    if (/[0-9]/.test(key)) return `Digit${key}`;
+  }
+  return '';
+}
+
+function formatTimerKeyLabel(binding) {
+  const value = String(binding || '');
+  if (value === 'Space') return 'Space';
+  if (value === 'Enter') return 'Enter';
+  if (value === 'Delete') return 'Del';
+  const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  if (arrows[value]) return arrows[value];
+  let match = /^Key([A-Z])$/.exec(value);
+  if (match) return match[1];
+  match = /^Digit(\d)$/.exec(value);
+  if (match) return match[1];
+  match = /^Numpad(.+)$/.exec(value);
+  if (match) return `Num ${match[1]}`;
+  return value || '—';
+}
 // 表盘仅保留“翻页 / 表盘”两种；背景固定黑色，不含配色、造型选项
 const CLOCK_STYLES = [
   { id: 'flip', label: '翻页' },
@@ -7094,6 +11252,8 @@ let calendarViewMonth = new Date().getMonth();
 let calendarSelectedKey = '';
 let calendarJumpOpen = false;
 let calendarJumpMode = 'solar'; // 'solar' 阳历 | 'lunar' 农历
+// 切月翻页动画运行状态（同一时间仅保留一层翻页遮罩）
+let calendarTurnState = null;
 let immersionClosing = false;
 let immersionSession = 0;
 let immersionOpenTimer = 0;
@@ -7106,13 +11266,17 @@ let clockFullscreenIgnoreExit = false;
 let clockViewMode = 'time'; // 'time' 时间显示 | 'timer' 计时器（仅页面会话内保持）
 
 function loadClockPrefs() {
-  const defaults = { style: 'flip' };
+  const defaults = { style: 'flip', defaultView: 'time', timerKeys: normalizeClockTimerKeys(null) };
   try {
     const raw = JSON.parse(localStorage.getItem(CLOCK_PREF_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return defaults;
     return {
       // 旧版曾保存数字 / 数码 / 海报等样式，加载时统一回退到「翻页」
       style: CLOCK_STYLES.some((item) => item.id === raw.style) ? raw.style : defaults.style,
+      // 点击首页时间后默认打开的全屏页面：'time' 翻页时钟 | 'timer' 计时器
+      defaultView: raw.defaultView === 'timer' ? 'timer' : 'time',
+      // 计时器快捷键：开始 / 分段 / 结束
+      timerKeys: normalizeClockTimerKeys(raw.timerKeys),
     };
   } catch (_) {
     return defaults;
@@ -7127,6 +11291,93 @@ function saveClockPrefs() {
   } catch (_) {
     /* 本地存储不可用时仅本次生效 */
   }
+}
+
+/** 设置「页面工具 - 时钟」的默认打开页面：翻页时钟 / 计时器。 */
+function setClockDefaultView(raw) {
+  const next = raw === 'timer' ? 'timer' : 'time';
+  if (clockPrefs.defaultView === next) return;
+  clockPrefs.defaultView = next;
+  saveClockPrefs();
+}
+
+let timerKeyCaptureAction = '';
+
+function timerKeyButtonFor(action) {
+  if (action === 'start') return els.timerKeyStartBtn;
+  if (action === 'lap') return els.timerKeyLapBtn;
+  if (action === 'end') return els.timerKeyEndBtn;
+  return null;
+}
+
+function renderClockTimerKeyUi() {
+  TIMER_KEY_ACTIONS.forEach((action) => {
+    const btn = timerKeyButtonFor(action);
+    if (!btn) return;
+    const capturing = timerKeyCaptureAction === action;
+    const binding = clockPrefs.timerKeys[action];
+    const label = formatTimerKeyLabel(binding);
+    const actionLabel = TIMER_KEY_ACTION_LABELS[action];
+    btn.textContent = capturing ? '请按新按键…' : label;
+    btn.classList.toggle('is-capturing', capturing);
+    btn.setAttribute('aria-pressed', String(capturing));
+    btn.title = capturing
+      ? '按下新按键完成绑定，按 Esc 取消'
+      : `当前按键：${label}，点击后按下新按键重新绑定`;
+    btn.setAttribute('aria-label', capturing
+      ? `${actionLabel}快捷键，正在等待按下新按键，按 Esc 取消`
+      : `${actionLabel}快捷键，当前 ${label}，点击后按下新按键重新绑定`);
+  });
+}
+
+function stopClockTimerKeyCapture() {
+  if (!timerKeyCaptureAction) return;
+  timerKeyCaptureAction = '';
+  renderClockTimerKeyUi();
+}
+
+function beginClockTimerKeyCapture(action) {
+  if (!TIMER_KEY_ACTIONS.includes(action)) return;
+  timerKeyCaptureAction = timerKeyCaptureAction === action ? '' : action;
+  renderClockTimerKeyUi();
+  if (timerKeyCaptureAction) {
+    const btn = timerKeyButtonFor(action);
+    if (btn) btn.focus({ preventScroll: true });
+  }
+}
+
+function setClockTimerKey(action, rawBinding) {
+  if (!Object.prototype.hasOwnProperty.call(TIMER_KEY_DEFAULTS, action)) return;
+  const binding = normalizeClockTimerBinding(rawBinding);
+  if (!binding) {
+    renderClockTimerKeyUi();
+    return;
+  }
+  const keys = clockPrefs.timerKeys;
+  const previous = keys[action];
+  if (previous === binding) {
+    renderClockTimerKeyUi();
+    return;
+  }
+  const conflict = TIMER_KEY_ACTIONS.find((other) => other !== action && keys[other] === binding);
+  if (conflict) keys[conflict] = previous;
+  keys[action] = binding;
+  saveClockPrefs();
+  renderClockTimerKeyUi();
+  if (clockViewOpen) setEscHints(escArmed);
+  const label = formatTimerKeyLabel(binding);
+  toast(conflict
+    ? `已绑定 ${TIMER_KEY_ACTION_LABELS[action]}：${label}（与「${TIMER_KEY_ACTION_LABELS[conflict]}」互换）`
+    : `已绑定 ${TIMER_KEY_ACTION_LABELS[action]}：${label}`);
+}
+
+function resetClockTimerKeys() {
+  timerKeyCaptureAction = '';
+  clockPrefs.timerKeys = normalizeClockTimerKeys(null);
+  saveClockPrefs();
+  renderClockTimerKeyUi();
+  if (clockViewOpen) setEscHints(escArmed);
+  toast('已恢复默认计时器快捷键');
 }
 
 function applyClockPrefs({ force = false } = {}) {
@@ -7148,7 +11399,7 @@ function applyClockPrefs({ force = false } = {}) {
 
 const FLIP_DURATION_MS = 430; // 略大于 CSS 动画 0.42s，用于动画结束后的收尾
 const flipCardStates = new WeakMap();
-const flipCards = { clock: {}, timer: {} };
+const flipCards = { clock: {} };
 let flipCardsReady = false;
 
 function prepareFlipCard(card) {
@@ -7190,9 +11441,7 @@ function prepareFlipCards() {
   flipCardsReady = true;
   ['hours', 'minutes', 'seconds'].forEach((unit) => {
     flipCards.clock[unit] = els.clockView ? els.clockView.querySelector(`.flip-clock .flip-card[data-unit="${unit}"]`) : null;
-    flipCards.timer[unit] = els.timerClock ? els.timerClock.querySelector(`.flip-card[data-unit="timer-${unit}"]`) : null;
     prepareFlipCard(flipCards.clock[unit]);
-    prepareFlipCard(flipCards.timer[unit]);
   });
 }
 
@@ -7293,10 +11542,11 @@ function setClockViewMode(mode) {
   if (isClockFullscreen()) return;
   const next = mode === 'timer' ? 'timer' : 'time';
   if (clockViewMode === next) return;
+  timerResetHold.cancel();
   clockViewMode = next;
   updateClockModeUi();
   if (next === 'timer') {
-    renderTimerDigits({ animate: false });
+    renderTimerDigits();
     renderTimerControls();
   } else {
     // 切回时间显示：直接对齐当前时间，不触发翻页动画
@@ -7316,6 +11566,10 @@ const timerState = {
   durationSec: TIMER_DEFAULT_DOWN_SEC,
 };
 let timerLoop = null;
+const timerLaps = []; // 正计时分段：[{ durationMs, note }]
+let timerLapBaseMs = 0; // 上一次分段（或开始）时的计时值
+let timerLapModalReturnFocus = null;
+let timerLapModalAnchor = null; // 全屏时把分段弹窗临时移入 #clockView，记录原位置注释锚点
 
 function readTimerInputs({ normalize = false } = {}) {
   const specs = [
@@ -7351,23 +11605,44 @@ function elapsedTimerMs(now = Date.now()) {
   return timerState.elapsedMs;
 }
 
-function currentTimerSeconds() {
+const timerDigitCache = { hh: '', mm: '', ss: '', ms: '' };
+
+/** 计时器数字按毫秒精度拆分：正计时取已过时间，倒计时取剩余时间。 */
+function timerDisplayParts() {
   const elapsed = elapsedTimerMs();
-  if (timerState.mode === 'up') return Math.min(TIMER_MAX_SEC, Math.floor(elapsed / 1000));
-  return Math.ceil(Math.max(0, timerState.durationSec * 1000 - elapsed) / 1000);
+  const isDown = timerState.mode === 'down';
+  let totalMs;
+  if (isDown) {
+    totalMs = Math.max(0, timerState.durationSec * 1000 - elapsed);
+  } else {
+    const maxMs = TIMER_MAX_SEC * 1000 + 999;
+    totalMs = Math.max(0, Math.min(maxMs, elapsed));
+  }
+  let totalSec = Math.floor(totalMs / 1000);
+  if (!isDown) totalSec = Math.min(TIMER_MAX_SEC, totalSec);
+  const ms = Math.max(0, Math.min(999, Math.floor(totalMs % 1000)));
+  return {
+    hh: pad2(Math.min(99, Math.floor(totalSec / 3600))),
+    mm: pad2(Math.floor((totalSec % 3600) / 60)),
+    ss: pad2(totalSec % 60),
+    ms: String(ms).padStart(3, '0'),
+  };
 }
 
-function renderTimerDigits({ animate = true } = {}) {
-  prepareFlipCards();
-  const total = currentTimerSeconds();
-  const hh = pad2(Math.min(99, Math.floor(total / 3600)));
-  const mm = pad2(Math.floor((total % 3600) / 60));
-  const ss = pad2(total % 60);
-  const visible = clockViewOpen && clockViewMode === 'timer';
-  const opts = { animate: animate && visible };
-  setFlipCardValue(flipCards.timer.hours, hh, opts);
-  setFlipCardValue(flipCards.timer.minutes, mm, opts);
-  setFlipCardValue(flipCards.timer.seconds, ss, opts);
+function setTimerDigit(node, key, value) {
+  if (!node || timerDigitCache[key] === value) return;
+  timerDigitCache[key] = value;
+  node.textContent = value;
+}
+
+/** 更新全屏计时器数字（时:分:秒 + 秒右下角毫秒），仅按需写入变化的文本节点。 */
+function renderTimerDigits() {
+  if (!els.timerDigital) return;
+  const { hh, mm, ss, ms } = timerDisplayParts();
+  setTimerDigit(els.timerHoursNum, 'hh', hh);
+  setTimerDigit(els.timerMinutesNum, 'mm', mm);
+  setTimerDigit(els.timerSecondsNum, 'ss', ss);
+  setTimerDigit(els.timerMsNum, 'ms', ms);
 }
 
 function timerStatusText() {
@@ -7378,13 +11653,25 @@ function timerStatusText() {
     case 'paused':
       return isDown ? '倒计时 · 已暂停' : '正计时 · 已暂停';
     case 'finished':
-      return '倒计时 · 时间到';
+      return isDown ? '倒计时 · 时间到' : '正计时 · 已结束';
     default:
       return isDown ? '倒计时 · 待开始' : '正计时 · 未开始';
   }
 }
 
+/** 首页左上角时间右上角的红色小圆点：仅计时进行中显示。 */
+function syncHomeTimerIndicator() {
+  const active = timerState.status === 'running';
+  if (els.clockTime) {
+    els.clockTime.classList.toggle('is-timer-running', active);
+    const label = active ? '计时进行中，点击进入计时器' : '打开全屏时钟';
+    if (els.clockTime.getAttribute('aria-label') !== label) els.clockTime.setAttribute('aria-label', label);
+  }
+  if (els.clockTimerDot) els.clockTimerDot.hidden = !active;
+}
+
 function renderTimerControls() {
+  syncHomeTimerIndicator();
   if (!els.timerClock) return;
   const isDown = timerState.mode === 'down';
   const running = timerState.status === 'running';
@@ -7399,8 +11686,12 @@ function renderTimerControls() {
     els.timerDownBtn.classList.toggle('is-active', isDown);
     els.timerDownBtn.setAttribute('aria-selected', String(isDown));
   }
+  const timerKeys = clockPrefs.timerKeys;
+  const startKeyLabel = formatTimerKeyLabel(timerKeys.start);
+  const lapKeyLabel = formatTimerKeyLabel(timerKeys.lap);
+  const endKeyLabel = formatTimerKeyLabel(timerKeys.end);
   if (els.timerStartBtn) {
-    const labels = { idle: '开始', running: '暂停', paused: '继续', finished: '重新开始' };
+    const labels = { idle: '开始', running: '暂停', paused: '继续', finished: '开始' };
     const label = labels[timerState.status] || '开始';
     if (els.timerStartLabel) els.timerStartLabel.textContent = label;
     const paused = timerState.status === 'paused';
@@ -7409,14 +11700,41 @@ function renderTimerControls() {
     els.timerStartBtn.classList.toggle('is-primary', !running && !paused);
     els.timerStartBtn.classList.toggle('is-paused', paused);
     const titles = {
-      idle: blocked ? '请先选择或输入大于 0 秒的倒计时时长' : '点击开始计时',
-      running: '长按 1 秒暂停（或长按空格）',
-      paused: '点击一下继续计时',
-      finished: '点击重新开始',
+      idle: blocked ? '请先选择或输入大于 0 秒的倒计时时长' : `点击开始计时（或按 ${startKeyLabel}）`,
+      running: `点击暂停（或按 ${startKeyLabel}）`,
+      paused: `点击继续计时（或按 ${startKeyLabel}）`,
+      finished: `点击重新开始计时（或按 ${startKeyLabel}）`,
     };
     const title = titles[timerState.status] || '';
     els.timerStartBtn.title = title;
     els.timerStartBtn.setAttribute('aria-label', title || label);
+  }
+  if (els.timerLapBtn) {
+    els.timerLapBtn.hidden = isDown;
+    const canLap = !isDown && timerState.status === 'running';
+    els.timerLapBtn.disabled = !canLap;
+    els.timerLapBtn.title = canLap
+      ? `记录当前分段用时（或按 ${lapKeyLabel}）`
+      : timerState.status === 'paused'
+        ? '计时已暂停，继续计时后才可记录分段'
+        : '开始计时后可记录分段';
+  }
+  if (els.timerResetLabel) els.timerResetLabel.textContent = isDown ? '重置' : '结束';
+  if (els.timerResetBtn) {
+    const resetHint = `长按 1 秒重置计时器（或长按 ${endKeyLabel} 键）`;
+    if (isDown) {
+      els.timerResetBtn.disabled = false;
+      els.timerResetBtn.classList.remove('is-end-btn');
+      els.timerResetBtn.title = resetHint;
+      els.timerResetBtn.setAttribute('aria-label', resetHint);
+    } else {
+      const canEnd = timerState.status === 'running' || timerState.status === 'paused';
+      const endHint = `长按 1 秒结束计时并记录最后一段（或长按 ${endKeyLabel} 键）`;
+      els.timerResetBtn.disabled = !canEnd;
+      els.timerResetBtn.classList.add('is-end-btn');
+      els.timerResetBtn.title = canEnd ? endHint : '结束计时';
+      els.timerResetBtn.setAttribute('aria-label', canEnd ? endHint : '结束计时');
+    }
   }
   [els.timerPresetSelect, els.timerHoursInput, els.timerMinutesInput, els.timerSecondsInput].forEach((node) => {
     if (node) node.disabled = running;
@@ -7428,14 +11746,20 @@ function renderTimerControls() {
 
 function stopTimerLoop() {
   if (timerLoop) {
-    window.clearInterval(timerLoop);
-    timerLoop = null;
+    window.cancelAnimationFrame(timerLoop);
+    timerLoop = 0;
   }
 }
 
 function startTimerLoop() {
   stopTimerLoop();
-  timerLoop = window.setInterval(tickTimerState, 200);
+  const frame = () => {
+    timerLoop = 0;
+    if (timerState.status !== 'running') return;
+    tickTimerState();
+    if (timerState.status === 'running') timerLoop = window.requestAnimationFrame(frame);
+  };
+  timerLoop = window.requestAnimationFrame(frame);
 }
 
 function tickTimerState() {
@@ -7448,12 +11772,11 @@ function tickTimerState() {
     timerState.startedAt = 0;
     timerState.status = 'finished';
     stopTimerLoop();
-    timerPauseHold.cancel();
-    renderTimerDigits({ animate: true });
+    renderTimerDigits();
     renderTimerControls();
     return;
   }
-  renderTimerDigits({ animate: true });
+  renderTimerDigits();
 }
 
 function pauseTimer() {
@@ -7462,17 +11785,17 @@ function pauseTimer() {
   timerState.startedAt = 0;
   timerState.status = 'paused';
   stopTimerLoop();
-  renderTimerDigits({ animate: false });
+  renderTimerDigits();
   renderTimerControls();
 }
 
 function handleTimerStart() {
-  // 计时中：暂停只能通过长按暂停按钮 / 长按空格 1 秒触发，普通点击无效
   if (timerState.status === 'running') return;
   if (timerState.status === 'finished') {
     timerState.elapsedMs = 0;
     timerState.startedAt = 0;
     timerState.status = 'idle';
+    if (timerState.mode === 'up') clearTimerLaps();
   }
   if (timerState.mode === 'down') {
     if (timerState.durationSec <= 0) return;
@@ -7486,15 +11809,445 @@ function handleTimerStart() {
 
 function resetTimer() {
   stopTimerLoop();
-  timerPauseHold.cancel();
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
-  renderTimerDigits({ animate: false });
+  clearTimerLaps();
+  renderTimerDigits();
   renderTimerControls();
 }
 
-/* ---------- 长按控件：重置（2 秒）与暂停（1 秒）共用同一套进度圈逻辑 ----------
+/* ---------- 正计时：分段记录、备注、详情弹窗与 Excel 导出 ---------- */
+
+/** 格式化分段时间：不足 1 小时为 MM:SS.mmm，达到 1 小时为 HH:MM:SS.mmm。 */
+function formatTimerDuration(ms) {
+  const safe = Math.max(0, Math.floor(Number(ms) || 0));
+  const totalSec = Math.floor(safe / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const millis = String(safe % 1000).padStart(3, '0');
+  return hours > 0
+    ? `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}.${millis}`
+    : `${pad2(minutes)}:${pad2(seconds)}.${millis}`;
+}
+
+/** 分段汇总：总用时 = 各段用时之和，平均每段 = 总用时 / 分段数。 */
+function timerLapTotals() {
+  const totalMs = timerLaps.reduce((sum, lap) => sum + (Number(lap.durationMs) || 0), 0);
+  return {
+    totalMs,
+    avgMs: timerLaps.length ? totalMs / timerLaps.length : 0,
+    count: timerLaps.length,
+  };
+}
+
+function setTimerLapText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+
+function updateTimerLapTotals() {
+  const { totalMs, avgMs, count } = timerLapTotals();
+  const totalText = formatTimerDuration(totalMs);
+  const avgText = formatTimerDuration(avgMs);
+  setTimerLapText(els.timerLapTotal, totalText);
+  setTimerLapText(els.timerLapAvg, avgText);
+  setTimerLapText(els.timerLapModalTotal, totalText);
+  setTimerLapText(els.timerLapModalAvg, avgText);
+  setTimerLapText(els.timerLapModalCount, String(count));
+}
+
+/** 计算全部段落中的最短 / 最长用时（至少 2 段且时长不完全相同才区分）。 */
+function timerLapExtremes() {
+  if (timerLaps.length < 2) return { minMs: null, maxMs: null };
+  let minMs = Infinity;
+  let maxMs = -Infinity;
+  timerLaps.forEach((lap) => {
+    const ms = Number(lap.durationMs) || 0;
+    if (ms < minMs) minMs = ms;
+    if (ms > maxMs) maxMs = ms;
+  });
+  if (!(maxMs > minMs)) return { minMs: null, maxMs: null };
+  return { minMs, maxMs };
+}
+
+/** 段落色调：'fastest' 最短（绿色）| 'slowest' 最长（红色）| '' 普通。 */
+function timerLapTone(durationMs, extremes) {
+  if (!extremes || extremes.minMs === null) return '';
+  const ms = Number(durationMs) || 0;
+  if (ms === extremes.minMs) return 'fastest';
+  if (ms === extremes.maxMs) return 'slowest';
+  return '';
+}
+
+/** 让绝对定位的分段面板限制在当前视口内（空间不足时列表内部滚动，面板不超出屏幕）。 */
+function syncTimerLapPanelFit() {
+  if (!els.timerLapPanel) return;
+  if (els.timerLapPanel.hidden) {
+    els.timerLapPanel.style.removeProperty('max-height');
+    return;
+  }
+  const rect = els.timerLapPanel.getBoundingClientRect();
+  if (!rect.width && !rect.height) return;
+  const margin = 12;
+  const available = Math.max(72, Math.floor(window.innerHeight - rect.top - margin));
+  els.timerLapPanel.style.maxHeight = `${available}px`;
+}
+
+function buildCompactTimerLapRow(lap, index, extremes) {
+  const row = makeEl('li', 'timer-lap-row');
+  const tone = timerLapTone(lap.durationMs, extremes);
+  if (tone) row.classList.add(`is-${tone}`);
+  row.dataset.lapIndex = String(index);
+  row.appendChild(makeEl('span', 'timer-lap-index', `第 ${index + 1} 段`));
+  row.appendChild(makeEl('strong', 'timer-lap-time', formatTimerDuration(lap.durationMs)));
+  const note = String(lap.note || '').trim();
+  if (note) row.appendChild(makeEl('span', 'timer-lap-note-text', note));
+  return row;
+}
+
+/** 刷新下方紧凑列表：只显示最新 5 条（最新在最上方）。 */
+function renderTimerLapList() {
+  if (!els.timerLapPanel || !els.timerLapList) return;
+  const hasLaps = timerLaps.length > 0 && timerState.mode === 'up';
+  els.timerLapPanel.hidden = !hasLaps;
+  const extremes = timerLapExtremes();
+  const frag = document.createDocumentFragment();
+  const start = Math.max(0, timerLaps.length - 5);
+  for (let i = timerLaps.length - 1; i >= start; i -= 1) {
+    frag.appendChild(buildCompactTimerLapRow(timerLaps[i], i, extremes));
+  }
+  els.timerLapList.replaceChildren(frag);
+  updateTimerLapTotals();
+  syncTimerLapPanelFit();
+}
+
+function buildTimerLapDetailRow(lap, index, extremes) {
+  const row = makeEl('div', 'timer-lap-detail-row');
+  const tone = timerLapTone(lap.durationMs, extremes);
+  if (tone) row.classList.add(`is-${tone}`);
+  row.dataset.lapIndex = String(index);
+  row.appendChild(makeEl('span', 'timer-lap-index', `第 ${index + 1} 段`));
+  row.appendChild(makeEl('strong', 'timer-lap-time', formatTimerDuration(lap.durationMs)));
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'timer-lap-note-input';
+  input.maxLength = 120;
+  input.placeholder = '添加备注';
+  input.value = String(lap.note || '');
+  input.setAttribute('aria-label', `第 ${index + 1} 段备注`);
+  input.addEventListener('input', () => {
+    lap.note = input.value;
+    renderTimerLapList();
+  });
+  row.appendChild(input);
+  return row;
+}
+
+function isTimerLapModalOpen() {
+  return Boolean(els.timerLapModal && !els.timerLapModal.hidden);
+}
+
+function renderTimerLapModal() {
+  if (!els.timerLapModalList) return;
+  const extremes = timerLapExtremes();
+  const frag = document.createDocumentFragment();
+  for (let i = timerLaps.length - 1; i >= 0; i -= 1) {
+    frag.appendChild(buildTimerLapDetailRow(timerLaps[i], i, extremes));
+  }
+  els.timerLapModalList.replaceChildren(frag);
+  if (els.timerLapExportBtn) els.timerLapExportBtn.disabled = timerLaps.length === 0;
+  updateTimerLapTotals();
+}
+
+function renderTimerLapUi() {
+  renderTimerLapList();
+  if (isTimerLapModalOpen()) renderTimerLapModal();
+}
+
+/**
+ * 浏览器全屏时仅渲染全屏元素内部节点：全屏状态下把分段弹窗与遮罩临时挂载到 #clockView 内，
+ * 关闭弹窗时再放回原位置（以注释节点记录原位置）。
+ */
+function mountTimerLapModalInFullscreen() {
+  if (!els.timerLapModal || timerLapModalAnchor) return;
+  if (!isClockFullscreen() || !els.clockView) return;
+  const first = els.timerLapBackdrop || els.timerLapModal;
+  if (!first.parentNode || first.parentNode === els.clockView) return;
+  const anchor = document.createComment('timer-lap-modal-anchor');
+  first.parentNode.insertBefore(anchor, first);
+  timerLapModalAnchor = anchor;
+  if (els.timerLapBackdrop) els.clockView.appendChild(els.timerLapBackdrop);
+  els.clockView.appendChild(els.timerLapModal);
+}
+
+function restoreTimerLapModalFromFullscreen() {
+  if (!timerLapModalAnchor) return;
+  const anchor = timerLapModalAnchor;
+  timerLapModalAnchor = null;
+  const parent = anchor.parentNode && anchor.parentNode.isConnected ? anchor.parentNode : document.body;
+  const before = anchor.parentNode === parent ? anchor : null;
+  if (els.timerLapBackdrop) parent.insertBefore(els.timerLapBackdrop, before);
+  if (els.timerLapModal) parent.insertBefore(els.timerLapModal, before);
+  if (anchor.parentNode) anchor.remove();
+}
+
+function openTimerLapModal() {
+  if (!els.timerLapModal) return;
+  timerLapModalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  renderTimerLapModal();
+  mountTimerLapModalInFullscreen();
+  if (els.timerLapBackdrop) els.timerLapBackdrop.hidden = false;
+  els.timerLapModal.hidden = false;
+  window.setTimeout(() => {
+    if (isTimerLapModalOpen() && els.timerLapModalClose) els.timerLapModalClose.focus({ preventScroll: true });
+  }, 30);
+}
+
+function closeTimerLapModal({ restoreFocus = true } = {}) {
+  if (!isTimerLapModalOpen()) return;
+  els.timerLapModal.hidden = true;
+  if (els.timerLapBackdrop) els.timerLapBackdrop.hidden = true;
+  restoreTimerLapModalFromFullscreen();
+  const target = timerLapModalReturnFocus;
+  timerLapModalReturnFocus = null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
+
+/** 清空分段记录（切换模式 / 重新开始 / 倒计时重置时调用）。 */
+function clearTimerLaps() {
+  timerLaps.length = 0;
+  timerLapBaseMs = 0;
+  if (isTimerLapModalOpen()) closeTimerLapModal({ restoreFocus: false });
+  renderTimerLapUi();
+}
+
+/** 点击「分段」：记录从上一段（或开始）到当前的用时。 */
+function recordTimerLap() {
+  if (timerState.mode !== 'up') return;
+  if (timerState.status !== 'running') return;
+  const nowMs = elapsedTimerMs();
+  const durationMs = Math.max(0, nowMs - timerLapBaseMs);
+  timerLaps.push({ durationMs, note: '' });
+  timerLapBaseMs = nowMs;
+  renderTimerLapUi();
+}
+
+/** 点击「结束」：停止计时，并把最后一段（当前段）也计入分段列表。 */
+function finishStopwatchSession() {
+  if (timerState.mode !== 'up') return;
+  if (timerState.status !== 'running' && timerState.status !== 'paused') return;
+  const nowMs = elapsedTimerMs();
+  timerState.elapsedMs = nowMs;
+  timerState.startedAt = 0;
+  stopTimerLoop();
+  const durationMs = Math.max(0, nowMs - timerLapBaseMs);
+  timerLaps.push({ durationMs, note: '' });
+  timerLapBaseMs = nowMs;
+  timerState.status = 'finished';
+  renderTimerDigits();
+  renderTimerControls();
+  renderTimerLapUi();
+}
+
+/* ---------- Excel (.xlsx) 导出：最小可用的无压缩 ZIP + Office Open XML ---------- */
+
+function timerLapXmlEscape(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function timerLapColName(index) {
+  let n = index + 1;
+  let name = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    name = String.fromCharCode(65 + rem) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+function buildTimerLapSheetXml() {
+  const rows = [];
+  let rowNo = 0;
+  const addRow = (values, styleId = 0) => {
+    rowNo += 1;
+    const styleAttr = styleId ? ` s="${styleId}"` : '';
+    const cells = values
+      .map((value, index) => {
+        if (value === null || value === undefined) return '';
+        const ref = `${timerLapColName(index)}${rowNo}`;
+        return `<c r="${ref}"${styleAttr} t="inlineStr"><is><t xml:space="preserve">${timerLapXmlEscape(value)}</t></is></c>`;
+      })
+      .join('');
+    rows.push(`<row r="${rowNo}">${cells}</row>`);
+  };
+  const totals = timerLapTotals();
+  addRow(['iNewTab 正计时分段记录']);
+  addRow(['总用时', formatTimerDuration(totals.totalMs)]);
+  addRow(['平均每段', formatTimerDuration(totals.avgMs)]);
+  addRow(['分段数', String(totals.count)]);
+  addRow([]);
+  addRow(['序号', '分段用时', '累计用时', '备注']);
+  const extremes = timerLapExtremes();
+  let cumulative = 0;
+  timerLaps.forEach((lap, index) => {
+    cumulative += Number(lap.durationMs) || 0;
+    const tone = timerLapTone(lap.durationMs, extremes);
+    const styleId = tone === 'fastest' ? 1 : tone === 'slowest' ? 2 : 0;
+    addRow([`第 ${index + 1} 段`, formatTimerDuration(lap.durationMs), formatTimerDuration(cumulative), lap.note || ''], styleId);
+  });
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="3" width="18" customWidth="1"/><col min="4" max="4" width="40" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData></worksheet>`;
+}
+
+/** styles.xml：0 普通、1 绿色字体（最短段）、2 红色字体（最长段）。 */
+function timerLapStylesXml() {
+  const font = (rgb) => `<font><sz val="11"/><color rgb="${rgb}"/><name val="Calibri"/><family val="2"/></font>`;
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    `<fonts count="3"><font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>${font('FF188038')}${font('FFD93025')}</fonts>` +
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>'
+  );
+}
+
+function timerLapCrc32(bytes) {
+  let table = timerLapCrc32.table;
+  if (!table) {
+    table = new Uint32Array(256);
+    for (let n = 0; n < 256; n += 1) {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      table[n] = c >>> 0;
+    }
+    timerLapCrc32.table = table;
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildTimerLapZip(files) {
+  const encoder = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  files.forEach(({ name, content }) => {
+    const nameBytes = encoder.encode(name);
+    const data = typeof content === 'string' ? encoder.encode(content) : content;
+    const crc = timerLapCrc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    localParts.push(local, data);
+    centralParts.push(central);
+    offset += local.length + data.length;
+  });
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  return new Blob([...localParts, ...centralParts, eocd], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+function buildTimerLapXlsxBlob() {
+  const contentTypes =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  const rootRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const workbook =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="分段记录" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const workbookRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  return buildTimerLapZip([
+    { name: '[Content_Types].xml', content: contentTypes },
+    { name: '_rels/.rels', content: rootRels },
+    { name: 'xl/workbook.xml', content: workbook },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
+    { name: 'xl/styles.xml', content: timerLapStylesXml() },
+    { name: 'xl/worksheets/sheet1.xml', content: buildTimerLapSheetXml() },
+  ]);
+}
+
+function exportTimerLapsXlsx() {
+  if (!timerLaps.length) return;
+  const blob = buildTimerLapXlsxBlob();
+  const url = URL.createObjectURL(blob);
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `iNewTab-正计时分段-${stamp}.xlsx`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('已导出 Excel 分段记录');
+}
+
+/* ---------- 长按控件：重置按钮（长按 1 秒生效）的进度圈逻辑 ----------
  * 按住时边框线顺时针走满时长后触发 onComplete；提前松手则逆时针退回至消失。
  */
 
@@ -7598,35 +12351,29 @@ function createTimerHold({ durationMs, ringPath, button, onComplete }) {
   };
 }
 
-const TIMER_RESET_HOLD_MS = 2000;
-const TIMER_PAUSE_HOLD_MS = 1000;
+const TIMER_RESET_HOLD_MS = 1000;
 
-// 重置按钮：长按 2 秒生效
+// 重置 / 结束按钮：长按 1 秒生效（倒计时重置，正计时结束并记录最后一段）
 const timerResetHold = createTimerHold({
   durationMs: TIMER_RESET_HOLD_MS,
   ringPath: els.timerResetRingPath,
   button: els.timerResetBtn,
-  onComplete: () => resetTimer(),
-});
-
-// 暂停按钮：计时中长按 1 秒生效（长按空格等效）
-const timerPauseHold = createTimerHold({
-  durationMs: TIMER_PAUSE_HOLD_MS,
-  ringPath: els.timerPauseRingPath,
-  button: els.timerStartBtn,
-  onComplete: () => pauseTimer(),
+  onComplete: () => {
+    if (timerState.mode === 'down') resetTimer();
+    else finishStopwatchSession();
+  },
 });
 
 function setTimerMode(mode) {
   const next = mode === 'down' ? 'down' : 'up';
   if (timerState.mode === next) return;
   stopTimerLoop();
-  timerPauseHold.cancel();
   timerState.mode = next;
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
-  renderTimerDigits({ animate: false });
+  clearTimerLaps();
+  renderTimerDigits();
   renderTimerControls();
 }
 
@@ -7641,7 +12388,7 @@ function syncCountdownFromInputs({ normalize = false } = {}) {
     timerState.startedAt = 0;
     if (timerState.status !== 'idle') timerState.status = 'idle';
   }
-  if (timerState.mode === 'down') renderTimerDigits({ animate: false });
+  if (timerState.mode === 'down') renderTimerDigits();
   renderTimerControls();
 }
 
@@ -7652,20 +12399,19 @@ function applyTimerPreset() {
   const totalSec = Number(value);
   if (!Number.isFinite(totalSec) || totalSec <= 0) return;
   stopTimerLoop();
-  timerPauseHold.cancel();
   writeTimerInputs(totalSec);
   timerState.durationSec = Math.min(TIMER_MAX_SEC, Math.floor(totalSec));
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
-  if (timerState.mode === 'down') renderTimerDigits({ animate: false });
+  if (timerState.mode === 'down') renderTimerDigits();
   renderTimerControls();
 }
 
 function initTimerUi() {
   prepareFlipCards();
   syncTimerPresetSelect(timerState.durationSec);
-  renderTimerDigits({ animate: false });
+  renderTimerDigits();
   renderTimerControls();
 }
 
@@ -7674,52 +12420,61 @@ function bindTimerEvents() {
   if (els.timerDownBtn) els.timerDownBtn.addEventListener('click', () => setTimerMode('down'));
   if (els.timerStartBtn) {
     const startBtn = els.timerStartBtn;
-    // 计时中：按住暂停按钮（或长按空格）满 1 秒才暂停；其余状态点击即开始 / 继续 / 重新开始
-    startBtn.addEventListener('pointerdown', (event) => {
-      timerPauseHold.justCompleted = false;
-      if (timerState.status === 'running') timerPauseHold.begin(event);
-    });
+    // 开始 / 暂停 / 继续 / 重新开始：点击立即生效，无需长按
     startBtn.addEventListener('click', () => {
-      // 长按暂停完成后松手产生的 click 不再当作“继续”处理
-      if (timerPauseHold.justCompleted) {
-        timerPauseHold.justCompleted = false;
-        return;
-      }
-      handleTimerStart();
+      if (timerState.status === 'running') pauseTimer();
+      else handleTimerStart();
     });
-    startBtn.addEventListener('pointerup', () => timerPauseHold.end());
-    startBtn.addEventListener('pointercancel', () => timerPauseHold.end());
-    startBtn.addEventListener('pointerleave', () => timerPauseHold.end());
-    startBtn.addEventListener('blur', () => timerPauseHold.end());
+  }
+  if (els.timerLapBtn) {
+    els.timerLapBtn.addEventListener('click', recordTimerLap);
+  }
+  if (els.timerLapMoreBtn) {
+    els.timerLapMoreBtn.addEventListener('click', openTimerLapModal);
+  }
+  if (els.timerLapModalClose) {
+    els.timerLapModalClose.addEventListener('click', () => closeTimerLapModal());
+  }
+  if (els.timerLapBackdrop) {
+    els.timerLapBackdrop.addEventListener('click', () => closeTimerLapModal());
+  }
+  if (els.timerLapExportBtn) {
+    els.timerLapExportBtn.addEventListener('click', exportTimerLapsXlsx);
   }
   if (els.timerResetBtn) {
     const resetBtn = els.timerResetBtn;
-    resetBtn.addEventListener('pointerdown', (event) => timerResetHold.begin(event));
+    // 倒计时「重置」与正计时「结束」均需长按 1 秒生效（正计时还需处于计时中或已暂停）
+    resetBtn.addEventListener('pointerdown', (event) => {
+      if (timerState.mode === 'up' && timerState.status !== 'running' && timerState.status !== 'paused') return;
+      timerResetHold.begin(event);
+    });
     resetBtn.addEventListener('pointerup', () => timerResetHold.end());
     resetBtn.addEventListener('pointercancel', () => timerResetHold.end());
     resetBtn.addEventListener('pointerleave', () => timerResetHold.end());
     resetBtn.addEventListener('blur', () => timerResetHold.end());
-    // 键盘 Enter / 空格不触发普通 click（重置仅支持长按 2 秒）
+    resetBtn.addEventListener('click', () => {
+      // 单击 / 普通 Enter / 空格不触发重置或结束，仅清理长按完成标记
+      if (timerResetHold.justCompleted) timerResetHold.justCompleted = false;
+    });
+    // 重置 / 结束仅支持长按：键盘 Enter / 空格不触发普通 click
     resetBtn.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') event.preventDefault();
     });
   }
-  // 全局松手 / 失焦：两个长按控件的进度圈都按“提前松手”处理（逆时针退回）
+  // 全局松手 / 失焦：重置长按进度圈按“提前松手”处理（逆时针退回）
   window.addEventListener('pointerup', () => {
     timerResetHold.end();
-    timerPauseHold.end();
   });
   window.addEventListener('pointercancel', () => {
     timerResetHold.end();
-    timerPauseHold.end();
   });
   window.addEventListener('blur', () => {
     timerResetHold.end();
-    timerPauseHold.end();
   });
-  // 长按空格暂停：松键按提前松手处理
+  // 长按结束 / 重置快捷键：松开当前绑定的按键按提前松手处理
   window.addEventListener('keyup', (event) => {
-    if (event.key === ' ' || event.code === 'Space') timerPauseHold.end();
+    const binding = timerBindingFromEvent(event);
+    if (binding && binding === clockPrefs.timerKeys.end) timerResetHold.end();
   });
   [els.timerHoursInput, els.timerMinutesInput, els.timerSecondsInput].forEach((input) => {
     if (!input) return;
@@ -7760,12 +12515,19 @@ function buildCalendarRings() {
 
 /* ------------------------------ 沉浸式过渡与 Esc 双按返回 ------------------------------ */
 
-// 全屏时钟底部统一快捷键说明（所有快捷键集中在页面底部展示）
-const CLOCK_SHORTCUT_HINT = '空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页';
-const CLOCK_SHORTCUT_ARMED_HINT = '再按一次 Esc 返回首页 · 空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏';
-// 全屏状态下禁止切换时间 / 计时器，提示中不再展示 T 键
-const CLOCK_SHORTCUT_FULLSCREEN_HINT = '空格 开始 / 长按 1 秒暂停 · F 退出全屏 · 连续按两次 Esc 返回首页';
-const CLOCK_SHORTCUT_FULLSCREEN_ARMED_HINT = '再按一次 Esc 返回首页 · 空格 开始 / 长按 1 秒暂停 · F 退出全屏';
+// 全屏时钟底部统一快捷键说明（所有快捷键集中在页面底部展示；计时器按键跟随用户绑定）
+function clockShortcutHint(armed, fullscreen) {
+  const keys = clockPrefs.timerKeys;
+  const timerKeys = `${formatTimerKeyLabel(keys.start)} 开始 / 暂停 · ${formatTimerKeyLabel(keys.lap)} 分段 · 长按 ${formatTimerKeyLabel(keys.end)} 结束`;
+  if (fullscreen) {
+    return armed
+      ? `再按一次 Esc 返回首页 · ${timerKeys} · F 退出全屏`
+      : `${timerKeys} · F 退出全屏 · 连续按两次 Esc 返回首页`;
+  }
+  return armed
+    ? `再按一次 Esc 返回首页 · ${timerKeys} · T 切换时间 / 计时器 · F 全屏`
+    : `${timerKeys} · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页`;
+}
 
 const CALENDAR_HINT_ZH = '↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换 · 连续按两次 Esc 返回首页';
 const CALENDAR_HINT_ZH_ARMED = '再按一次 Esc 返回首页 · ↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换';
@@ -7776,14 +12538,7 @@ function setEscHints(armed) {
   document.querySelectorAll('[data-esc-hint]').forEach((node) => {
     node.classList.toggle('is-armed', armed);
     if (node.dataset.escHint === 'clock') {
-      const fullscreen = isClockFullscreen();
-      node.textContent = fullscreen
-        ? armed
-          ? CLOCK_SHORTCUT_FULLSCREEN_ARMED_HINT
-          : CLOCK_SHORTCUT_FULLSCREEN_HINT
-        : armed
-          ? CLOCK_SHORTCUT_ARMED_HINT
-          : CLOCK_SHORTCUT_HINT;
+      node.textContent = clockShortcutHint(armed, isClockFullscreen());
       return;
     }
     if (node.dataset.escHint === 'calendar') {
@@ -7907,7 +12662,9 @@ function clearImmersionTimers() {
 
 /** 强制把两个沉浸式界面都恢复为完全关闭的 DOM 状态（不依赖过渡动画是否按时完成）。 */
 function resetImmersionDom() {
+  if (isTimerLapModalOpen()) closeTimerLapModal({ restoreFocus: false });
   cancelImmersionAnimations();
+  cancelCalendarPageTurn();
   [els.clockView, els.calendarView].forEach((view) => {
     if (!view) return;
     view.classList.remove('is-open');
@@ -7992,9 +12749,11 @@ function openImmersionView(kind) {
   resetEscGuard();
 
   if (isClock) {
+    // 正在计时：点击首页时间直接进入计时器页面；否则按「页面工具 - 时钟」设置的默认打开页面
+    clockViewMode = timerState.status === 'running' || clockPrefs.defaultView === 'timer' ? 'timer' : 'time';
     applyClockPrefs({ force: true });
     updateClockModeUi();
-    renderTimerDigits({ animate: false });
+    renderTimerDigits();
     renderTimerControls();
   } else {
     renderCalendarView();
@@ -8018,12 +12777,18 @@ function openClockView() {
   openImmersionView('clock');
 }
 
+/** 全屏时钟 / 日历右上角设置按钮：关闭沉浸界面并直达设置中心「页面工具 - 时钟」。 */
+function openClockToolsSettings() {
+  openDrawer('siteTools', { scrollTo: 'clock' });
+}
+
 function openCalendarView() {
   const now = new Date();
   calendarViewYear = now.getFullYear();
   calendarViewMonth = now.getMonth();
   calendarSelectedKey = '';
   closeCalendarJumpModal({ restoreFocus: false });
+  closeCountdownModal({ restoreFocus: false });
   openImmersionView('calendar');
 }
 
@@ -8031,6 +12796,9 @@ function closeImmersionView({ immediate = false } = {}) {
   if (!clockViewOpen && !calendarViewOpen) return;
   // 关闭过渡已在进行时忽略重复触发（例如连按多次 Esc），避免生成多个关闭回调互相覆盖
   if (immersionClosing && !immediate) return;
+  if (isTimerLapModalOpen()) closeTimerLapModal({ restoreFocus: false });
+  cancelCalendarPageTurn();
+  timerResetHold.cancel();
 
   const isClock = clockViewOpen;
   const view = isClock ? els.clockView : els.calendarView;
@@ -8055,6 +12823,7 @@ function closeImmersionView({ immediate = false } = {}) {
     clockViewOpen = false;
     calendarViewOpen = false;
     closeCalendarJumpModal({ restoreFocus: false });
+    closeCountdownModal({ restoreFocus: false });
     els.body.classList.remove('immersion-open');
     resetEscGuard();
     if (document.fullscreenElement) exitImmersionFullscreen(document.fullscreenElement);
@@ -8368,6 +13137,11 @@ function setCalendarLanguage(lang, { persist = true } = {}) {
     if (persist) saveCalendarLang();
   }
   if (calendarViewOpen) renderCalendarView();
+  if (countdownModalOpen) {
+    syncCountdownModalLang();
+    renderCountdownList();
+    updateCountdownPreview();
+  }
   // 底部快捷键说明随语言同步
   setEscHints(escArmed);
 }
@@ -8376,24 +13150,184 @@ function toggleCalendarLanguage() {
   setCalendarLanguage(calendarLang === 'zh' ? 'en' : 'zh');
 }
 
-/** 切换月份：delta 为 -1 上个月 / +1 下个月（跨年自动处理）。 */
+/* ---------- 切月翻页动画：旧页从右下角沿对角线揭起，折向纸背后滑出左上角 ---------- */
+
+const CALENDAR_TURN_MS = 560;
+
+/** 结束并移除正在进行的翻页遮罩（不改变日历数据）。 */
+function cancelCalendarPageTurn() {
+  const state = calendarTurnState;
+  if (!state) return;
+  calendarTurnState = null;
+  if (state.raf) cancelAnimationFrame(state.raf);
+  if (state.overlay && state.overlay.parentNode) state.overlay.parentNode.removeChild(state.overlay);
+}
+
+/** 克隆当前纸页内容用于翻页动画（去掉 id 并禁用交互，避免重复节点）。 */
+function cloneCalendarSheet({ keepTodayVisible = false } = {}) {
+  if (!els.calendarPaper) return null;
+  const sheet = els.calendarPaper.querySelector('.calendar-sheet');
+  if (!sheet) return null;
+  const clone = sheet.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  clone.querySelectorAll('.calendar-today-btn').forEach((btn) => {
+    if (!keepTodayVisible) btn.classList.remove('is-visible');
+    btn.setAttribute('tabindex', '-1');
+  });
+  clone.querySelectorAll('button').forEach((btn) => btn.setAttribute('tabindex', '-1'));
+  clone.classList.add('calendar-turn-clone');
+  clone.setAttribute('inert', '');
+  clone.setAttribute('aria-hidden', 'true');
+  return clone;
+}
+
+/** 在重绘前克隆当前纸页内容，作为翻页动画的“旧页”。 */
+function captureCalendarPageSnapshot() {
+  return cloneCalendarSheet();
+}
+
+/**
+ * 在纸页上播放翻页动画，折线 x+y=T 为折起 / 覆盖的分界线：
+ * - direction = 'next'（下个月）：旧页从右下角揭起，T 从 W+H 递减到 0，折线外露出新页；
+ * - direction = 'prev'（上个月）：上一月纸张从左上角向右下角覆盖，T 从 0 递增到 W+H；
+ *   覆盖层为刚渲染的新页克隆（x+y<=T），下方保留当前页快照（x+y>=T），覆盖完成后移除遮罩。
+ */
+function startCalendarPageTurn(snapshot, direction = 'next') {
+  if (!els.calendarPaper || !calendarViewOpen) return;
+  const isPrev = direction === 'prev';
+  // 返回上个月时覆盖层是“新页”（重绘后已在 DOM 中的上一月页），底层是被覆盖的旧页快照；
+  // 下个月时被揭起的是重绘前的旧页快照，无需底层
+  const coveringSnapshot = isPrev ? cloneCalendarSheet({ keepTodayVisible: true }) : snapshot;
+  if (!coveringSnapshot) return;
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cancelCalendarPageTurn();
+  const overlay = document.createElement('div');
+  overlay.className = `calendar-turn${isPrev ? ' is-prev' : ''}`;
+  overlay.dataset.direction = isPrev ? 'prev' : 'next';
+  overlay.setAttribute('aria-hidden', 'true');
+  const shadow = document.createElement('div');
+  shadow.className = 'calendar-turn-shadow';
+  const underLayer = document.createElement('div');
+  underLayer.className = 'calendar-turn-under';
+  if (isPrev && snapshot) underLayer.append(snapshot);
+  const oldLayer = document.createElement('div');
+  oldLayer.className = 'calendar-turn-old';
+  const shade = document.createElement('div');
+  shade.className = 'calendar-turn-shade';
+  oldLayer.append(coveringSnapshot, shade);
+  const flap = document.createElement('div');
+  flap.className = 'calendar-turn-flap';
+  overlay.append(shadow, underLayer, oldLayer, flap);
+  els.calendarPaper.appendChild(overlay);
+
+  const W = overlay.clientWidth;
+  const H = overlay.clientHeight;
+  if (!W || !H) {
+    overlay.remove();
+    return;
+  }
+  const S0 = W + H;
+  const RECT = [[0, 0], [W, 0], [W, H], [0, H]];
+  const HIDDEN = 'polygon(0 0, 0 0, 0 0)';
+
+  /** Sutherland–Hodgman：保留 fn(x, y) >= 0 的半平面。 */
+  const clipHalf = (poly, fn) => {
+    const out = [];
+    const n = poly.length;
+    for (let i = 0; i < n; i += 1) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      const fa = fn(a[0], a[1]);
+      const fb = fn(b[0], b[1]);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) {
+        const denom = fa - fb;
+        if (denom !== 0) {
+          const u = fa / denom;
+          out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+        }
+      }
+    }
+    return out;
+  };
+
+  const toPolygon = (poly) => {
+    if (poly.length < 3) return HIDDEN;
+    let area = 0;
+    for (let i = 0; i < poly.length; i += 1) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    if (Math.abs(area) < 0.5) return HIDDEN;
+    return `polygon(${poly.map(([x, y]) => `${Math.round(x * 10) / 10}px ${Math.round(y * 10) / 10}px`).join(',')})`;
+  };
+
+  const renderAt = (p) => {
+    // next：折线从右下角扫向左上角（T 递减）；prev：从左上角扫向右下角覆盖（T 递增）
+    const T = S0 * (isPrev ? p : 1 - p);
+    const oldPoly = clipHalf(RECT, (x, y) => T - x - y);
+    oldLayer.style.clipPath = toPolygon(oldPoly);
+    if (isPrev) {
+      // 未被覆盖的右下区域保留当前页快照
+      underLayer.style.clipPath = toPolygon(clipHalf(RECT, (x, y) => x + y - T));
+    }
+    // 折线另一侧区域 → 沿折线 x+y=T 镜像成纸背
+    const peeled = clipHalf(RECT, (x, y) => x + y - T);
+    let flapPoly = peeled.map(([x, y]) => [T - y, T - x]);
+    flapPoly = clipHalf(flapPoly, (x) => x);
+    flapPoly = clipHalf(flapPoly, (x) => W - x);
+    flapPoly = clipHalf(flapPoly, (x, y) => y);
+    flapPoly = clipHalf(flapPoly, (x, y) => H - y);
+    flap.style.clipPath = toPolygon(flapPoly);
+    overlay.style.setProperty('--fold-pos', `${(Math.max(0, T) / Math.SQRT2).toFixed(2)}px`);
+    shadow.style.opacity = Math.sin(Math.PI * Math.min(1, p * 1.06)).toFixed(3);
+  };
+
+  const token = {};
+  let startAt = 0;
+  const frame = (now) => {
+    if (!calendarTurnState || calendarTurnState.token !== token) return;
+    if (!startAt) startAt = now;
+    const t = Math.max(0, Math.min(1, (now - startAt) / CALENDAR_TURN_MS));
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    renderAt(eased);
+    if (t >= 1) {
+      calendarTurnState = null;
+      overlay.remove();
+      return;
+    }
+    calendarTurnState.raf = requestAnimationFrame(frame);
+  };
+  renderAt(0);
+  calendarTurnState = { token, overlay, raf: requestAnimationFrame(frame) };
+}
+
+/** 切换月份：delta 为 -1 上个月（左上角覆盖）/ +1 下个月（右下角揭页），跨年自动处理。 */
 function shiftCalendarMonth(delta) {
   if (!calendarViewOpen) return;
+  const snapshot = captureCalendarPageSnapshot();
   const target = new Date(calendarViewYear, calendarViewMonth + delta, 1);
   calendarViewYear = target.getFullYear();
   calendarViewMonth = target.getMonth();
   calendarSelectedKey = '';
   renderCalendarView();
+  startCalendarPageTurn(snapshot, delta < 0 ? 'prev' : 'next');
 }
 
 /** 快速回到今天（当前真实年月）；仅在非当前月份时由右下角「今天」按钮触发。 */
 function goToCalendarToday() {
   if (!calendarViewOpen) return;
+  const snapshot = captureCalendarPageSnapshot();
   const now = new Date();
+  const direction =
+    now.getFullYear() * 12 + now.getMonth() < calendarViewYear * 12 + calendarViewMonth ? 'prev' : 'next';
   calendarViewYear = now.getFullYear();
   calendarViewMonth = now.getMonth();
   calendarSelectedKey = '';
   renderCalendarView();
+  startCalendarPageTurn(snapshot, direction);
 }
 
 /* ---------- 指定日期跳转：右侧圆形「跳转」按钮 + 日期选择弹窗（支持阳历 / 农历） ---------- */
@@ -8606,6 +13540,7 @@ function syncCalendarJumpLang() {
 
 function openCalendarJumpModal() {
   if (!calendarViewOpen || calendarJumpOpen || !els.calendarJumpModal) return;
+  if (countdownModalOpen) closeCountdownModal({ restoreFocus: false });
   const now = new Date();
   const isCurrentMonth = calendarViewYear === now.getFullYear() && calendarViewMonth === now.getMonth();
   const fallback = isCurrentMonth
@@ -8667,15 +13602,739 @@ function confirmCalendarJump() {
       return;
     }
   }
+  const snapshot = captureCalendarPageSnapshot();
+  const direction =
+    date.getFullYear() * 12 + date.getMonth() < calendarViewYear * 12 + calendarViewMonth ? 'prev' : 'next';
   calendarViewYear = date.getFullYear();
   calendarViewMonth = date.getMonth();
   calendarSelectedKey = calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate());
   closeCalendarJumpModal();
   renderCalendarView();
+  startCalendarPageTurn(snapshot, direction);
+}
+
+/* ---------- 全屏日历顶部：切月按钮 + 倒计时（默认最近的中国节日，可添加 / 删除自定义倒计时） ---------- */
+
+const CALENDAR_COUNTDOWN_KEY = 'inewtab.calendarCountdowns.v1';
+const CALENDAR_COUNTDOWN_SELECTED_KEY = 'inewtab.calendarCountdownSelected.v1';
+const CALENDAR_COUNTDOWN_MAX = 50;
+const CALENDAR_COUNTDOWN_NAME_MAX = 24;
+// 过期（目标日期已过）满 7 天的倒计时自动删除；未满 7 天保留并置灰
+const CALENDAR_COUNTDOWN_RETENTION_DAYS = 7;
+// 展示中的倒计时事件剩余天数 <= 3（含当天）时文字自动变红
+const CALENDAR_COUNTDOWN_URGENT_DAYS = 3;
+let customCountdowns = loadCustomCountdowns();
+let countdownModalOpen = false;
+// 正在编辑的倒计时 id（空字符串表示新增模式）
+let editingCountdownId = '';
+// 手动选择在顶部展示的倒计时 id；空字符串表示默认展示时间最近（未过期）的一条
+let selectedCountdownId = loadSelectedCountdownId();
+// 最近一次渲染倒计时时的本地日期（YYYY-MM-DD），用于跨天自动刷新
+let lastCalendarCountdownDay = '';
+// 启动时清理已过期满 7 天的倒计时（含失效的手动选择）
+pruneExpiredCountdowns();
+
+function normalizeCountdownName(raw) {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, CALENDAR_COUNTDOWN_NAME_MAX) : '';
+}
+
+function createCountdownId() {
+  return `cd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function calendarDayDiff(from, to) {
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / 86400000);
+}
+
+function startOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function sortCountdowns(list) {
+  return list.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    const ca = Number(a.createdAt) || 0;
+    const cb = Number(b.createdAt) || 0;
+    if (ca !== cb) return ca - cb;
+    return String(a.id).localeCompare(String(b.id));
+  });
+}
+
+function loadCustomCountdowns() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CALENDAR_COUNTDOWN_KEY) || 'null');
+    if (!Array.isArray(raw)) return [];
+    const list = [];
+    const seen = new Set();
+    raw.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const name = normalizeCountdownName(item.name);
+      const date = parseSolarDateKey(typeof item.date === 'string' ? item.date.trim() : '');
+      if (!name || !date) return;
+      const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 60) : createCountdownId();
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (list.length >= CALENDAR_COUNTDOWN_MAX) return;
+      list.push({
+        id,
+        name,
+        date: calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate()),
+        createdAt: Number(item.createdAt) || 0,
+      });
+    });
+    return list;
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCustomCountdowns() {
+  try {
+    localStorage.setItem(CALENDAR_COUNTDOWN_KEY, JSON.stringify(customCountdowns));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function formatCountdownDate(date, isEn) {
+  return isEn
+    ? `${CAL_MONTHS_SHORT_EN[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`
+    : `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+/** 从今天（含当天）向后查找最近的中国节日：遍历 getCalendarInfo 的节日（元旦 / 劳动节 / 国庆节 / 清明 / 除夕 / 农历节日）。 */
+function findNearestChineseFestival(now) {
+  const base = startOfLocalDay(now);
+  for (let offset = 0; offset <= 800; offset += 1) {
+    const date = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+    if (date.getFullYear() > 2100) break;
+    const info = getCalendarInfo(date);
+    if (info.festivals && info.festivals.length) {
+      return { name: info.festivals[0], date, lunar: info.lunar };
+    }
+  }
+  return null;
+}
+
+function loadSelectedCountdownId() {
+  try {
+    const raw = localStorage.getItem(CALENDAR_COUNTDOWN_SELECTED_KEY);
+    return typeof raw === 'string' ? raw.trim().slice(0, 60) : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function saveSelectedCountdownId() {
+  try {
+    if (selectedCountdownId) localStorage.setItem(CALENDAR_COUNTDOWN_SELECTED_KEY, selectedCountdownId);
+    else localStorage.removeItem(CALENDAR_COUNTDOWN_SELECTED_KEY);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** 清除手动选择，回到默认展示（时间最近的未过期事件）。 */
+function clearSelectedCountdown({ persist = true } = {}) {
+  if (!selectedCountdownId) return;
+  selectedCountdownId = '';
+  if (persist) saveSelectedCountdownId();
+}
+
+/**
+ * 自动删除已过期满 7 天的倒计时（calendarDayDiff(today, date) <= -7）。
+ * 删除成功时同步清理指向被删条目的手动选择；返回删除条数。
+ */
+function pruneExpiredCountdowns(now = new Date()) {
+  const today = startOfLocalDay(now);
+  const kept = [];
+  let removedSelected = false;
+  let removedCount = 0;
+  customCountdowns.forEach((item) => {
+    const date = parseSolarDateKey(item.date);
+    if (date && calendarDayDiff(today, date) <= -CALENDAR_COUNTDOWN_RETENTION_DAYS) {
+      removedCount += 1;
+      if (item.id === selectedCountdownId) removedSelected = true;
+      return;
+    }
+    kept.push(item);
+  });
+  if (!removedCount) return 0;
+  const prev = customCountdowns.slice();
+  customCountdowns = kept;
+  if (!saveCustomCountdowns()) {
+    customCountdowns = prev;
+    return 0;
+  }
+  if (removedSelected) clearSelectedCountdown();
+  return removedCount;
+}
+
+/**
+ * 解析当前应展示的自定义倒计时：
+ * 1. 手动选择的事件存在且未过期 → 展示它；
+ * 2. 否则（未选择 / 所选已删除或过期）→ 默认展示时间最近的一条未过期事件。
+ */
+function resolveDisplayedCountdown(today) {
+  const entries = customCountdowns
+    .map((item) => ({ item, dateObj: parseSolarDateKey(item.date) }))
+    .filter((entry) => entry.dateObj)
+    .map((entry) => ({ ...entry, days: calendarDayDiff(today, entry.dateObj) }));
+  if (selectedCountdownId) {
+    const chosen = entries.find((entry) => entry.item.id === selectedCountdownId);
+    if (chosen && chosen.days >= 0) return chosen;
+    clearSelectedCountdown();
+  }
+  const upcoming = entries.filter((entry) => entry.days >= 0);
+  if (!upcoming.length) return null;
+  upcoming.sort((a, b) => {
+    if (a.days !== b.days) return a.days - b.days;
+    const ca = Number(a.item.createdAt) || 0;
+    const cb = Number(b.item.createdAt) || 0;
+    if (ca !== cb) return ca - cb;
+    return String(a.item.id).localeCompare(String(b.item.id));
+  });
+  return upcoming[0];
+}
+
+/** 倒计时当前展示的事件：手动选择优先；否则默认最近一条未过期自定义倒计时；再无则回退到最近的中国节日。 */
+function getActiveCountdown(now) {
+  const today = startOfLocalDay(now);
+  const displayed = resolveDisplayedCountdown(today);
+  if (displayed) {
+    return {
+      kind: 'custom',
+      name: displayed.item.name,
+      date: displayed.dateObj,
+      days: displayed.days,
+    };
+  }
+  const festival = findNearestChineseFestival(today);
+  if (!festival) return null;
+  return {
+    kind: 'festival',
+    name: festival.name,
+    date: festival.date,
+    lunar: festival.lunar,
+    days: calendarDayDiff(today, festival.date),
+  };
+}
+
+/**
+ * 倒计时主文案的分段：事件名与剩余天数高亮（默认蓝色、紧急红色），
+ * 其余文字保持默认黑色；分段仍保留原有空格，使整行（含空格）都有连续下划线。
+ */
+function countdownHeadlineParts(active, isEn) {
+  const name = active.kind === 'festival' && isEn ? CAL_FESTIVAL_EN[active.name] || active.name : active.name;
+  if (active.days <= 0) {
+    return isEn
+      ? [{ text: 'Today is ' }, { text: name, hl: true }]
+      : [{ text: '今天是 ' }, { text: name, hl: true }];
+  }
+  if (isEn) {
+    return [
+      { text: String(active.days), hl: true },
+      { text: ` ${active.days === 1 ? 'day' : 'days'} until ` },
+      { text: name, hl: true },
+    ];
+  }
+  return [
+    { text: '距离 ' },
+    { text: name, hl: true },
+    { text: ' 还有 ' },
+    { text: String(active.days), hl: true },
+    { text: ' 天' },
+  ];
+}
+
+function countdownHeadline(active, isEn) {
+  return countdownHeadlineParts(active, isEn)
+    .map((part) => part.text)
+    .join('');
+}
+
+/** 渲染倒计时主文案分段（事件名 / 剩余天数带 .calendar-countdown-hl 高亮）。 */
+function renderCountdownHeadline(parts) {
+  const main = els.calendarCountdownMain;
+  if (!main) return;
+  const frag = document.createDocumentFragment();
+  parts.forEach((part) => {
+    const span = document.createElement('span');
+    span.className = `calendar-countdown-seg${part.hl ? ' calendar-countdown-hl' : ''}`;
+    span.textContent = part.text;
+    frag.appendChild(span);
+  });
+  main.replaceChildren(frag);
+}
+
+function countdownSubline(active, isEn) {
+  const date = active.date;
+  const dateText = formatCountdownDate(date, isEn);
+  if (active.kind === 'custom') return `${dateText} · ${isEn ? 'Custom' : '自定义'}`;
+  const lunar = active.lunar;
+  if (!lunar) return dateText;
+  // 阳历节日（元旦 / 劳动节 / 国庆节 / 清明）只显示阳历日期；农历节日补充农历日期
+  const key = `${date.getMonth() + 1}-${date.getDate()}`;
+  if (Object.prototype.hasOwnProperty.call(SOLAR_FESTIVALS, key) || active.name === '清明节') return dateText;
+  const lunarText = isEn
+    ? `Lunar ${lunar.isLeap ? 'Leap ' : ''}${lunar.month}/${lunar.day}`
+    : `农历${lunar.isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[lunar.month - 1]}月${LUNAR_DAY_NAMES[lunar.day - 1]}`;
+  return `${dateText} · ${lunarText}`;
+}
+
+function renderCalendarCountdown(now = new Date()) {
+  const box = els.calendarCountdown;
+  if (!box) return;
+  const removed = pruneExpiredCountdowns(now);
+  if (removed && countdownModalOpen) {
+    // 弹窗打开期间跨天自动清理：同步刷新列表与编辑状态
+    if (editingCountdownId && !customCountdowns.some((item) => item.id === editingCountdownId)) {
+      resetCountdownFormToAdd();
+    }
+    syncCountdownModalLang();
+    renderCountdownList();
+    updateCountdownPreview();
+  }
+  const isEn = calendarLang === 'en';
+  lastCalendarCountdownDay = calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+  // 顶部倒计时不再显示「倒计时」标签（标签节点已移除），仅保留无障碍名称
+  const tag = isEn ? 'Countdown' : '倒计时';
+  const active = getActiveCountdown(now);
+  const hint = isEn ? 'Click to add a custom countdown' : '点击添加自定义倒计时';
+  if (!active) {
+    renderCountdownHeadline([{ text: isEn ? 'No upcoming festival' : '暂无节日' }]);
+    if (els.calendarCountdownSub) els.calendarCountdownSub.textContent = '';
+    box.title = hint;
+    box.setAttribute('aria-label', isEn ? `${tag}. ${hint}` : `${tag}。${hint}`);
+    box.classList.remove('is-custom', 'is-urgent');
+    return;
+  }
+  const parts = countdownHeadlineParts(active, isEn);
+  const main = countdownHeadline(active, isEn);
+  const sub = countdownSubline(active, isEn);
+  renderCountdownHeadline(parts);
+  if (els.calendarCountdownSub) els.calendarCountdownSub.textContent = sub;
+  box.title = `${main} · ${hint}`;
+  box.setAttribute('aria-label', isEn ? `${tag}: ${main}. ${hint}` : `${tag}：${main}。${hint}`);
+  box.classList.toggle('is-custom', active.kind === 'custom');
+  // 仅剩 3 天及以内（含今天）自动标红；其余默认黑色
+  box.classList.toggle('is-urgent', active.days <= CALENDAR_COUNTDOWN_URGENT_DAYS);
+}
+
+function syncCalendarTopbarLang() {
+  const isEn = calendarLang === 'en';
+  const prevTitle = isEn ? 'Previous month' : '上个月';
+  const nextTitle = isEn ? 'Next month' : '下个月';
+  if (els.calendarPrevBtn) {
+    els.calendarPrevBtn.title = prevTitle;
+    els.calendarPrevBtn.setAttribute('aria-label', prevTitle);
+  }
+  if (els.calendarNextBtn) {
+    els.calendarNextBtn.title = nextTitle;
+    els.calendarNextBtn.setAttribute('aria-label', nextTitle);
+  }
+}
+
+function syncCountdownModalLang() {
+  const isEn = calendarLang === 'en';
+  const editing = !!editingCountdownId;
+  if (els.countdownModalTitle) {
+    els.countdownModalTitle.textContent = editing
+      ? isEn ? 'Edit countdown' : '编辑倒计时'
+      : isEn ? 'Add countdown' : '添加倒计时';
+  }
+  if (els.countdownNameLabel) els.countdownNameLabel.textContent = isEn ? 'Event name' : '事件名称';
+  if (els.countdownDateLabel) els.countdownDateLabel.textContent = isEn ? 'Target date' : '目标日期';
+  if (els.countdownNameInput) {
+    els.countdownNameInput.placeholder = isEn ? 'e.g. Birthday, anniversary, trip' : '例如：生日、纪念日、旅行';
+    els.countdownNameInput.setAttribute('aria-label', isEn ? 'Countdown event name' : '倒计时事件名称');
+  }
+  if (els.countdownDateInput) els.countdownDateInput.setAttribute('aria-label', isEn ? 'Countdown target date' : '倒计时目标日期');
+  if (els.countdownListTitle) els.countdownListTitle.textContent = isEn ? 'Saved countdowns' : '已添加的倒计时';
+  if (els.countdownCancel) els.countdownCancel.textContent = isEn ? 'Cancel' : '取消';
+  if (els.countdownConfirm) els.countdownConfirm.textContent = editing ? (isEn ? 'Save' : '保存') : isEn ? 'Add' : '添加';
+  if (els.countdownEditCancel) {
+    els.countdownEditCancel.hidden = !editing;
+    els.countdownEditCancel.textContent = isEn ? 'Cancel edit' : '取消编辑';
+    els.countdownEditCancel.setAttribute('aria-label', isEn ? 'Cancel editing countdown' : '取消编辑倒计时');
+  }
+  if (els.countdownResetBtn) {
+    els.countdownResetBtn.hidden = !selectedCountdownId;
+    els.countdownResetBtn.textContent = isEn ? 'Use default' : '恢复默认';
+    els.countdownResetBtn.title = isEn
+      ? 'Restore default: show the nearest upcoming countdown'
+      : '恢复默认展示：时间最近的倒计时';
+    els.countdownResetBtn.setAttribute(
+      'aria-label',
+      isEn ? 'Restore default countdown display' : '恢复默认倒计时展示'
+    );
+  }
+}
+
+function countdownTodayKey() {
+  const now = new Date();
+  return calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** 把弹窗表单恢复为新增模式（清空名称、日期重置为今天、标题/按钮还原）。 */
+function resetCountdownFormToAdd({ clearInputs = true } = {}) {
+  editingCountdownId = '';
+  if (clearInputs) {
+    const todayKey = countdownTodayKey();
+    if (els.countdownNameInput) els.countdownNameInput.value = '';
+    if (els.countdownDateInput) {
+      els.countdownDateInput.min = todayKey;
+      els.countdownDateInput.max = '2100-12-31';
+      els.countdownDateInput.value = todayKey;
+    }
+  }
+  syncCountdownModalLang();
+}
+
+/** 点击已添加的倒计时条目：载入名称 / 日期进入编辑模式。 */
+function startCountdownEdit(id) {
+  if (!countdownModalOpen) return;
+  const item = customCountdowns.find((entry) => entry.id === id);
+  if (!item) return;
+  editingCountdownId = item.id;
+  if (els.countdownNameInput) els.countdownNameInput.value = item.name;
+  if (els.countdownDateInput) {
+    els.countdownDateInput.min = '1900-01-01';
+    els.countdownDateInput.max = '2100-12-31';
+    els.countdownDateInput.value = item.date;
+  }
+  syncCountdownModalLang();
+  renderCountdownList();
+  updateCountdownPreview();
+  if (els.countdownNameInput && typeof els.countdownNameInput.focus === 'function') {
+    els.countdownNameInput.focus({ preventScroll: true });
+  }
+}
+
+function updateCountdownPreview() {
+  const node = els.countdownPreview;
+  if (!node) return;
+  const isEn = calendarLang === 'en';
+  node.classList.remove('is-invalid');
+  const raw = els.countdownDateInput ? els.countdownDateInput.value : '';
+  if (!raw) {
+    node.textContent = isEn ? 'Please choose a target date' : '请选择目标日期';
+    node.classList.add('is-invalid');
+    return;
+  }
+  const date = parseSolarDateKey(raw);
+  if (!date) {
+    node.textContent = isEn ? 'Please choose a valid date (1900–2100)' : '请选择 1900–2100 年之间的有效日期';
+    node.classList.add('is-invalid');
+    return;
+  }
+  const today = startOfLocalDay(new Date());
+  const days = calendarDayDiff(today, date);
+  const dateText = formatCountdownDate(date, isEn);
+  if (days < 0) {
+    // 编辑已有倒计时允许保留 / 修改为最近 7 天内的历史日期（标注已过去天数）；新增仍要求今天或之后
+    if (editingCountdownId) {
+      if (days <= -CALENDAR_COUNTDOWN_RETENTION_DAYS) {
+        node.textContent = isEn
+          ? `Dates ${CALENDAR_COUNTDOWN_RETENTION_DAYS} or more days past are auto-removed`
+          : `过期满 ${CALENDAR_COUNTDOWN_RETENTION_DAYS} 天的日期会被自动删除，请选择更近的日期`;
+        node.classList.add('is-invalid');
+        return;
+      }
+      const past = Math.abs(days);
+      node.textContent = isEn ? `${dateText} · ${past} ${past === 1 ? 'day' : 'days'} ago` : `${dateText} · 已过去 ${past} 天`;
+      return;
+    }
+    node.textContent = isEn ? 'Please choose today or a future date' : '请选择今天或之后的日期';
+    node.classList.add('is-invalid');
+    return;
+  }
+  if (days === 0) {
+    node.textContent = isEn ? `${dateText} · Today` : `${dateText} · 就是今天`;
+    return;
+  }
+  node.textContent = isEn
+    ? `${days} ${days === 1 ? 'day' : 'days'} from ${dateText}`
+    : `距离 ${dateText} 还有 ${days} 天`;
+}
+
+function renderCountdownList() {
+  const wrap = els.countdownListWrap;
+  const list = els.countdownList;
+  if (!wrap || !list) return;
+  pruneExpiredCountdowns();
+  const isEn = calendarLang === 'en';
+  const today = startOfLocalDay(new Date());
+  const hadManualSelection = !!selectedCountdownId;
+  const displayed = resolveDisplayedCountdown(today);
+  // 手动选中的事件已过期：resolve 会自动清除选择，这里同步「恢复默认」按钮显隐
+  if (hadManualSelection && !selectedCountdownId) syncCountdownModalLang();
+  const displayedId = displayed ? displayed.item.id : '';
+  const sorted = sortCountdowns(customCountdowns);
+  wrap.hidden = sorted.length === 0;
+  if (!sorted.length) {
+    list.replaceChildren();
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  sorted.forEach((item) => {
+    const date = parseSolarDateKey(item.date);
+    if (!date) return;
+    const days = calendarDayDiff(today, date);
+    const isPast = days < 0;
+    const editing = editingCountdownId === item.id;
+    const isDisplayed = !isPast && item.id === displayedId;
+    const row = makeEl(
+      'li',
+      `calendar-countdown-item${isPast ? ' is-past' : ''}${isDisplayed ? ' is-displayed' : ''}${editing ? ' is-editing' : ''}`
+    );
+    row.dataset.countdownId = item.id;
+    const editBtn = makeEl('button', 'calendar-countdown-item-info calendar-countdown-item-edit');
+    editBtn.type = 'button';
+    editBtn.dataset.countdownEdit = item.id;
+    editBtn.title = isEn ? 'Click to edit name and date' : '点击修改名称和日期';
+    editBtn.setAttribute('aria-label', isEn ? `Edit countdown ${item.name}` : `编辑倒计时 ${item.name}`);
+    editBtn.setAttribute('aria-pressed', editing ? 'true' : 'false');
+    const nameEl = makeEl('span', 'calendar-countdown-item-name', item.name);
+    let rel = '';
+    if (days < 0) {
+      const past = Math.abs(days);
+      rel = isEn ? `${past} ${past === 1 ? 'day' : 'days'} ago` : `已过去 ${past} 天`;
+    } else if (days === 0) {
+      rel = isEn ? 'Today' : '今天';
+    } else {
+      rel = isEn ? `${days} ${days === 1 ? 'day' : 'days'} left` : `还有 ${days} 天`;
+    }
+    const meta = makeEl('span', 'calendar-countdown-item-meta', `${formatCountdownDate(date, isEn)} · ${rel}`);
+    editBtn.append(nameEl, meta);
+    row.append(editBtn);
+    // 过期条目置灰且不可选择展示；未过期条目提供「展示 / 展示中」按钮手动切换顶部展示事件
+    if (!isPast) {
+      const selectBtn = makeEl(
+        'button',
+        'calendar-countdown-item-select',
+        isDisplayed ? (isEn ? 'Showing' : '展示中') : isEn ? 'Show' : '展示'
+      );
+      selectBtn.type = 'button';
+      selectBtn.dataset.countdownSelect = item.id;
+      selectBtn.setAttribute('aria-pressed', isDisplayed ? 'true' : 'false');
+      selectBtn.title = isDisplayed
+        ? isEn
+          ? 'Currently displayed in the top countdown'
+          : '当前在顶部倒计时展示'
+        : isEn
+          ? 'Show this countdown in the top countdown'
+          : '在顶部倒计时展示此事件';
+      selectBtn.setAttribute(
+        'aria-label',
+        isDisplayed
+          ? isEn
+            ? `Showing countdown ${item.name}`
+            : `正在展示倒计时 ${item.name}`
+          : isEn
+            ? `Show countdown ${item.name}`
+            : `展示倒计时 ${item.name}`
+      );
+      row.append(selectBtn);
+    }
+    const del = makeEl('button', 'calendar-countdown-item-delete', isEn ? 'Delete' : '删除');
+    del.type = 'button';
+    del.dataset.countdownDelete = item.id;
+    del.setAttribute('aria-label', isEn ? `Delete countdown ${item.name}` : `删除倒计时 ${item.name}`);
+    row.append(del);
+    frag.appendChild(row);
+  });
+  list.replaceChildren(frag);
+}
+
+/** 手动选择 / 取消选择要展示的倒计时（再次点击已手动选中的条目恢复默认）。 */
+function selectCustomCountdown(id) {
+  if (!countdownModalOpen) return;
+  const item = customCountdowns.find((entry) => entry.id === id);
+  if (!item) return;
+  const isEn = calendarLang === 'en';
+  const date = parseSolarDateKey(item.date);
+  if (!date) return;
+  if (calendarDayDiff(startOfLocalDay(new Date()), date) < 0) {
+    toast(isEn ? 'Expired countdowns cannot be displayed' : '已过期的倒计时不能展示', true);
+    return;
+  }
+  if (selectedCountdownId === id) {
+    selectedCountdownId = '';
+    saveSelectedCountdownId();
+    syncCountdownModalLang();
+    renderCountdownList();
+    renderCalendarCountdown();
+    toast(isEn ? 'Restored default countdown display' : '已恢复默认展示');
+    return;
+  }
+  selectedCountdownId = id;
+  saveSelectedCountdownId();
+  syncCountdownModalLang();
+  renderCountdownList();
+  renderCalendarCountdown();
+  toast(isEn ? `Displaying countdown: ${item.name}` : `已展示倒计时：${item.name}`);
+}
+
+/** 「恢复默认」：清除手动选择，顶部改为展示时间最近的一条未过期事件。 */
+function restoreDefaultCountdownDisplay() {
+  if (!selectedCountdownId) return;
+  const isEn = calendarLang === 'en';
+  selectedCountdownId = '';
+  saveSelectedCountdownId();
+  syncCountdownModalLang();
+  renderCountdownList();
+  renderCalendarCountdown();
+  toast(isEn ? 'Restored default countdown display' : '已恢复默认展示');
+}
+
+function openCountdownModal() {
+  if (!calendarViewOpen || countdownModalOpen || !els.countdownModal) return;
+  if (calendarJumpOpen) closeCalendarJumpModal({ restoreFocus: false });
+  countdownModalOpen = true;
+  pruneExpiredCountdowns();
+  resetCountdownFormToAdd();
+  renderCountdownList();
+  updateCountdownPreview();
+  els.countdownModal.hidden = false;
+  void els.countdownModal.offsetWidth;
+  els.countdownModal.classList.add('is-open');
+  window.setTimeout(() => {
+    if (countdownModalOpen && els.countdownNameInput && typeof els.countdownNameInput.focus === 'function') {
+      els.countdownNameInput.focus({ preventScroll: true });
+    }
+  }, 30);
+}
+
+function closeCountdownModal({ restoreFocus = true } = {}) {
+  if (!countdownModalOpen) return;
+  countdownModalOpen = false;
+  editingCountdownId = '';
+  if (els.countdownModal) {
+    els.countdownModal.classList.remove('is-open');
+    els.countdownModal.hidden = true;
+  }
+  if (restoreFocus && els.calendarCountdown && document.contains(els.calendarCountdown)) {
+    // 焦点归还倒计时 div 时不显示焦点描边，焦点移走即恢复（之后用 Tab 仍正常显示）
+    const target = els.calendarCountdown;
+    target.classList.add('is-return-focus');
+    target.addEventListener(
+      'blur',
+      () => {
+        target.classList.remove('is-return-focus');
+      },
+      { once: true },
+    );
+    target.focus({ preventScroll: true });
+  }
+}
+
+function confirmCountdownAdd() {
+  if (!countdownModalOpen) return;
+  pruneExpiredCountdowns();
+  if (editingCountdownId && !customCountdowns.some((item) => item.id === editingCountdownId)) {
+    resetCountdownFormToAdd();
+  }
+  const isEn = calendarLang === 'en';
+  const editing = editingCountdownId ? customCountdowns.find((item) => item.id === editingCountdownId) : null;
+  const isEditing = !!editing;
+  const name = normalizeCountdownName(els.countdownNameInput ? els.countdownNameInput.value : '');
+  if (!name) {
+    toast(isEn ? 'Please enter an event name' : '请输入倒计时名称', true);
+    if (els.countdownNameInput) els.countdownNameInput.focus({ preventScroll: true });
+    return;
+  }
+  const date = parseSolarDateKey(els.countdownDateInput ? els.countdownDateInput.value : '');
+  if (!date) {
+    toast(isEn ? 'Please choose a valid date' : '请选择有效日期', true);
+    if (els.countdownDateInput) els.countdownDateInput.focus({ preventScroll: true });
+    return;
+  }
+  const today = startOfLocalDay(new Date());
+  // 新增：必须为今天或之后；编辑已有倒计时：允许今天或最近 7 天内的历史日期（过期满 7 天会被自动清理，不允许保存）
+  const days = calendarDayDiff(today, date);
+  if (isEditing) {
+    if (days <= -CALENDAR_COUNTDOWN_RETENTION_DAYS) {
+      toast(
+        isEn
+          ? `Dates ${CALENDAR_COUNTDOWN_RETENTION_DAYS} or more days past are auto-removed, please choose a more recent date`
+          : `过期满 ${CALENDAR_COUNTDOWN_RETENTION_DAYS} 天的日期会被自动删除，请选择更近的日期`,
+        true
+      );
+      if (els.countdownDateInput) els.countdownDateInput.focus({ preventScroll: true });
+      return;
+    }
+  } else if (days < 0) {
+    toast(isEn ? 'Please choose today or a future date' : '请选择今天或之后的日期', true);
+    if (els.countdownDateInput) els.countdownDateInput.focus({ preventScroll: true });
+    return;
+  }
+  const dateKey = calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+  if (customCountdowns.some((item) => item.id !== editingCountdownId && item.name === name && item.date === dateKey)) {
+    toast(isEn ? 'This countdown already exists' : '已存在相同的倒计时', true);
+    return;
+  }
+  if (isEditing) {
+    const prevName = editing.name;
+    const prevDate = editing.date;
+    editing.name = name;
+    editing.date = dateKey;
+    if (!saveCustomCountdowns()) {
+      editing.name = prevName;
+      editing.date = prevDate;
+      toast(isEn ? 'Failed to save countdown' : '保存倒计时失败', true);
+      return;
+    }
+    closeCountdownModal();
+    renderCalendarCountdown();
+    toast(isEn ? `Countdown updated: ${name}` : `已更新倒计时：${name}`);
+    return;
+  }
+  if (customCountdowns.length >= CALENDAR_COUNTDOWN_MAX) {
+    toast(isEn ? `You can add up to ${CALENDAR_COUNTDOWN_MAX} countdowns` : `最多添加 ${CALENDAR_COUNTDOWN_MAX} 个倒计时`, true);
+    return;
+  }
+  const item = { id: createCountdownId(), name, date: dateKey, createdAt: Date.now() };
+  customCountdowns.push(item);
+  if (!saveCustomCountdowns()) {
+    customCountdowns.pop();
+    toast(isEn ? 'Failed to save countdown' : '保存倒计时失败', true);
+    return;
+  }
+  closeCountdownModal();
+  renderCalendarCountdown();
+  toast(isEn ? `Countdown added: ${name}` : `已添加倒计时：${name}`);
+}
+
+function deleteCustomCountdown(id) {
+  const index = customCountdowns.findIndex((item) => item.id === id);
+  if (index < 0) return;
+  const isEn = calendarLang === 'en';
+  const removed = customCountdowns[index];
+  const wasEditing = editingCountdownId === id;
+  const wasSelected = selectedCountdownId === id;
+  customCountdowns.splice(index, 1);
+  if (!saveCustomCountdowns()) {
+    customCountdowns.splice(index, 0, removed);
+    toast(isEn ? 'Failed to delete countdown' : '删除倒计时失败', true);
+    return;
+  }
+  if (wasSelected) clearSelectedCountdown();
+  if (wasEditing) resetCountdownFormToAdd();
+  syncCountdownModalLang();
+  renderCountdownList();
+  if (wasEditing) updateCountdownPreview();
+  renderCalendarCountdown();
+  toast(isEn ? `Deleted countdown: ${removed.name}` : `已删除倒计时：${removed.name}`);
 }
 
 function renderCalendarView() {
   if (!els.calendarGrid) return;
+  cancelCalendarPageTurn();
   const now = new Date();
   const year = calendarViewYear;
   const monthIndex = calendarViewMonth;
@@ -8736,12 +14395,10 @@ function renderCalendarView() {
         : `农历${lunar.isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[lunar.month - 1]}月${LUNAR_DAY_NAMES[lunar.day - 1]}`
       : '';
     const aria = isEn
-      ? `${CAL_MONTHS_FULL_EN[monthIndex]} ${day}, ${year} ${CAL_WEEKDAYS_FULL_EN[weekday]}${lunarFull ? `, ${lunarFull}` : ''}${
-          festivals.length ? `, ${festivals.join(', ')}` : ''
-        }${isToday ? ', today' : ''}${isSelected ? ', selected' : ''}`
-      : `${year}年${monthIndex + 1}月${day}日 星期${weekdayNames[weekday]}${lunarFull ? ` ${lunarFull}` : ''}${
-          festivals.length ? ` ${festivals.join('、')}` : ''
-        }${isToday ? ' 今天' : ''}${isSelected ? ' 已选中' : ''}`;
+      ? `${CAL_MONTHS_FULL_EN[monthIndex]} ${day}, ${year} ${CAL_WEEKDAYS_FULL_EN[weekday]}${lunarFull ? `, ${lunarFull}` : ''}${festivals.length ? `, ${festivals.join(', ')}` : ''
+      }${isToday ? ', today' : ''}${isSelected ? ', selected' : ''}`
+      : `${year}年${monthIndex + 1}月${day}日 星期${weekdayNames[weekday]}${lunarFull ? ` ${lunarFull}` : ''}${festivals.length ? ` ${festivals.join('、')}` : ''
+      }${isToday ? ' 今天' : ''}${isSelected ? ' 已选中' : ''}`;
     cell.setAttribute('aria-label', aria);
     cell.title = aria;
     const solar = makeEl('span', 'cal-solar', String(day));
@@ -8761,7 +14418,9 @@ function renderCalendarView() {
     els.calendarTodayBtn.setAttribute('aria-label', title);
     els.calendarTodayBtn.classList.toggle('is-visible', !isCurrentMonth);
   }
+  syncCalendarTopbarLang();
   syncCalendarJumpLang();
+  renderCalendarCountdown(now);
 }
 
 function bindImmersionEvents() {
@@ -8770,7 +14429,74 @@ function bindImmersionEvents() {
   applyClockPrefs({ force: true });
   if (els.clockTime) els.clockTime.addEventListener('click', openClockView);
   if (els.clockDate) els.clockDate.addEventListener('click', openCalendarView);
+  [els.clockSettingsBtn, els.calendarSettingsBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openClockToolsSettings();
+    });
+  });
   if (els.calendarTodayBtn) els.calendarTodayBtn.addEventListener('click', goToCalendarToday);
+  // 顶部左侧上个月 / 右侧下个月
+  if (els.calendarPrevBtn) els.calendarPrevBtn.addEventListener('click', () => shiftCalendarMonth(-1));
+  if (els.calendarNextBtn) els.calendarNextBtn.addEventListener('click', () => shiftCalendarMonth(1));
+  // 顶部居中倒计时：点击（或键盘 Enter / 空格）打开自定义倒计时弹窗
+  if (els.calendarCountdown) {
+    els.calendarCountdown.addEventListener('click', openCountdownModal);
+    els.calendarCountdown.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      openCountdownModal();
+    });
+  }
+  if (els.countdownForm) {
+    els.countdownForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      confirmCountdownAdd();
+    });
+  }
+  if (els.countdownCancel) els.countdownCancel.addEventListener('click', () => closeCountdownModal());
+  if (els.countdownEditCancel) {
+    els.countdownEditCancel.addEventListener('click', () => {
+      resetCountdownFormToAdd();
+      renderCountdownList();
+      updateCountdownPreview();
+      if (els.countdownNameInput) els.countdownNameInput.focus({ preventScroll: true });
+    });
+  }
+  if (els.countdownDateInput) {
+    els.countdownDateInput.addEventListener('input', updateCountdownPreview);
+    els.countdownDateInput.addEventListener('change', updateCountdownPreview);
+  }
+  if (els.countdownResetBtn) {
+    els.countdownResetBtn.addEventListener('click', () => restoreDefaultCountdownDisplay());
+  }
+  if (els.countdownList) {
+    els.countdownList.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const delBtn = target.closest('[data-countdown-delete]');
+      if (delBtn) {
+        deleteCustomCountdown(delBtn.dataset.countdownDelete || '');
+        return;
+      }
+      const selectBtn = target.closest('[data-countdown-select]');
+      if (selectBtn) {
+        selectCustomCountdown(selectBtn.dataset.countdownSelect || '');
+        return;
+      }
+      const row = target.closest('.calendar-countdown-item');
+      if (row && row.dataset.countdownId) startCountdownEdit(row.dataset.countdownId);
+    });
+  }
+  if (els.countdownModal) {
+    // 点击遮罩空白处关闭；点击卡片内部不关闭
+    els.countdownModal.addEventListener('click', (event) => {
+      if (event.target === els.countdownModal) closeCountdownModal();
+    });
+  }
   if (els.calendarJumpBtn) els.calendarJumpBtn.addEventListener('click', openCalendarJumpModal);
   if (els.calendarJumpCancel) els.calendarJumpCancel.addEventListener('click', () => closeCalendarJumpModal());
   if (els.calendarJumpConfirm) els.calendarJumpConfirm.addEventListener('click', confirmCalendarJump);
@@ -8851,18 +14577,29 @@ function bindImmersionEvents() {
 
 async function init() {
   ui = await loadUi();
+  loadBingWallpaperCache();
+  loadBingGalleryCache();
+  releaseUnusedBingPinned();
+  if (bingGalleryCacheIsFresh()) {
+    const newest = bingGalleryCache.items[0];
+    if (
+      newest &&
+      newest.url &&
+      (!bingWallpaperState ||
+        bingWallpaperState.date !== localDateStamp() ||
+        bingWallpaperState.url !== newest.url)
+    ) {
+      bingWallpaperState = {
+        date: localDateStamp(),
+        url: newest.url,
+        title: newest.title,
+        copyright: newest.copyright,
+      };
+      saveBingWallpaperCache(bingWallpaperState);
+    }
+  }
   navStore = await loadNavStore();
   rebuildNavCategories();
-  if (
-    ui.security &&
-    ui.security.enabled &&
-    navCategories.length &&
-    navCategories[0].viewMode === 'password' &&
-    navCategories[0].enabled
-  ) {
-    const fallbackIndex = navCategories.findIndex((category) => category.viewMode !== 'password');
-    currentCategory = fallbackIndex >= 0 ? fallbackIndex : 0;
-  }
   buildCategoryTabs();
   buildPager();
   buildEngineMenu();
@@ -8883,6 +14620,8 @@ async function init() {
   bindNavAdminEvents();
   bindLinkEditorEvents();
   bindContextMenuEvents();
+  bindSortableEvents();
+  bindSearchOffsetEvents();
   bindBackupEvents();
   bindAppearanceEvents();
   bindSiteToolsEvents();
@@ -8891,19 +14630,18 @@ async function init() {
   bindImmersionEvents();
   bindTimerEvents();
   document.addEventListener('keydown', onGlobalKeydown);
+  document.addEventListener('click', onDocumentClickHideNavBody, true);
+  // 阻止双击（含三击）在任意页面元素及输入框内选中文字
+  document.addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.button === 0 && event.detail > 1) event.preventDefault();
+    },
+    true
+  );
 
   // 初始渲染：默认展示第一个分类“常用导航”
   renderGrid(false);
-  if (
-    navCategories.length &&
-    navCategories[currentCategory] &&
-    navCategories[currentCategory].viewMode === 'password' &&
-    ui.security &&
-    ui.security.enabled &&
-    !catUnlockedIds.has(navCategories[currentCategory].id)
-  ) {
-    openCategoryUnlock(currentCategory, navCategories[currentCategory]);
-  }
 
   els.body.classList.remove('is-loading');
   els.body.classList.add('is-ready');
@@ -8917,6 +14655,8 @@ async function init() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshBackupState({ silent: true });
   });
+  // 每日必应壁纸：初始化后拉取当日图片（当天已缓存时不发请求）
+  void refreshBingWallpaper();
 }
 
 init().catch((error) => {

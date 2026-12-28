@@ -1,157 +1,392 @@
 <!doctype html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="utf-8">
-  <meta name="color-scheme" content="light">
-  <meta name="description" content="iNewTab 新标签页：小艾导航分类目录、本地书签定时备份。">
+  <meta name="color-scheme"
+        content="light">
+  <meta name="description"
+        content="iNewTab 新标签页：小艾导航分类目录、本地书签定时备份。">
   <title>新标签页</title>
-  <link rel="icon" id="faviconLink" type="image/png" href="assets/icons/logo.png">
+  <link rel="icon"
+        id="faviconLink"
+        type="image/png"
+        href="assets/icons/logo.png">
   <!-- 新标签页焦点引导：必须在样式与主逻辑之前同步执行，避免地址栏保持聚焦，并将地址栏恢复为空白的新标签页状态（见 js/newtab-focus-boot.js） -->
   <script src="js/newtab-focus-boot.js"></script>
-  <link rel="stylesheet" href="css/newtab.css">
+  <link rel="stylesheet"
+        href="css/newtab.css">
 </head>
+
 <body class="is-loading">
   <!-- 背景：双图层用于壁纸切换时交叉淡入淡出 -->
-  <div class="bg" aria-hidden="true">
-    <div class="bg-layer is-active" id="bgLayerA"></div>
-    <div class="bg-layer" id="bgLayerB"></div>
+  <div class="bg"
+       aria-hidden="true">
+    <div class="bg-layer is-active"
+         id="bgLayerA"></div>
+    <div class="bg-layer"
+         id="bgLayerB"></div>
     <div class="bg-tint"></div>
     <div class="bg-vignette"></div>
   </div>
 
   <!-- 搜索聚焦时的黑色遮罩：透明度由外观设置中的“聚焦背景透明度”控制 -->
-  <div class="focus-veil" id="focusVeil" aria-hidden="true"></div>
+  <div class="focus-veil"
+       id="focusVeil"
+       aria-hidden="true"></div>
 
   <!-- 顶部栏 -->
   <header class="topbar">
     <div class="brand-group">
-      <div class="brand" aria-label="iNewTab 新标签页">
-        <button class="brand-logo-btn" id="brandLogoBtn" type="button" aria-label="刷新页面" title="点击刷新页面">
-          <img class="brand-logo" id="brandLogo" src="assets/icons/logo.png" alt="" width="38" height="38">
+      <div class="brand"
+           aria-label="iNewTab 新标签页">
+        <button class="brand-logo-btn"
+                id="brandLogoBtn"
+                type="button"
+                aria-label="刷新页面"
+                title="点击刷新页面">
+          <img class="brand-logo"
+               id="brandLogo"
+               src="assets/icons/logo.png"
+               alt=""
+               width="38"
+               height="38">
         </button>
         <div class="brand-text">
           <strong>iNewTab</strong>
           <span>小艾导航</span>
         </div>
       </div>
-      <span class="clock-divider brand-divider" aria-hidden="true"></span>
-      <div class="clock" id="clockWidget" aria-label="当前时间和日期">
-        <button class="clock-time" id="clockTime" type="button" aria-label="打开全屏时钟" title="点击进入全屏时钟"><span class="clock-period clock-period-pre" id="clockPeriodPre" hidden></span><span class="clock-digit" id="clockHour">--</span><span class="clock-colon" id="clockColon1" aria-hidden="true">:</span><span class="clock-digit" id="clockMinute">--</span><span class="clock-colon" id="clockColon2" aria-hidden="true" hidden>:</span><span class="clock-digit clock-second" id="clockSecond" hidden>--</span><span class="clock-period clock-period-post" id="clockPeriodPost" hidden></span></button>
-        <span class="clock-divider" aria-hidden="true"></span>
-        <button class="clock-date" id="clockDate" type="button" aria-label="打开日历" title="点击打开日历"></button>
+      <span class="clock-divider brand-divider"
+            aria-hidden="true"></span>
+      <div class="clock"
+           id="clockWidget"
+           aria-label="当前时间和日期">
+        <button class="clock-time"
+                id="clockTime"
+                type="button"
+                aria-label="打开全屏时钟"
+                title="点击进入全屏时钟"><span class="clock-period clock-period-pre"
+                id="clockPeriodPre"
+                hidden></span><span class="clock-digit"
+                id="clockHour">--</span><span class="clock-colon"
+                id="clockColon1"
+                aria-hidden="true">:</span><span class="clock-digit"
+                id="clockMinute">--</span><span class="clock-colon"
+                id="clockColon2"
+                aria-hidden="true"
+                hidden>:</span><span class="clock-digit clock-second"
+                id="clockSecond"
+                hidden>--</span><span class="clock-period clock-period-post"
+                id="clockPeriodPost"
+                hidden></span><span class="clock-timer-dot"
+                id="clockTimerDot"
+                aria-hidden="true"
+                hidden></span></button>
+        <span class="clock-divider"
+              aria-hidden="true"></span>
+        <button class="clock-date"
+                id="clockDate"
+                type="button"
+                aria-label="打开日历"
+                title="点击打开日历"></button>
       </div>
     </div>
-    <button class="icon-glass open-drawer" id="openDrawer" type="button" aria-label="打开设置中心" title="设置中心" aria-haspopup="dialog" aria-controls="drawer">
-      <svg class="ico" aria-hidden="true"><use href="#i-gear"></use></svg>
-    </button>
+    <div class="topbar-right">
+      <!-- 名言警句：位于设置按钮左侧，点击切换下一句；悬停 1 秒后正下方出现「复制」tooltip -->
+      <div class="quote-anchor"
+           id="quoteAnchor">
+        <button class="quote-widget"
+                id="quoteWidget"
+                type="button"
+                aria-label="名言警句">
+          <span class="quote-mark"
+                id="quoteOpenMark"
+                aria-hidden="true">「</span>
+          <span class="quote-text"
+                id="quoteText"
+                data-lines="1"></span>
+          <span class="quote-mark quote-mark-end"
+                id="quoteCloseMark"
+                aria-hidden="true">」</span>
+        </button>
+        <span class="quote-copy-tip"
+              id="quoteCopyTip"
+              aria-hidden="true">复制</span>
+      </div>
+      <button class="icon-glass open-drawer"
+              id="openDrawer"
+              type="button"
+              aria-label="打开设置中心"
+              title="设置中心"
+              aria-haspopup="dialog"
+              aria-controls="drawer">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-gear"></use>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <!-- 主舞台：搜索框在上，分类导航固定在搜索框下方 -->
-  <main class="stage" id="stage">
-    <section class="hero" aria-label="导航">
+  <main class="stage"
+        id="stage">
+    <section class="hero"
+             aria-label="导航">
       <!-- 搜索 -->
-      <div class="search-shell" id="searchShell">
-        <form class="search-box" id="searchForm" role="search" autocomplete="off" novalidate>
-          <button class="engine-btn" id="engineBtn" type="button" aria-label="切换搜索引擎" aria-haspopup="listbox" aria-expanded="false" title="切换搜索引擎">
-            <span class="engine-glyph" id="engineGlyph" data-engine="bing">B</span>
+      <div class="search-shell"
+           id="searchShell">
+        <form class="search-box"
+              id="searchForm"
+              role="search"
+              autocomplete="off"
+              novalidate>
+          <button class="engine-btn"
+                  id="engineBtn"
+                  type="button"
+                  aria-label="切换搜索引擎"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  title="切换搜索引擎">
+            <span class="engine-glyph"
+                  id="engineGlyph"
+                  data-engine="bing">B</span>
           </button>
-          <input class="search-input" id="searchInput" type="text" name="q" placeholder="空格聚焦，回车搜索…" aria-label="搜索或输入网址" aria-autocomplete="list" aria-controls="suggestPanel" aria-expanded="false" spellcheck="false">
-          <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索内容" title="清空" hidden>
-            <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+          <input class="search-input"
+                 id="searchInput"
+                 type="text"
+                 name="q"
+                 placeholder="空格聚焦，回车搜索…"
+                 aria-label="搜索或输入网址"
+                 aria-autocomplete="list"
+                 aria-controls="suggestPanel"
+                 aria-expanded="false"
+                 spellcheck="false">
+          <button class="search-clear"
+                  id="searchClear"
+                  type="button"
+                  aria-label="清空搜索内容"
+                  title="清空"
+                  hidden>
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-close"></use>
+            </svg>
           </button>
-          <button class="search-submit" id="searchSubmit" type="submit">搜索</button>
+          <button class="search-submit"
+                  id="searchSubmit"
+                  type="submit">搜索</button>
         </form>
 
-        <div class="engine-menu" id="engineMenu" role="listbox" aria-label="选择搜索引擎" hidden></div>
-        <div class="suggest-panel" id="suggestPanel" role="listbox" aria-label="搜索建议" hidden></div>
+        <div class="engine-menu"
+             id="engineMenu"
+             role="listbox"
+             aria-label="选择搜索引擎"
+             hidden></div>
+        <div class="suggest-panel"
+             id="suggestPanel"
+             role="listbox"
+             aria-label="搜索建议"
+             hidden></div>
       </div>
 
-      <!-- 分类导航与网址磁贴放在同一个容器中 -->
-      <div class="nav-body">
-        <!-- 分类导航：位于搜索框下方 -->
-        <nav class="category-tabs" id="categoryTabs" role="tablist" aria-label="导航分类"></nav>
-
+      <!-- 磁贴面板：默认隐藏，点击分类后从浏览器可视底部弹出 -->
+      <div class="nav-body"
+           id="navBody"
+           aria-hidden="true">
         <!-- 网址磁贴 -->
         <div class="grid-area">
-          <div class="grid" id="siteGrid" role="tabpanel" aria-label="当前分类网址"></div>
+          <div class="grid"
+               id="siteGrid"
+               role="tabpanel"
+               aria-label="当前分类网址"></div>
         </div>
       </div>
-
-      <!-- 分页圆点：仅指示当前分类下网址的翻页情况 -->
-      <div class="pager" id="pager" aria-label="当前分类网址分页"></div>
     </section>
 
-    <button class="page-arrow prev" id="prevCategory" type="button" aria-label="上一个分类" title="上一个分类">
-      <svg class="ico" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
-    </button>
-    <button class="page-arrow next" id="nextCategory" type="button" aria-label="下一个分类" title="下一个分类">
-      <svg class="ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
-    </button>
+    <!-- 分类导航：固定在浏览器可视页面最底部；分页圆点固定在分类栏上方 40px 处 -->
+    <nav class="category-tabs"
+         id="categoryTabs"
+         role="tablist"
+         aria-label="导航分类">
+      <div class="pager"
+           id="pager"
+           aria-label="当前分类网址分页"></div>
+    </nav>
   </main>
 
   <!-- 编辑模式提示条 -->
-  <div class="edit-banner" id="editBanner" role="status" hidden>
-    <svg class="ico" aria-hidden="true"><use href="#i-edit"></use></svg>
-    <span>编辑模式：点击图标可编辑名称 / 图标 / 描述 / 分类，点击右上角红色 ❌ 直接删除；按 Esc 或点击空白处退出</span>
-    <button id="editDoneBtn" type="button">完成</button>
+  <div class="edit-banner"
+       id="editBanner"
+       role="status"
+       hidden>
+    <svg class="ico"
+         aria-hidden="true">
+      <use href="#i-edit"></use>
+    </svg>
+    <span>编辑模式：拖动图标可调整顺序；点击图标可编辑名称 / 图标 / 描述 / 分类，点击右上角红色 ❌ 删除（首次需确认，确认后 5 分钟内再次删除免确认）；上下拖动搜索框可调整其垂直位置（双击复位）；按 Esc 或点击空白处退出</span>
+    <button id="editDoneBtn"
+            type="button">完成</button>
   </div>
 
   <!-- 页面右键菜单（替换浏览器默认菜单） -->
-  <div class="context-menu" id="contextMenu" role="menu" aria-label="页面操作" hidden></div>
+  <div class="context-menu"
+       id="contextMenu"
+       role="menu"
+       aria-label="页面操作"
+       hidden></div>
 
   <!-- 全局提示 -->
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast"
+       id="toast"
+       role="status"
+       aria-live="polite"></div>
 
   <!-- 全屏时钟界面 -->
-  <section class="immersion clock-view" id="clockView" role="dialog" aria-modal="true" aria-label="全屏时钟" tabindex="-1" hidden>
-    <div class="clock-view-inner" id="clockViewInner">
-      <div class="clock-stage" id="clockStage" data-style="flip">
-        <div class="clock-style flip-clock" aria-hidden="true">
+  <section class="immersion clock-view"
+           id="clockView"
+           role="dialog"
+           aria-modal="true"
+           aria-label="全屏时钟"
+           tabindex="-1"
+           hidden>
+    <button class="icon-glass immersion-settings-btn"
+            id="clockSettingsBtn"
+            type="button"
+            aria-label="打开页面工具时钟设置"
+            title="设置：页面工具 · 时钟">
+      <svg class="ico"
+           aria-hidden="true">
+        <use href="#i-gear"></use>
+      </svg>
+    </button>
+    <div class="clock-view-inner"
+         id="clockViewInner">
+      <div class="clock-stage"
+           id="clockStage"
+           data-style="flip">
+        <div class="clock-style flip-clock"
+             aria-hidden="true">
           <div class="flip-cards">
-            <div class="flip-card" data-unit="hours"><span class="flip-num">00</span></div>
-            <span class="flip-colon" aria-hidden="true">:</span>
-            <div class="flip-card" data-unit="minutes"><span class="flip-num">00</span></div>
-            <span class="flip-colon" aria-hidden="true">:</span>
-            <div class="flip-card seconds" data-unit="seconds"><span class="flip-num">00</span></div>
+            <div class="flip-card"
+                 data-unit="hours"><span class="flip-num">00</span></div>
+            <span class="flip-colon"
+                  aria-hidden="true">:</span>
+            <div class="flip-card"
+                 data-unit="minutes"><span class="flip-num">00</span></div>
+            <span class="flip-colon"
+                  aria-hidden="true">:</span>
+            <div class="flip-card seconds"
+                 data-unit="seconds"><span class="flip-num">00</span></div>
           </div>
         </div>
 
-        <div class="clock-style analog-clock" aria-hidden="true">
+        <div class="clock-style analog-clock"
+             aria-hidden="true">
           <div class="analog-wrap">
-            <svg class="analog-svg" viewBox="0 0 300 300" role="presentation">
-              <circle class="analog-face" cx="150" cy="150" r="140"></circle>
-              <circle class="analog-face-inner" cx="150" cy="150" r="124"></circle>
+            <svg class="analog-svg"
+                 viewBox="0 0 300 300"
+                 role="presentation">
+              <circle class="analog-face"
+                      cx="150"
+                      cy="150"
+                      r="140"></circle>
+              <circle class="analog-face-inner"
+                      cx="150"
+                      cy="150"
+                      r="124"></circle>
               <g id="analogTicks"></g>
-              <text class="analog-num" x="150" y="64" text-anchor="middle">12</text>
-              <text class="analog-num" x="240" y="156" text-anchor="middle">3</text>
-              <text class="analog-num" x="150" y="248" text-anchor="middle">6</text>
-              <text class="analog-num" x="60" y="156" text-anchor="middle">9</text>
-              <line class="analog-hand analog-hour-hand" id="analogHourHand" x1="150" y1="150" x2="150" y2="86"></line>
-              <line class="analog-hand analog-minute-hand" id="analogMinuteHand" x1="150" y1="150" x2="150" y2="52"></line>
-              <line class="analog-hand analog-second-hand" id="analogSecondHand" x1="150" y1="164" x2="150" y2="40"></line>
-              <circle class="analog-pin" cx="150" cy="150" r="7"></circle>
+              <text class="analog-num"
+                    x="150"
+                    y="64"
+                    text-anchor="middle">12</text>
+              <text class="analog-num"
+                    x="240"
+                    y="156"
+                    text-anchor="middle">3</text>
+              <text class="analog-num"
+                    x="150"
+                    y="248"
+                    text-anchor="middle">6</text>
+              <text class="analog-num"
+                    x="60"
+                    y="156"
+                    text-anchor="middle">9</text>
+              <line class="analog-hand analog-hour-hand"
+                    id="analogHourHand"
+                    x1="150"
+                    y1="150"
+                    x2="150"
+                    y2="86"></line>
+              <line class="analog-hand analog-minute-hand"
+                    id="analogMinuteHand"
+                    x1="150"
+                    y1="150"
+                    x2="150"
+                    y2="52"></line>
+              <line class="analog-hand analog-second-hand"
+                    id="analogSecondHand"
+                    x1="150"
+                    y1="164"
+                    x2="150"
+                    y2="40"></line>
+              <circle class="analog-pin"
+                      cx="150"
+                      cy="150"
+                      r="7"></circle>
             </svg>
           </div>
         </div>
 
-        <div class="clock-view-date" id="clockViewDate">—</div>
+        <div class="clock-view-date"
+             id="clockViewDate">—</div>
 
         <!-- 计时器：正计时（默认）/ 倒计时（可选预设或输入时、分、秒） -->
-        <div class="clock-style timer-clock" id="timerClock" aria-label="计时器">
-          <div class="flip-cards" id="timerCards">
-            <div class="flip-card" data-unit="timer-hours"><span class="flip-num">00</span></div>
-            <span class="flip-colon" aria-hidden="true">:</span>
-            <div class="flip-card" data-unit="timer-minutes"><span class="flip-num">00</span></div>
-            <span class="flip-colon" aria-hidden="true">:</span>
-            <div class="flip-card" data-unit="timer-seconds"><span class="flip-num">00</span></div>
+        <div class="clock-style timer-clock"
+             id="timerClock"
+             aria-label="计时器">
+          <div class="timer-digital"
+               id="timerDigital"
+               aria-hidden="true">
+            <span class="timer-seg"
+                  id="timerHoursNum">00</span>
+            <span class="timer-colon"
+                  aria-hidden="true"><i></i><i></i></span>
+            <span class="timer-seg"
+                  id="timerMinutesNum">00</span>
+            <span class="timer-colon"
+                  aria-hidden="true"><i></i><i></i></span>
+            <span class="timer-sec-group">
+              <span class="timer-seg"
+                    id="timerSecondsNum">00</span>
+              <span class="timer-ms"><span class="timer-ms-dot">.</span><span class="timer-ms-num"
+                    id="timerMsNum">000</span></span>
+            </span>
           </div>
-          <div class="timer-mode-switch" role="tablist" aria-label="计时器模式">
-            <button class="timer-mode-btn is-active" id="timerUpBtn" type="button" role="tab" aria-selected="true" data-timer-mode="up">正计时</button>
-            <button class="timer-mode-btn" id="timerDownBtn" type="button" role="tab" aria-selected="false" data-timer-mode="down">倒计时</button>
+          <div class="timer-mode-switch"
+               role="tablist"
+               aria-label="计时器模式">
+            <button class="timer-mode-btn is-active"
+                    id="timerUpBtn"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    data-timer-mode="up">正计时</button>
+            <button class="timer-mode-btn"
+                    id="timerDownBtn"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    data-timer-mode="down">倒计时</button>
           </div>
-          <div class="timer-countdown-row" id="timerCountdownRow">
-            <label class="timer-field-label" for="timerPresetSelect">倒计时时长</label>
-            <select class="timer-select" id="timerPresetSelect" aria-label="选择倒计时预设时长">
+          <div class="timer-countdown-row"
+               id="timerCountdownRow">
+            <label class="timer-field-label"
+                   for="timerPresetSelect">倒计时时长</label>
+            <select class="timer-select"
+                    id="timerPresetSelect"
+                    aria-label="选择倒计时预设时长">
               <option value="">选择预设</option>
               <option value="60">1 分钟</option>
               <option value="180">3 分钟</option>
@@ -164,138 +399,473 @@
             </select>
             <span class="timer-or">或输入</span>
             <span class="timer-input-wrap">
-              <input class="timer-input" id="timerHoursInput" type="number" min="0" max="99" step="1" value="0" inputmode="numeric" autocomplete="off" aria-label="倒计时小时">
+              <input class="timer-input"
+                     id="timerHoursInput"
+                     type="number"
+                     min="0"
+                     max="99"
+                     step="1"
+                     value="0"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     aria-label="倒计时小时">
               <span class="timer-unit">时</span>
             </span>
             <span class="timer-input-wrap">
-              <input class="timer-input" id="timerMinutesInput" type="number" min="0" max="59" step="1" value="5" inputmode="numeric" autocomplete="off" aria-label="倒计时分钟">
+              <input class="timer-input"
+                     id="timerMinutesInput"
+                     type="number"
+                     min="0"
+                     max="59"
+                     step="1"
+                     value="5"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     aria-label="倒计时分钟">
               <span class="timer-unit">分</span>
             </span>
             <span class="timer-input-wrap">
-              <input class="timer-input" id="timerSecondsInput" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" autocomplete="off" aria-label="倒计时秒数">
+              <input class="timer-input"
+                     id="timerSecondsInput"
+                     type="number"
+                     min="0"
+                     max="59"
+                     step="1"
+                     value="0"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     aria-label="倒计时秒数">
               <span class="timer-unit">秒</span>
             </span>
           </div>
           <div class="timer-controls">
-            <button class="timer-action-btn timer-hold-btn is-primary" id="timerStartBtn" type="button">
-              <svg class="timer-pause-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-                <path class="timer-pause-ring-progress" id="timerPauseRingPath" pathLength="1" d="M 50 1 H 86 Q 99 1 99 14 V 26 Q 99 39 86 39 H 14 Q 1 39 1 26 V 14 Q 1 1 14 1 H 50"></path>
-              </svg>
-              <span class="timer-start-label" id="timerStartLabel">开始</span>
+            <button class="timer-action-btn is-primary"
+                    id="timerStartBtn"
+                    type="button"
+                    title="点击开始计时">
+              <span class="timer-start-label"
+                    id="timerStartLabel">开始</span>
             </button>
-            <button class="timer-action-btn timer-reset-btn timer-hold-btn" id="timerResetBtn" type="button" title="长按 2 秒重置计时器" aria-label="长按 2 秒重置计时器">
-              <svg class="timer-reset-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-                <path class="timer-reset-ring-progress" id="timerResetRingPath" pathLength="1" d="M 50 1 H 86 Q 99 1 99 14 V 26 Q 99 39 86 39 H 14 Q 1 39 1 26 V 14 Q 1 1 14 1 H 50"></path>
-              </svg>
-              <span class="timer-reset-label">重置</span>
+            <button class="timer-action-btn timer-lap-btn"
+                    id="timerLapBtn"
+                    type="button"
+                    title="记录当前分段用时"
+                    disabled>
+              <span class="timer-lap-label">分段</span>
             </button>
-            <span class="timer-status" id="timerStatus" role="status" aria-live="polite">正计时 · 未开始</span>
+            <button class="timer-action-btn timer-reset-btn timer-hold-btn"
+                    id="timerResetBtn"
+                    type="button"
+                    title="长按 1 秒结束计时并记录最后一段（或长按 Delete 键）"
+                    aria-label="长按 1 秒结束计时并记录最后一段（或长按 Delete 键）">
+              <svg class="timer-reset-ring"
+                   viewBox="0 0 100 40"
+                   preserveAspectRatio="none"
+                   aria-hidden="true">
+                <path class="timer-reset-ring-progress"
+                      id="timerResetRingPath"
+                      pathLength="1"
+                      d="M 50 1 H 86 Q 99 1 99 14 V 26 Q 99 39 86 39 H 14 Q 1 39 1 26 V 14 Q 1 1 14 1 H 50"></path>
+              </svg>
+              <span class="timer-reset-label"
+                    id="timerResetLabel">结束</span>
+            </button>
+            <span class="timer-status"
+                  id="timerStatus"
+                  role="status"
+                  aria-live="polite">正计时 · 未开始</span>
+          </div>
+          <div class="timer-lap-panel"
+               id="timerLapPanel"
+               hidden>
+            <div class="timer-lap-head">
+              <div class="timer-lap-summary">
+                <div class="timer-lap-stat">
+                  <span>总用时</span>
+                  <strong id="timerLapTotal">00:00.000</strong>
+                </div>
+                <div class="timer-lap-stat">
+                  <span>平均每段</span>
+                  <strong id="timerLapAvg">00:00.000</strong>
+                </div>
+              </div>
+              <button class="timer-lap-more"
+                      id="timerLapMoreBtn"
+                      type="button"
+                      title="查看全部分段详情">更多</button>
+            </div>
+            <ol class="timer-lap-list"
+                id="timerLapList"></ol>
           </div>
         </div>
       </div>
 
-      <div class="clock-style-tabs" role="tablist" aria-label="时钟样式">
-        <button class="clock-style-tab is-active" type="button" role="tab" data-clock-style="flip" aria-selected="true">翻页</button>
-        <button class="clock-style-tab" type="button" role="tab" data-clock-style="analog" aria-selected="false">表盘</button>
+      <div class="clock-style-tabs"
+           role="tablist"
+           aria-label="时钟样式">
+        <button class="clock-style-tab is-active"
+                type="button"
+                role="tab"
+                data-clock-style="flip"
+                aria-selected="true">翻页</button>
+        <button class="clock-style-tab"
+                type="button"
+                role="tab"
+                data-clock-style="analog"
+                aria-selected="false">表盘</button>
       </div>
 
       <!-- 时间 / 计时器切换：固定在页面右下角 -->
-      <button class="clock-mode-fab" id="clockStyleQuickBtn" type="button" title="切换到计时器" aria-pressed="false">计时器</button>
+      <button class="clock-mode-fab"
+              id="clockStyleQuickBtn"
+              type="button"
+              title="切换到计时器"
+              aria-pressed="false">计时器</button>
 
-      <p class="immersion-hint" data-esc-hint="clock">空格 开始 / 长按 1 秒暂停 · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页</p>
+      <p class="immersion-hint"
+         data-esc-hint="clock">Space 开始 / 暂停 · Enter 分段 · 长按 Del 结束 · T 切换时间 / 计时器 · F 全屏 · 连续按两次 Esc 返回首页</p>
     </div>
   </section>
 
   <!-- 日历界面 -->
-  <section class="immersion calendar-view" id="calendarView" role="dialog" aria-modal="true" aria-label="日历" tabindex="-1" hidden>
-    <div class="calendar-scene" id="calendarScene">
-      <div class="calendar-paper" id="calendarPaper" role="group" aria-label="月历">
-        <div class="calendar-rings" id="calendarRings" aria-hidden="true"></div>
+  <section class="immersion calendar-view"
+           id="calendarView"
+           role="dialog"
+           aria-modal="true"
+           aria-label="日历"
+           tabindex="-1"
+           hidden>
+    <button class="icon-glass immersion-settings-btn"
+            id="calendarSettingsBtn"
+            type="button"
+            aria-label="打开页面工具时钟设置"
+            title="设置：页面工具 · 时钟">
+      <svg class="ico"
+           aria-hidden="true">
+        <use href="#i-gear"></use>
+      </svg>
+    </button>
+    <!-- 顶部居中倒计时（默认最近的中国节日，点击添加自定义倒计时） -->
+    <div class="calendar-topbar">
+      <div class="calendar-countdown"
+           id="calendarCountdown"
+           role="button"
+           tabindex="0"
+           title="点击添加自定义倒计时"
+           aria-label="倒计时">
+        <span class="calendar-countdown-body">
+          <span class="calendar-countdown-main"
+                id="calendarCountdownMain">—</span>
+          <span class="calendar-countdown-sub"
+                id="calendarCountdownSub"></span>
+        </span>
+      </div>
+    </div>
+    <div class="calendar-scene"
+         id="calendarScene">
+      <div class="calendar-paper"
+           id="calendarPaper"
+           role="group"
+           aria-label="月历">
+        <div class="calendar-rings"
+             id="calendarRings"
+             aria-hidden="true"></div>
         <div class="calendar-sheet">
-          <div class="calendar-head">
-            <div class="calendar-month-big" id="calendarMonthBig">—</div>
-            <div class="calendar-month-label" id="calendarMonthLabel">—</div>
+          <!-- 月份行：两侧切月按钮与月份同一行，距 calendar-sheet 容器左右各 50px -->
+          <div class="calendar-head-row">
+            <button class="calendar-today-btn calendar-nav-btn calendar-prev-btn is-visible"
+                    id="calendarPrevBtn"
+                    type="button"
+                    title="上个月"
+                    aria-label="上个月">
+              <svg class="calendar-nav-icon"
+                   viewBox="0 0 24 24"
+                   aria-hidden="true">
+                <path d="M15 5 8 12l7 7"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"></path>
+              </svg>
+            </button>
+            <div class="calendar-head">
+              <div class="calendar-month-big"
+                   id="calendarMonthBig">—</div>
+              <div class="calendar-month-label"
+                   id="calendarMonthLabel">—</div>
+            </div>
+            <button class="calendar-today-btn calendar-nav-btn calendar-next-btn is-visible"
+                    id="calendarNextBtn"
+                    type="button"
+                    title="下个月"
+                    aria-label="下个月">
+              <svg class="calendar-nav-icon"
+                   viewBox="0 0 24 24"
+                   aria-hidden="true">
+                <path d="m9 5 7 7-7 7"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"></path>
+              </svg>
+            </button>
           </div>
-          <div class="calendar-weekdays" id="calendarWeekdays" aria-hidden="true">
+          <div class="calendar-weekdays"
+               id="calendarWeekdays"
+               aria-hidden="true">
             <span class="is-weekend">周日</span><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span class="is-weekend">周六</span>
           </div>
-          <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="日期"></div>
+          <div class="calendar-grid"
+               id="calendarGrid"
+               role="grid"
+               aria-label="日期"></div>
+          <!-- 右侧圆形按钮：距台历右边缘 50px，与上/下月按钮同一列；「今天」对齐表格最后一行（仅非当前月显示），「跳转」对齐倒数第二行（始终显示） -->
+          <button class="calendar-today-btn"
+                  id="calendarTodayBtn"
+                  type="button"
+                  title="回到今天"
+                  aria-label="回到今天">今天</button>
+          <button class="calendar-today-btn calendar-jump-btn is-visible"
+                  id="calendarJumpBtn"
+                  type="button"
+                  title="跳转到指定日期"
+                  aria-label="跳转到指定日期">跳转</button>
         </div>
       </div>
-      <p class="immersion-hint calendar-hint" data-esc-hint="calendar">↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换 · 连续按两次 Esc 返回首页</p>
+      <p class="immersion-hint calendar-hint"
+         data-esc-hint="calendar">↑ / ← 上个月 · ↓ / → 下个月 · T 中 / 英切换 · 连续按两次 Esc 返回首页</p>
     </div>
-    <!-- 非当前月份时在右下角显示，点击快速回到今天 -->
-    <button class="calendar-today-btn" id="calendarTodayBtn" type="button" title="回到今天" aria-label="回到今天">今天</button>
-    <!-- 位于「今天」按钮上方 30px：点击弹出日期选择，跳转到指定日期所在月份 -->
-    <button class="calendar-today-btn calendar-jump-btn is-visible" id="calendarJumpBtn" type="button" title="跳转到指定日期" aria-label="跳转到指定日期">跳转</button>
     <!-- 日期跳转弹窗：支持阳历与农历两种格式 -->
-    <div class="calendar-jump-modal" id="calendarJumpModal" role="dialog" aria-modal="true" aria-labelledby="calendarJumpTitle" hidden>
+    <div class="calendar-jump-modal"
+         id="calendarJumpModal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="calendarJumpTitle"
+         hidden>
       <div class="calendar-jump-card">
-        <div class="calendar-jump-title" id="calendarJumpTitle">跳转到指定日期</div>
-        <div class="calendar-jump-tabs" role="tablist" aria-label="日期格式">
-          <button class="calendar-jump-tab is-active" id="calendarJumpTabSolar" type="button" role="tab" aria-selected="true" data-jump-mode="solar">阳历</button>
-          <button class="calendar-jump-tab" id="calendarJumpTabLunar" type="button" role="tab" aria-selected="false" data-jump-mode="lunar">农历</button>
+        <div class="calendar-jump-title"
+             id="calendarJumpTitle">跳转到指定日期</div>
+        <div class="calendar-jump-tabs"
+             role="tablist"
+             aria-label="日期格式">
+          <button class="calendar-jump-tab is-active"
+                  id="calendarJumpTabSolar"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-jump-mode="solar">阳历</button>
+          <button class="calendar-jump-tab"
+                  id="calendarJumpTabLunar"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-jump-mode="lunar">农历</button>
         </div>
-        <div class="calendar-jump-pane" id="calendarJumpSolarPane">
-          <input class="calendar-jump-input" id="calendarJumpInput" type="date" min="1900-01-01" max="2100-12-31" aria-label="选择要跳转的阳历日期">
+        <div class="calendar-jump-pane"
+             id="calendarJumpSolarPane">
+          <input class="calendar-jump-input"
+                 id="calendarJumpInput"
+                 type="date"
+                 min="1900-01-01"
+                 max="2100-12-31"
+                 aria-label="选择要跳转的阳历日期">
         </div>
-        <div class="calendar-jump-pane calendar-jump-lunar" id="calendarJumpLunarPane" hidden>
-          <select class="calendar-jump-select calendar-jump-select-year" id="calendarJumpLunarYear" aria-label="农历年份"></select>
-          <select class="calendar-jump-select" id="calendarJumpLunarMonth" aria-label="农历月份"></select>
-          <select class="calendar-jump-select" id="calendarJumpLunarDay" aria-label="农历日期"></select>
+        <div class="calendar-jump-pane calendar-jump-lunar"
+             id="calendarJumpLunarPane"
+             hidden>
+          <select class="calendar-jump-select calendar-jump-select-year"
+                  id="calendarJumpLunarYear"
+                  aria-label="农历年份"></select>
+          <select class="calendar-jump-select"
+                  id="calendarJumpLunarMonth"
+                  aria-label="农历月份"></select>
+          <select class="calendar-jump-select"
+                  id="calendarJumpLunarDay"
+                  aria-label="农历日期"></select>
         </div>
-        <div class="calendar-jump-preview" id="calendarJumpPreview" aria-live="polite"></div>
+        <div class="calendar-jump-preview"
+             id="calendarJumpPreview"
+             aria-live="polite"></div>
         <div class="calendar-jump-actions">
-          <button class="calendar-jump-action" id="calendarJumpCancel" type="button">取消</button>
-          <button class="calendar-jump-action is-primary" id="calendarJumpConfirm" type="button">跳转</button>
+          <button class="calendar-jump-action"
+                  id="calendarJumpCancel"
+                  type="button">取消</button>
+          <button class="calendar-jump-action is-primary"
+                  id="calendarJumpConfirm"
+                  type="button">跳转</button>
         </div>
+      </div>
+    </div>
+    <!-- 自定义倒计时弹窗：点击顶部倒计时打开，可添加 / 编辑 / 选择展示 / 删除自定义倒计时事件 -->
+    <div class="calendar-jump-modal calendar-countdown-modal"
+         id="countdownModal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="countdownModalTitle"
+         hidden>
+      <div class="calendar-jump-card calendar-countdown-card">
+        <div class="calendar-jump-title"
+             id="countdownModalTitle">添加倒计时</div>
+        <form class="calendar-countdown-form"
+              id="countdownForm"
+              novalidate>
+          <label class="calendar-countdown-field">
+            <span class="calendar-countdown-field-label"
+                  id="countdownNameLabel">事件名称</span>
+            <input class="calendar-jump-input"
+                   id="countdownNameInput"
+                   type="text"
+                   maxlength="24"
+                   placeholder="例如：生日、纪念日、旅行"
+                   autocomplete="off"
+                   aria-labelledby="countdownNameLabel">
+          </label>
+          <label class="calendar-countdown-field">
+            <span class="calendar-countdown-field-label"
+                  id="countdownDateLabel">目标日期</span>
+            <input class="calendar-jump-input"
+                   id="countdownDateInput"
+                   type="date"
+                   min="1900-01-01"
+                   max="2100-12-31"
+                   aria-labelledby="countdownDateLabel">
+          </label>
+          <div class="calendar-jump-preview calendar-countdown-preview"
+               id="countdownPreview"
+               aria-live="polite"></div>
+          <div class="calendar-countdown-list-wrap"
+               id="countdownListWrap"
+               hidden>
+            <div class="calendar-countdown-list-head">
+              <div class="calendar-countdown-list-title"
+                   id="countdownListTitle">已添加的倒计时</div>
+              <button class="calendar-countdown-reset"
+                      id="countdownResetBtn"
+                      type="button"
+                      hidden>恢复默认</button>
+            </div>
+            <ul class="calendar-countdown-list"
+                id="countdownList"></ul>
+          </div>
+          <div class="calendar-jump-actions">
+            <button class="calendar-jump-action calendar-countdown-edit-cancel"
+                    id="countdownEditCancel"
+                    type="button"
+                    hidden>取消编辑</button>
+            <button class="calendar-jump-action"
+                    id="countdownCancel"
+                    type="button">取消</button>
+            <button class="calendar-jump-action is-primary"
+                    id="countdownConfirm"
+                    type="submit">添加</button>
+          </div>
+        </form>
       </div>
     </div>
   </section>
 
   <!-- 设置中心：后台管理风格全屏面板 -->
-  <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
-  <aside class="admin" id="drawer" role="dialog" aria-modal="true" aria-labelledby="adminBrandTitle" aria-hidden="true">
+  <div class="drawer-backdrop"
+       id="drawerBackdrop"
+       aria-hidden="true"></div>
+  <aside class="admin"
+         id="drawer"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="adminBrandTitle"
+         aria-hidden="true">
     <div class="admin-side">
       <div class="admin-brand">
-        <img class="admin-brand-logo" id="adminBrandLogo" src="assets/icons/logo.png" alt="" width="30" height="30">
+        <img class="admin-brand-logo"
+             id="adminBrandLogo"
+             src="assets/icons/logo.png"
+             alt=""
+             width="30"
+             height="30">
         <div class="admin-brand-text">
           <strong id="adminBrandTitle">iNewTab</strong>
           <span>设置中心</span>
         </div>
       </div>
-      <nav class="admin-nav" id="adminNav" aria-label="设置导航">
-        <button class="admin-nav-item is-active" id="tabNav" data-panel="nav" type="button" aria-current="page">
-          <svg class="ico" aria-hidden="true"><use href="#i-apps"></use></svg>
+      <nav class="admin-nav"
+           id="adminNav"
+           aria-label="设置导航">
+        <button class="admin-nav-item is-active"
+                id="tabNav"
+                data-panel="nav"
+                type="button"
+                aria-current="page">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-apps"></use>
+          </svg>
           网站管理
         </button>
-        <button class="admin-nav-item" id="tabCategories" data-panel="categories" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-folder"></use></svg>
+        <button class="admin-nav-item"
+                id="tabCategories"
+                data-panel="categories"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-folder"></use>
+          </svg>
           分类管理
         </button>
-        <button class="admin-nav-item" id="tabBackup" data-panel="backup" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>
+        <button class="admin-nav-item"
+                id="tabBackup"
+                data-panel="backup"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-shield"></use>
+          </svg>
           书签备份
         </button>
-        <button class="admin-nav-item" id="tabAppearance" data-panel="appearance" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-image"></use></svg>
+        <button class="admin-nav-item"
+                id="tabAppearance"
+                data-panel="appearance"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-image"></use>
+          </svg>
           外观设置
         </button>
-        <button class="admin-nav-item" id="tabSiteTools" data-panel="siteTools" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>
-          网站工具
+        <button class="admin-nav-item"
+                id="tabSiteTools"
+                data-panel="siteTools"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-clock"></use>
+          </svg>
+          页面工具
         </button>
-        <button class="admin-nav-item" id="tabSecurity" data-panel="security" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-lock"></use></svg>
+        <button class="admin-nav-item"
+                id="tabSecurity"
+                data-panel="security"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-lock"></use>
+          </svg>
           访问密码
         </button>
-        <button class="admin-nav-item" id="tabUpdate" data-panel="update" type="button">
-          <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+        <button class="admin-nav-item"
+                id="tabUpdate"
+                data-panel="update"
+                type="button">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-refresh"></use>
+          </svg>
           检查更新
         </button>
       </nav>
       <div class="admin-side-foot">
-        <span>版本 v1.9.18</span>
+        <span>版本 v1.9.81</span>
         <span>本地运行 · 数据仅存本机</span>
       </div>
     </div>
@@ -303,51 +873,97 @@
     <div class="admin-main">
       <header class="admin-top">
         <div class="admin-crumb">
-          <svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg>
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-home"></use>
+          </svg>
           <span>首页</span>
           <span class="crumb-sep">/</span>
           <b id="adminCrumbTitle">网站管理</b>
         </div>
         <div class="admin-top-actions">
-          <button class="admin-ghost-btn" id="lockNowBtn" type="button" title="锁定设置中心" hidden>
-            <svg class="ico" aria-hidden="true"><use href="#i-lock"></use></svg>
+          <button class="admin-ghost-btn"
+                  id="lockNowBtn"
+                  type="button"
+                  title="锁定设置中心"
+                  hidden>
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-lock"></use>
+            </svg>
             锁定
           </button>
-          <button class="admin-ghost-btn" id="adminHomeBtn" type="button" title="返回新标签页">
-            <svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg>
-            回到首页
+          <button class="admin-ghost-btn"
+                  id="adminHomeBtn"
+                  type="button"
+                  title="返回新标签页">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-home"></use>
+            </svg>
+            首页
           </button>
         </div>
       </header>
 
-      <div class="admin-content" id="drawerBody">
+      <div class="admin-content"
+           id="drawerBody">
         <!-- 网站管理 -->
-        <section class="panel is-active" id="panelNav" aria-labelledby="tabNav">
+        <section class="panel is-active"
+                 id="panelNav"
+                 aria-labelledby="tabNav">
           <div class="admin-card">
             <div class="nav-toolbar">
-              <button class="admin-btn is-primary" id="navAddBtn" type="button">
-                <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+              <button class="admin-btn is-primary"
+                      id="navAddBtn"
+                      type="button">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-plus"></use>
+                </svg>
                 添加网站
               </button>
               <div class="nav-search">
-                <input class="text-input" id="navSearchInput" type="search" placeholder="搜索站点名称、描述或网址" aria-label="搜索站点">
-                <button class="admin-btn is-primary nav-search-btn" id="navSearchBtn" type="button" aria-label="搜索" title="搜索">
-                  <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input class="text-input"
+                       id="navSearchInput"
+                       type="search"
+                       placeholder="搜索站点名称、描述或网址"
+                       aria-label="搜索站点">
+                <button class="admin-btn is-primary nav-search-btn"
+                        id="navSearchBtn"
+                        type="button"
+                        aria-label="搜索"
+                        title="搜索">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-search"></use>
+                  </svg>
                 </button>
               </div>
               <label class="nav-filter">
                 <span>分类</span>
-                <select class="select" id="navCategoryFilter" aria-label="按分类筛选"></select>
+                <select class="select"
+                        id="navCategoryFilter"
+                        aria-label="按分类筛选"></select>
               </label>
-              <button class="admin-icon-btn" id="navRefreshBtn" type="button" aria-label="刷新列表" title="刷新列表">
-                <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              <button class="admin-icon-btn"
+                      id="navRefreshBtn"
+                      type="button"
+                      aria-label="刷新列表"
+                      title="刷新列表">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-refresh"></use>
+                </svg>
               </button>
-              <button class="admin-btn is-soft" id="navEditModeBtn" type="button" title="回到新标签页进入图标编辑模式">
-                <svg class="ico" aria-hidden="true"><use href="#i-edit"></use></svg>
-                编辑导航
-              </button>
-              <button class="admin-btn is-danger-soft" id="navResetBtn" type="button" title="清除全部自定义修改并恢复内置导航">
-                <svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg>
+              <button class="admin-btn is-danger-soft"
+                      id="navResetBtn"
+                      type="button"
+                      title="清除全部自定义修改并恢复内置导航">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-restore"></use>
+                </svg>
                 恢复默认导航
               </button>
             </div>
@@ -356,6 +972,7 @@
               <table class="nav-table">
                 <thead>
                   <tr>
+                    <th class="col-sort">排序</th>
                     <th>ID</th>
                     <th>图标</th>
                     <th>分类</th>
@@ -373,16 +990,32 @@
             <div class="table-foot">
               <div class="table-foot-info">
                 <span id="navTotalText">总共 0 条记录</span>
-                <span class="nav-deleted-note" id="navDeletedNote" hidden></span>
+                <span class="nav-deleted-note"
+                      id="navDeletedNote"
+                      hidden></span>
               </div>
               <div class="table-pager">
                 <span class="page-size-label">20 条/页</span>
-                <button class="table-page-btn" id="navPrevPage" type="button" aria-label="上一页" title="上一页">
-                  <svg class="ico" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                <button class="table-page-btn"
+                        id="navPrevPage"
+                        type="button"
+                        aria-label="上一页"
+                        title="上一页">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-chevron-left"></use>
+                  </svg>
                 </button>
                 <span id="navPageInfo">第 1 / 1 页</span>
-                <button class="table-page-btn" id="navNextPage" type="button" aria-label="下一页" title="下一页">
-                  <svg class="ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                <button class="table-page-btn"
+                        id="navNextPage"
+                        type="button"
+                        aria-label="下一页"
+                        title="下一页">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-chevron-right"></use>
+                  </svg>
                 </button>
               </div>
             </div>
@@ -390,42 +1023,87 @@
         </section>
 
         <!-- 分类管理 -->
-        <section class="panel" id="panelCategories" aria-labelledby="tabCategories" hidden>
+        <section class="panel"
+                 id="panelCategories"
+                 aria-labelledby="tabCategories"
+                 hidden>
           <div class="admin-card cat-admin-card">
             <div class="nav-toolbar cat-toolbar">
-              <button class="admin-btn is-primary" id="catCreateBtn" type="button">
-                <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+              <button class="admin-btn is-primary"
+                      id="catCreateBtn"
+                      type="button">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-plus"></use>
+                </svg>
                 创建分类
               </button>
               <div class="nav-search cat-search">
-                <input class="text-input" id="catSearchInput" type="search" placeholder="搜索分类名称" aria-label="搜索分类名称">
-                <button class="admin-btn is-primary nav-search-btn" id="catSearchBtn" type="button" aria-label="搜索" title="搜索">
-                  <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input class="text-input"
+                       id="catSearchInput"
+                       type="search"
+                       placeholder="搜索分类名称"
+                       aria-label="搜索分类名称">
+                <button class="admin-btn is-primary nav-search-btn"
+                        id="catSearchBtn"
+                        type="button"
+                        aria-label="搜索"
+                        title="搜索">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-search"></use>
+                  </svg>
                 </button>
               </div>
               <label class="nav-filter">
                 <span>状态:</span>
-                <select class="select" id="catStatusFilter" aria-label="按状态筛选">
+                <select class="select"
+                        id="catStatusFilter"
+                        aria-label="按状态筛选">
                   <option value="all">全部</option>
                   <option value="enabled">启用</option>
                   <option value="disabled">禁用</option>
                 </select>
               </label>
-              <button class="admin-icon-btn" id="catRefreshBtn" type="button" aria-label="刷新分类列表" title="刷新分类列表">
-                <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              <button class="admin-icon-btn"
+                      id="catRefreshBtn"
+                      type="button"
+                      aria-label="刷新分类列表"
+                      title="刷新分类列表">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-refresh"></use>
+                </svg>
               </button>
-              <button class="admin-btn cat-btn-move" id="catBatchMoveBtn" type="button" title="将勾选分类中的站点批量归类到其他分类">批量归类</button>
-              <button class="admin-btn cat-btn-sort" id="catSortBtn" type="button" title="调整一级分类展示顺序">编辑排序</button>
-              <button class="admin-btn cat-btn-enable" id="catBatchEnableBtn" type="button" title="启用勾选的分类">启用</button>
-              <button class="admin-btn cat-btn-disable" id="catBatchDisableBtn" type="button" title="禁用勾选的分类">禁用</button>
-              <button class="admin-btn cat-btn-remove" id="catBatchRemoveBtn" type="button" title="移除勾选的分类">移除</button>
+              <button class="admin-btn cat-btn-move"
+                      id="catBatchMoveBtn"
+                      type="button"
+                      title="将勾选分类中的站点批量归类到其他分类">批量归类</button>
+              <button class="admin-btn cat-btn-sort"
+                      id="catSortBtn"
+                      type="button"
+                      title="调整一级分类展示顺序">编辑排序</button>
+              <button class="admin-btn cat-btn-enable"
+                      id="catBatchEnableBtn"
+                      type="button"
+                      title="启用勾选的分类">启用</button>
+              <button class="admin-btn cat-btn-disable"
+                      id="catBatchDisableBtn"
+                      type="button"
+                      title="禁用勾选的分类">禁用</button>
+              <button class="admin-btn cat-btn-remove"
+                      id="catBatchRemoveBtn"
+                      type="button"
+                      title="移除勾选的分类">移除</button>
             </div>
 
             <div class="nav-table-wrap">
               <table class="nav-table cat-table">
                 <thead>
                   <tr>
-                    <th class="cat-col-check"><input type="checkbox" id="catCheckAll" aria-label="全选当前页分类"></th>
+                    <th class="cat-col-check"><input type="checkbox"
+                             id="catCheckAll"
+                             aria-label="全选当前页分类"></th>
                     <th>ID</th>
                     <th>图标</th>
                     <th>可见类型</th>
@@ -444,18 +1122,40 @@
             <div class="table-foot">
               <div class="table-foot-info">
                 <span id="catTotalText">总共 0 条记录</span>
-                <span class="nav-deleted-note" id="catSelectedNote" hidden></span>
-                <button class="table-action cat-reset-link" id="catResetBtn" type="button" title="清除分类自定义，恢复内置 10 个分类">恢复默认分类</button>
+                <span class="nav-deleted-note"
+                      id="catSelectedNote"
+                      hidden></span>
+                <button class="table-action cat-reset-link"
+                        id="catResetBtn"
+                        type="button"
+                        title="清除分类自定义，恢复内置 10 个分类">恢复默认分类</button>
               </div>
               <div class="table-pager cat-pager">
-                <button class="table-page-btn" id="catPrevPage" type="button" aria-label="上一页" title="上一页">
-                  <svg class="ico" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                <button class="table-page-btn"
+                        id="catPrevPage"
+                        type="button"
+                        aria-label="上一页"
+                        title="上一页">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-chevron-left"></use>
+                  </svg>
                 </button>
-                <span class="cat-page-nums" id="catPageNums"></span>
-                <button class="table-page-btn" id="catNextPage" type="button" aria-label="下一页" title="下一页">
-                  <svg class="ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                <span class="cat-page-nums"
+                      id="catPageNums"></span>
+                <button class="table-page-btn"
+                        id="catNextPage"
+                        type="button"
+                        aria-label="下一页"
+                        title="下一页">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-chevron-right"></use>
+                  </svg>
                 </button>
-                <select class="select cat-page-size" id="catPageSize" aria-label="每页显示条数">
+                <select class="select cat-page-size"
+                        id="catPageSize"
+                        aria-label="每页显示条数">
                   <option value="20">20条/页</option>
                   <option value="50">50条/页</option>
                   <option value="100">100条/页</option>
@@ -466,13 +1166,21 @@
         </section>
 
         <!-- 书签备份 -->
-        <section class="panel" id="panelBackup" aria-labelledby="tabBackup" hidden>
+        <section class="panel"
+                 id="panelBackup"
+                 aria-labelledby="tabBackup"
+                 hidden>
           <div class="panel-card">
-            <div class="backup-hero" id="backupHero">
+            <div class="backup-hero"
+                 id="backupHero">
               <div class="backup-top">
-                <span class="hero-dot" aria-hidden="true"></span>
+                <span class="hero-dot"
+                      aria-hidden="true"></span>
                 <span id="backupStatusTitle">正在读取本地备份…</span>
-                <span class="local-badge"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>仅存本机</span>
+                <span class="local-badge"><svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-shield"></use>
+                  </svg>仅存本机</span>
               </div>
               <div class="backup-metrics">
                 <div class="metric"><strong id="statBookmarks">—</strong><span>书签</span></div>
@@ -485,31 +1193,54 @@
               </div>
             </div>
 
-            <div class="backup-alert is-error" id="backendStaleAlert" hidden>
+            <div class="backup-alert is-error"
+                 id="backendStaleAlert"
+                 hidden>
               <span>检测到扩展后台仍是旧版本代码，覆盖导入可能无法删除旧书签。请打开 chrome://extensions 找到本扩展点击「重新加载」，再刷新本页。</span>
             </div>
 
-            <div class="backup-alert" id="backupAlert" hidden>
+            <div class="backup-alert"
+                 id="backupAlert"
+                 hidden>
               <span id="backupAlertText"></span>
             </div>
 
             <div class="action-row">
-              <button class="btn btn-primary" id="saveNowBtn" type="button">
-                <svg class="ico" aria-hidden="true"><use href="#i-save"></use></svg>
+              <button class="btn btn-primary"
+                      id="saveNowBtn"
+                      type="button">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-save"></use>
+                </svg>
                 立即保存
               </button>
               <div class="export-group">
-                <button class="btn btn-secondary" id="exportBtn" type="button">
-                  <svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>
+                <button class="btn btn-secondary"
+                        id="exportBtn"
+                        type="button">
+                  <svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-download"></use>
+                  </svg>
                   导出书签
                 </button>
-                <select class="select export-format" id="exportFormat" aria-label="导出格式" title="导出格式，默认 HTML">
-                  <option value="html" selected>HTML</option>
+                <select class="select export-format"
+                        id="exportFormat"
+                        aria-label="导出格式"
+                        title="导出格式，默认 HTML">
+                  <option value="html"
+                          selected>HTML</option>
                   <option value="json">JSON</option>
                 </select>
               </div>
-              <button class="btn btn-secondary" id="importBtn" type="button">
-                <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+              <button class="btn btn-secondary"
+                      id="importBtn"
+                      type="button">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-upload"></use>
+                </svg>
                 覆盖导入
               </button>
             </div>
@@ -519,7 +1250,9 @@
                 <div class="setting-label">自动保存频率</div>
                 <div class="setting-desc">修改后从当前时间重新计时</div>
               </div>
-              <select class="select" id="intervalSelect" aria-label="自动保存频率">
+              <select class="select"
+                      id="intervalSelect"
+                      aria-label="自动保存频率">
                 <option value="5">每 5 分钟</option>
                 <option value="15">每 15 分钟</option>
                 <option value="30">每 30 分钟</option>
@@ -536,80 +1269,149 @@
               <h3>历史备份</h3>
               <span id="historyCount">—</span>
             </div>
-            <div class="history-list" id="historyList"></div>
+            <div class="history-list"
+                 id="historyList"></div>
           </div>
         </section>
 
         <!-- 外观设置 -->
-        <section class="panel" id="panelAppearance" aria-labelledby="tabAppearance" hidden>
-          <div class="panel-card" id="logoSection">
+        <section class="panel"
+                 id="panelAppearance"
+                 aria-labelledby="tabAppearance"
+                 hidden>
+          <div class="panel-card"
+               id="logoSection">
             <div class="panel-heading">
-              <h3>品牌 Logo</h3>
+              <h3>网站 Logo</h3>
               <p>左上角方形 Logo 可上传本地图片或填写图片地址，支持 SVG、PNG、ICO、JPG、JPEG、WebP、GIF。</p>
             </div>
             <div class="logo-editor">
               <div class="logo-preview-wrap">
-                <img id="logoPreview" src="assets/icons/logo.png" alt="Logo 预览" width="72" height="72">
+                <img id="logoPreview"
+                     src="assets/icons/logo.png"
+                     alt="Logo 预览"
+                     width="72"
+                     height="72">
               </div>
               <div class="logo-fields">
                 <div class="logo-actions">
-                  <button class="btn btn-primary btn-sm" id="logoUploadBtn" type="button">
-                    <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+                  <button class="btn btn-primary btn-sm"
+                          id="logoUploadBtn"
+                          type="button">
+                    <svg class="ico"
+                         aria-hidden="true">
+                      <use href="#i-upload"></use>
+                    </svg>
                     上传图片
                   </button>
-                  <button class="btn btn-secondary btn-sm" id="logoResetBtn" type="button">恢复默认</button>
+                  <button class="btn btn-secondary btn-sm"
+                          id="logoResetBtn"
+                          type="button">恢复默认</button>
                 </div>
                 <div class="url-apply-row">
-                  <input class="text-input" id="logoUrlInput" type="text" placeholder="或填入图片地址：https://… / data:image/…" aria-label="Logo 图片地址" spellcheck="false">
-                  <button class="btn btn-secondary btn-sm" id="logoUrlApplyBtn" type="button">应用地址</button>
+                  <input class="text-input"
+                         id="logoUrlInput"
+                         type="text"
+                         placeholder="或填入图片地址：https://… / data:image/…"
+                         aria-label="Logo 图片地址"
+                         spellcheck="false">
+                  <button class="btn btn-secondary btn-sm"
+                          id="logoUrlApplyBtn"
+                          type="button">应用地址</button>
                 </div>
                 <p class="field-hint">本地图片会自动压缩后保存到本机，不会上传网络；远程地址仅作为图片引用。</p>
               </div>
             </div>
 
-            <!-- 品牌文字颜色 / Logo 背景色与透明度 -->
+            <!-- 网站文字颜色 / Logo 背景色与透明度 -->
             <div class="brand-style-form">
               <div class="brand-style-row">
                 <label for="brandTitleColorInput">标题颜色（上）</label>
                 <div class="brand-color-field">
-                  <input type="color" id="brandTitleColorInput" value="#ffffff" aria-label="上方标题文字颜色">
-                  <span class="brand-color-code" id="brandTitleColorValue">#ffffff</span>
+                  <input type="color"
+                         id="brandTitleColorInput"
+                         value="#ffffff"
+                         aria-label="上方标题文字颜色">
+                  <span class="brand-color-code"
+                        id="brandTitleColorValue">#ffffff</span>
                 </div>
               </div>
               <div class="brand-style-row">
                 <label for="brandSubtitleColorInput">标题颜色（下）</label>
                 <div class="brand-color-field">
-                  <input type="color" id="brandSubtitleColorInput" value="#c9d1dc" aria-label="下方标题文字颜色">
-                  <span class="brand-color-code" id="brandSubtitleColorValue">#c9d1dc</span>
+                  <input type="color"
+                         id="brandSubtitleColorInput"
+                         value="#c9d1dc"
+                         aria-label="下方标题文字颜色">
+                  <span class="brand-color-code"
+                        id="brandSubtitleColorValue">#c9d1dc</span>
                 </div>
               </div>
               <div class="brand-style-row">
                 <label for="brandBgColorInput">Logo 背景色</label>
                 <div class="brand-color-field">
-                  <input type="color" id="brandBgColorInput" value="#000000" aria-label="Logo 背景颜色">
-                  <span class="brand-color-code" id="brandBgColorValue">#000000</span>
+                  <input type="color"
+                         id="brandBgColorInput"
+                         value="#000000"
+                         aria-label="Logo 背景颜色">
+                  <span class="brand-color-code"
+                        id="brandBgColorValue">#000000</span>
                 </div>
               </div>
               <div class="brand-style-row brand-transparency-row">
                 <label for="brandBgTransparencyRange">Logo 背景透明度</label>
                 <div class="brand-transparency-field">
-                  <input class="rang" id="brandBgTransparencyRange" type="range" min="0" max="100" step="1" value="100" aria-label="Logo 背景透明度">
-                  <span class="brand-transparency-value" id="brandBgTransparencyValue">100%</span>
+                  <input class="rang"
+                         id="brandBgTransparencyRange"
+                         type="range"
+                         min="0"
+                         max="100"
+                         step="1"
+                         value="100"
+                         aria-label="Logo 背景透明度">
+                  <span class="brand-transparency-value"
+                        id="brandBgTransparencyValue">100%</span>
                 </div>
               </div>
               <p class="field-hint">上方 / 下方标题对应「iNewTab」与「小艾导航」两行文字；背景透明度 0% 为完全不透明（显示所选背景色），100% 为完全透明（不显示背景）。</p>
             </div>
           </div>
 
+          <!-- 搜索引擎：点击引擎修改，拖动排序同步到首页切换列表，添加按钮打开弹窗 -->
+          <div class="panel-card"
+               id="engineCard">
+            <div class="panel-heading engine-panel-heading">
+              <div>
+                <h3>搜索引擎</h3>
+                <p>点击搜索引擎可修改名称、图标与网址；按住左侧手柄拖动可调整顺序（同步到首页搜索框的切换列表）；至少保留 1 个。</p>
+              </div>
+              <button class="btn btn-primary btn-sm engine-add-btn"
+                      id="engineAddBtn"
+                      type="button"
+                      title="添加搜索引擎">
+                <svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-plus"></use>
+                </svg>
+                <span>添加</span>
+              </button>
+            </div>
+            <div class="engine-manage-list"
+                 id="engineManageList"></div>
+          </div>
+
           <!-- 页面布局：下拉选择（自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个） -->
-          <div class="panel-card" id="layoutSection">
+          <div class="panel-card"
+               id="layoutSection">
             <div class="panel-heading">
               <h3>页面布局</h3>
               <p>选择每行显示的网址数量；“自适应”会按窗口宽度与高度自动决定行列。</p>
             </div>
             <div class="layout-select-row">
               <label for="layoutSelect">每行网址数量</label>
-              <select class="select layout-select" id="layoutSelect" aria-label="页面布局">
+              <select class="select layout-select"
+                      id="layoutSelect"
+                      aria-label="页面布局">
                 <option value="auto">自适应</option>
                 <option value="5">每行5个</option>
                 <option value="6">每行6个</option>
@@ -617,52 +1419,47 @@
                 <option value="8">每行8个</option>
               </select>
             </div>
+            <div class="layout-anim-row">
+              <label for="navAnimInput">展开 / 收起动画时长</label>
+              <div class="layout-anim-field">
+                <input class="text-input layout-anim-input"
+                       id="navAnimInput"
+                       type="number"
+                       min="0.1"
+                       max="3"
+                       step="0.1"
+                       inputmode="decimal"
+                       value="0.5"
+                       autocomplete="off"
+                       aria-label="首页导航面板展开与收起动画时长（秒）">
+                <span class="layout-anim-unit">秒</span>
+              </div>
+              <p class="field-hint">首页磁贴面板（分类内容区）出现与消失的动画时长，范围 0.1–3 秒，默认 0.5 秒。</p>
+            </div>
           </div>
 
-          <!-- 搜索引擎设置：与“页面布局”同为独立卡片（同级） -->
-          <div class="panel-card" id="engineCard">
+          <!-- 背景设置：集成壁纸选择、效果预览与遮罩 / 聚焦透明度 / 模糊度 -->
+          <div class="panel-card"
+               id="backgroundSection">
             <div class="panel-heading">
-              <h3>搜索引擎设置</h3>
-              <p>选择默认搜索引擎，或添加自定义引擎 / 删除不再使用的引擎（至少保留 1 个）；搜索地址用 %s 代表关键词。</p>
-            </div>
-            <div class="setting-card engine-default-card">
-              <div class="setting-line">
-                <div>
-                  <div class="setting-label">默认搜索引擎</div>
-                  <div class="setting-desc">回车搜索时使用，也可点击搜索框左侧图标切换</div>
-                </div>
-                <select class="select" id="engineSelect" aria-label="默认搜索引擎"></select>
-              </div>
-            </div>
-            <div class="engine-manage-list" id="engineManageList"></div>
-            <form class="engine-add-form" id="engineAddForm" novalidate>
-              <div class="engine-add-grid">
-                <input class="text-input" id="engineAddName" type="text" maxlength="16" placeholder="引擎名称，如 360 搜索" aria-label="搜索引擎名称" autocomplete="off">
-                <input class="text-input" id="engineAddGlyph" type="text" maxlength="2" placeholder="图标字母" aria-label="图标字母（可选，默认取名称首字）" autocomplete="off">
-              </div>
-              <div class="url-apply-row">
-                <input class="text-input" id="engineAddUrl" type="text" maxlength="500" placeholder="搜索地址，如 https://www.so.com/s?q=%s" aria-label="搜索地址" autocomplete="off" spellcheck="false">
-                <button class="btn btn-primary btn-sm" id="engineAddBtn" type="submit">添加</button>
-              </div>
-              <p class="field-hint">搜索地址须以 http:// 或 https:// 开头，并用 %s 表示搜索关键词；回车搜索时会替换为关键词。</p>
-              <p class="form-error" id="engineAddError" role="alert"></p>
-            </form>
-          </div>
-
-          <!-- 背景显示：集成壁纸选择、效果预览与遮罩 / 聚焦透明度 / 模糊度 -->
-          <div class="panel-card" id="backgroundSection">
-            <div class="panel-heading">
-              <h3>背景显示</h3>
-              <p>选择壁纸并调整遮罩浓度、聚焦背景透明度与背景模糊；预览与首页背景效果一致。</p>
+              <h3>背景设置</h3>
+              <p>选择壁纸并调整遮罩浓度、聚焦后的遮罩浓度与模糊（默认 10% / 2px）；预览与首页背景效果一致。</p>
             </div>
 
-            <div class="bg-preview" id="bgPreview" role="img" aria-label="当前壁纸与背景效果预览">
-              <div class="bg-preview-image" id="bgPreviewImage"></div>
+            <div class="bg-preview"
+                 id="bgPreview"
+                 role="img"
+                 aria-label="当前壁纸与背景效果预览">
+              <div class="bg-preview-image"
+                   id="bgPreviewImage"></div>
               <div class="bg-preview-tint"></div>
               <div class="bg-preview-vignette"></div>
               <div class="bg-preview-focus"></div>
-              <div class="bg-preview-search" aria-hidden="true">
-                <span class="bg-preview-search-glyph" id="bgPreviewGlyph" data-engine="bing">B</span>
+              <div class="bg-preview-search"
+                   aria-hidden="true">
+                <span class="bg-preview-search-glyph"
+                      id="bgPreviewGlyph"
+                      data-engine="bing">B</span>
                 <span class="bg-preview-search-text">空格聚焦，回车搜索…</span>
               </div>
             </div>
@@ -670,40 +1467,97 @@
             <div class="wallpaper-block">
               <div class="wallpaper-head">
                 <h4>壁纸</h4>
-                <button class="link-btn wallpaper-toggle" id="wallpaperToggleBtn" type="button" aria-expanded="false" hidden>展开全部</button>
+                <button class="link-btn wallpaper-toggle"
+                        id="wallpaperToggleBtn"
+                        type="button"
+                        aria-expanded="false"
+                        hidden>展开全部</button>
               </div>
-              <div class="wallpaper-grid" id="wallpaperGrid"></div>
-              <div class="custom-wall-row" id="customWallRow" hidden>
-                <span>已添加本地壁纸</span>
-                <button class="link-btn" id="replaceWallBtn" type="button">更换</button>
-                <button class="link-btn danger" id="removeWallBtn" type="button">删除</button>
+              <div class="wallpaper-grid"
+                   id="wallpaperGrid"></div>
+              <div class="custom-wall-row"
+                   id="customWallRow"
+                   hidden>
+                <span id="customWallLabel">已添加本地壁纸</span>
+                <button class="link-btn"
+                        id="replaceWallBtn"
+                        type="button">更换</button>
+                <button class="link-btn danger"
+                        id="removeWallBtn"
+                        type="button">删除</button>
               </div>
-              <p class="field-hint">点击缩略图切换壁纸，壁纸只保存在本机；上传的本地图片会自动压缩，不会上传网络。</p>
+
+              <p class="field-hint">点击缩略图切换壁纸（「每日必应」为当日必应壁纸，「自定义壁纸」可上传本地图片或填入图片链接），壁纸设置只保存在本机。</p>
             </div>
 
             <div class="control-block">
-              <div class="control-row">
-                <label for="overlayRange">遮罩浓度</label>
-                <span class="control-value" id="overlayValue">0%</span>
+              <div class="bg-compress-row">
+                <div class="bg-compress-text">
+                  <div class="setting-label">压缩背景图片</div>
+                  <div class="setting-desc">默认关闭（不压缩）：上传的本地壁纸按原图保存；开启后会等比压缩为 JPEG 再保存，更省空间</div>
+                </div>
+                <label class="switch"
+                       title="是否压缩上传的本地背景图片">
+                  <input type="checkbox"
+                         id="compressWallpaperToggle"
+                         aria-label="压缩背景图片">
+                  <span class="switch-track"></span>
+                </label>
               </div>
-              <input class="rang" id="overlayRange" type="range" min="0" max="9" step="1" value="0" aria-valuetext="0%">
             </div>
 
             <div class="control-block">
-              <div class="control-row">
-                <label for="focusRange">聚焦背景透明度</label>
-                <span class="control-value" id="focusValue">60%</span>
+              <div class="bg-focus-settings bg-overlay-settings">
+                <div class="bg-focus-field">
+                  <label for="overlayInput">遮罩浓度</label>
+                  <div class="bg-focus-input-wrap">
+                    <input class="text-input bg-focus-input"
+                           id="overlayInput"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="1"
+                           inputmode="numeric"
+                           value="0"
+                           autocomplete="off"
+                           aria-label="遮罩浓度（百分比）">
+                    <span class="bg-focus-unit">%</span>
+                  </div>
+                </div>
+                <div class="bg-focus-field">
+                  <label for="focusOverlayInput">聚焦后遮罩浓度</label>
+                  <div class="bg-focus-input-wrap">
+                    <input class="text-input bg-focus-input"
+                           id="focusOverlayInput"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="1"
+                           inputmode="numeric"
+                           value="10"
+                           autocomplete="off"
+                           aria-label="聚焦后遮罩浓度（百分比）">
+                    <span class="bg-focus-unit">%</span>
+                  </div>
+                </div>
+                <div class="bg-focus-field">
+                  <label for="focusBlurInput">聚焦后背景模糊</label>
+                  <div class="bg-focus-input-wrap">
+                    <input class="text-input bg-focus-input"
+                           id="focusBlurInput"
+                           type="number"
+                           min="0"
+                           max="20"
+                           step="0.5"
+                           inputmode="decimal"
+                           value="2"
+                           autocomplete="off"
+                           aria-label="聚焦后背景模糊（像素）">
+                    <span class="bg-focus-unit">px</span>
+                  </div>
+                </div>
               </div>
-              <input class="rang" id="focusRange" type="range" min="0" max="9" step="1" value="6" aria-valuetext="60%">
-              <p class="field-hint">搜索框聚焦时隐藏壁纸与导航，仅保留搜索框。0% 为纯黑背景，数值越大越透出壁纸（固定 10 档，每档 10%）。</p>
-            </div>
-
-            <div class="control-block">
-              <div class="control-row">
-                <label for="blurRange">背景模糊</label>
-                <span class="control-value" id="blurValue">0 px</span>
-              </div>
-              <input class="rang" id="blurRange" type="range" min="0" max="9" step="1" value="0" aria-valuetext="0 px">
+              <p class="field-hint">遮罩浓度为首页默认暗化程度（默认 0%）；搜索框聚焦时，背景图片放大至 1.2 倍并应用「聚焦后遮罩浓度 / 聚焦后背景模糊」，失焦后平滑缩回（默认 10%、2px）。</p>
             </div>
           </div>
 
@@ -717,15 +1571,22 @@
                 <div class="setting-label">新标签页</div>
                 <div class="setting-desc">已接管：新建标签页时打开本页</div>
               </div>
-              <span class="status-chip"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>已接管</span>
+              <span class="status-chip"><svg class="ico"
+                     aria-hidden="true">
+                  <use href="#i-check"></use>
+                </svg>已接管</span>
             </div>
             <div class="takeover-row">
               <div class="takeover-text">
                 <div class="setting-label">启动时打开本页</div>
                 <div class="setting-desc">浏览器启动后自动打开 iNewTab 主页；若已打开则跳过</div>
               </div>
-              <label class="switch" title="浏览器启动时自动打开本页">
-                <input type="checkbox" id="startupToggle" checked aria-label="浏览器启动时自动打开本页">
+              <label class="switch"
+                     title="浏览器启动时自动打开本页">
+                <input type="checkbox"
+                       id="startupToggle"
+                       checked
+                       aria-label="浏览器启动时自动打开本页">
                 <span class="switch-track"></span>
               </label>
             </div>
@@ -735,25 +1596,40 @@
                 <div class="setting-desc">已接管：点击浏览器主页按钮即回到本页；若未显示主页按钮，可到外观设置中开启</div>
               </div>
               <div class="takeover-actions">
-                <span class="status-chip"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>已接管</span>
-                <button class="mini-btn" id="openHomeSettingsBtn" type="button" title="打开 Chrome 外观设置">去设置</button>
+                <span class="status-chip"><svg class="ico"
+                       aria-hidden="true">
+                    <use href="#i-check"></use>
+                  </svg>已接管</span>
+                <button class="mini-btn"
+                        id="openHomeSettingsBtn"
+                        type="button"
+                        title="打开 Chrome 外观设置">去设置</button>
               </div>
             </div>
           </div>
 
-          <button class="reset-btn" id="resetAppearanceBtn" type="button">
-            <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+          <button class="reset-btn"
+                  id="resetAppearanceBtn"
+                  type="button">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-refresh"></use>
+            </svg>
             恢复默认外观
           </button>
         </section>
 
-        <!-- 网站工具：左上角时钟与日期（分开开关、字体大小、样式与特效） -->
-        <section class="panel" id="panelSiteTools" aria-labelledby="tabSiteTools" hidden>
+        <!-- 页面工具：左上角时钟与日期（分开开关、字体大小、样式与特效） -->
+        <section class="panel"
+                 id="panelSiteTools"
+                 aria-labelledby="tabSiteTools"
+                 hidden>
           <!-- 时钟设置 -->
-          <div class="panel-card" id="homeClockCard">
+          <div class="panel-card"
+               id="homeClockCard">
             <div class="panel-heading">
               <h3>时钟</h3>
-              <p>单独控制首页左上角时钟的显示；可调整字体大小（0.2–3 rem）、时钟样式与动态特效。</p>
+              <p>单独控制首页左上角时钟的显示；可调整字体大小（0.2–3 rem）、时钟样式与动态特效，并选择点击时间后默认打开的页面。</p>
             </div>
             <div class="clock-pref-form">
               <div class="clock-pref-row clock-pref-switch-row">
@@ -761,8 +1637,12 @@
                   <div class="clock-pref-switch-label">显示左上角时钟</div>
                   <div class="clock-pref-switch-desc">关闭后仅隐藏时间，不影响日期</div>
                 </div>
-                <label class="switch" title="显示或隐藏左上角时钟">
-                  <input type="checkbox" id="homeClockVisibleToggle" checked aria-label="显示左上角时钟">
+                <label class="switch"
+                       title="显示或隐藏左上角时钟">
+                  <input type="checkbox"
+                         id="homeClockVisibleToggle"
+                         checked
+                         aria-label="显示左上角时钟">
                   <span class="switch-track"></span>
                 </label>
               </div>
@@ -770,29 +1650,99 @@
                 <label for="homeClockSizeInput">字体大小</label>
                 <div class="clock-pref-control">
                   <div class="clock-size-field">
-                    <input class="text-input" id="homeClockSizeInput" type="number" min="0.2" max="3" step="0.05" inputmode="decimal" value="2" autocomplete="off" aria-label="时钟字体大小（单位 rem）">
+                    <input class="text-input"
+                           id="homeClockSizeInput"
+                           type="number"
+                           min="0.2"
+                           max="3"
+                           step="0.05"
+                           inputmode="decimal"
+                           value="2"
+                           autocomplete="off"
+                           aria-label="时钟字体大小（单位 rem）">
                     <span class="clock-size-unit">rem</span>
                   </div>
-                  <p class="clock-pref-error" id="homeClockSizeError" role="alert"></p>
+                  <p class="clock-pref-error"
+                     id="homeClockSizeError"
+                     role="alert"></p>
                 </div>
               </div>
               <div class="clock-pref-row">
                 <label for="homeClockStyleSelect">时钟样式</label>
                 <div class="clock-pref-control">
-                  <select class="select clock-pref-select" id="homeClockStyleSelect" aria-label="时钟样式"></select>
+                  <select class="select clock-pref-select"
+                          id="homeClockStyleSelect"
+                          aria-label="时钟样式"></select>
                 </div>
               </div>
               <div class="clock-pref-row">
                 <label for="homeClockEffectSelect">特效</label>
                 <div class="clock-pref-control">
-                  <select class="select clock-pref-select" id="homeClockEffectSelect" aria-label="时钟特效"></select>
+                  <select class="select clock-pref-select"
+                          id="homeClockEffectSelect"
+                          aria-label="时钟特效"></select>
                 </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeClockDefaultViewSelect">默认打开页面</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeClockDefaultViewSelect"
+                          aria-label="全屏时钟默认打开页面">
+                    <option value="time">翻页时钟</option>
+                    <option value="timer">计时器</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row clock-pref-keys-head">
+                <div>
+                  <div class="clock-pref-switch-label">计时器快捷键</div>
+                  <div class="clock-pref-switch-desc">点击右侧按键后按下新按键即可重新绑定（Esc 取消）；开始默认 Space、分段默认 Enter、结束默认 Del（结束 / 重置需长按 1 秒）。</div>
+                </div>
+                <button type="button"
+                        class="clock-key-reset"
+                        id="timerKeyResetBtn"
+                        title="恢复默认快捷键">恢复默认</button>
+              </div>
+              <div class="clock-pref-row clock-key-row">
+                <div class="clock-key-meta">
+                  <div class="clock-key-title">开始</div>
+                  <div class="clock-key-desc">开始 / 暂停 / 继续计时</div>
+                </div>
+                <button type="button"
+                        class="clock-key-binding"
+                        id="timerKeyStartBtn"
+                        data-timer-key="start"
+                        aria-label="开始快捷键，当前 Space">Space</button>
+              </div>
+              <div class="clock-pref-row clock-key-row">
+                <div class="clock-key-meta">
+                  <div class="clock-key-title">分段</div>
+                  <div class="clock-key-desc">记录当前分段用时（仅计时中可用）</div>
+                </div>
+                <button type="button"
+                        class="clock-key-binding"
+                        id="timerKeyLapBtn"
+                        data-timer-key="lap"
+                        aria-label="分段快捷键，当前 Enter">Enter</button>
+              </div>
+              <div class="clock-pref-row clock-key-row">
+                <div class="clock-key-meta">
+                  <div class="clock-key-title">结束</div>
+                  <div class="clock-key-desc">长按 1 秒结束计时或重置倒计时</div>
+                </div>
+                <button type="button"
+                        class="clock-key-binding"
+                        id="timerKeyEndBtn"
+                        data-timer-key="end"
+                        aria-label="结束快捷键，当前 Del">Del</button>
               </div>
             </div>
           </div>
 
           <!-- 日期设置 -->
-          <div class="panel-card" id="homeDateCard">
+          <div class="panel-card"
+               id="homeDateCard">
             <div class="panel-heading">
               <h3>日期</h3>
               <p>单独控制首页左上角日期的显示；可调整字体大小（0.2–3 rem）、日期样式与动态特效。</p>
@@ -803,8 +1753,12 @@
                   <div class="clock-pref-switch-label">显示左上角日期</div>
                   <div class="clock-pref-switch-desc">关闭后仅隐藏日期，不影响时钟</div>
                 </div>
-                <label class="switch" title="显示或隐藏左上角日期">
-                  <input type="checkbox" id="homeDateVisibleToggle" checked aria-label="显示左上角日期">
+                <label class="switch"
+                       title="显示或隐藏左上角日期">
+                  <input type="checkbox"
+                         id="homeDateVisibleToggle"
+                         checked
+                         aria-label="显示左上角日期">
                   <span class="switch-track"></span>
                 </label>
               </div>
@@ -812,30 +1766,343 @@
                 <label for="homeDateSizeInput">字体大小</label>
                 <div class="clock-pref-control">
                   <div class="clock-size-field">
-                    <input class="text-input" id="homeDateSizeInput" type="number" min="0.2" max="3" step="0.05" inputmode="decimal" value="1.5" autocomplete="off" aria-label="日期字体大小（单位 rem）">
+                    <input class="text-input"
+                           id="homeDateSizeInput"
+                           type="number"
+                           min="0.2"
+                           max="3"
+                           step="0.05"
+                           inputmode="decimal"
+                           value="1.5"
+                           autocomplete="off"
+                           aria-label="日期字体大小（单位 rem）">
                     <span class="clock-size-unit">rem</span>
                   </div>
-                  <p class="clock-pref-error" id="homeDateSizeError" role="alert"></p>
+                  <p class="clock-pref-error"
+                     id="homeDateSizeError"
+                     role="alert"></p>
                 </div>
               </div>
               <div class="clock-pref-row">
                 <label for="homeDateStyleSelect">日期样式</label>
                 <div class="clock-pref-control">
-                  <select class="select clock-pref-select" id="homeDateStyleSelect" aria-label="日期样式"></select>
+                  <select class="select clock-pref-select"
+                          id="homeDateStyleSelect"
+                          aria-label="日期样式"></select>
                 </div>
               </div>
               <div class="clock-pref-row">
                 <label for="homeDateEffectSelect">特效</label>
                 <div class="clock-pref-control">
-                  <select class="select clock-pref-select" id="homeDateEffectSelect" aria-label="日期特效"></select>
+                  <select class="select clock-pref-select"
+                          id="homeDateEffectSelect"
+                          aria-label="日期特效"></select>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- 名言警句设置 -->
+          <div class="panel-card"
+               id="homeQuoteCard">
+            <div class="panel-heading">
+              <h3>名言警句</h3>
+              <p>在首页右上角设置按钮左侧显示一句名言；可单独开关、调整字体大小与颜色、背景颜色、边框、文字阴影、切换单行 / 双行显示、内容字数（20–40 字）与包裹符号，并支持自定义内容、导入 txt 或填入 API 接口。</p>
+            </div>
+
+            <!-- 名言警句效果预览：仅预览 .quote-widget 本身 -->
+            <div class="quote-preview"
+                 aria-label="名言警句效果预览">
+              <div class="quote-preview-head">
+                <span class="quote-preview-title">效果预览</span>
+                <span class="quote-preview-note">点击预览可换一句</span>
+              </div>
+              <div class="quote-preview-stage"
+                   id="quotePreviewStage">
+                <button class="quote-widget quote-preview-widget"
+                        id="quoteWidgetPreview"
+                        type="button"
+                        aria-label="名言警句预览">
+                  <span class="quote-mark"
+                        id="quotePreviewOpenMark"
+                        aria-hidden="true">「</span>
+                  <span class="quote-text"
+                        id="quotePreviewText"
+                        data-lines="1"></span>
+                  <span class="quote-mark quote-mark-end"
+                        id="quotePreviewCloseMark"
+                        aria-hidden="true">」</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="clock-pref-form">
+              <div class="clock-pref-row clock-pref-switch-row">
+                <div>
+                  <div class="clock-pref-switch-label">显示名言警句</div>
+                  <div class="clock-pref-switch-desc">关闭后隐藏首页右上角的名言容器</div>
+                </div>
+                <label class="switch"
+                       title="显示或隐藏名言警句">
+                  <input type="checkbox"
+                         id="homeQuoteVisibleToggle"
+                         checked
+                         aria-label="显示名言警句">
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteSizeInput">字体大小</label>
+                <div class="clock-pref-control">
+                  <div class="clock-size-field">
+                    <input class="text-input"
+                           id="homeQuoteSizeInput"
+                           type="number"
+                           min="0.6"
+                           max="1.6"
+                           step="0.05"
+                           inputmode="decimal"
+                           value="0.95"
+                           autocomplete="off"
+                           aria-label="名言字体大小（单位 rem）">
+                    <span class="clock-size-unit">rem</span>
+                  </div>
+                  <p class="clock-pref-error"
+                     id="homeQuoteSizeError"
+                     role="alert"></p>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteColorInput">文字颜色</label>
+                <div class="brand-color-field">
+                  <input type="color"
+                         id="homeQuoteColorInput"
+                         value="#ffffff"
+                         aria-label="名言文字颜色">
+                  <span class="brand-color-code"
+                        id="homeQuoteColorValue">#ffffff</span>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteBgInput">背景颜色</label>
+                <div class="clock-pref-control quote-style-control">
+                  <label class="switch quote-style-switch"
+                         title="显示背景颜色">
+                    <input type="checkbox"
+                           id="homeQuoteBgToggle"
+                           aria-label="显示名言背景颜色">
+                    <span class="switch-track"></span>
+                  </label>
+                  <div class="brand-color-field quote-style-color"
+                       id="homeQuoteBgField">
+                    <input type="color"
+                           id="homeQuoteBgInput"
+                           value="#0b1422"
+                           aria-label="名言背景颜色">
+                    <span class="brand-color-code"
+                          id="homeQuoteBgValue">#0b1422</span>
+                  </div>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteBorderInput">边框</label>
+                <div class="clock-pref-control quote-style-control">
+                  <label class="switch quote-style-switch"
+                         title="显示边框">
+                    <input type="checkbox"
+                           id="homeQuoteBorderToggle"
+                           aria-label="显示名言边框">
+                    <span class="switch-track"></span>
+                  </label>
+                  <div class="brand-color-field quote-style-color"
+                       id="homeQuoteBorderField">
+                    <input type="color"
+                           id="homeQuoteBorderInput"
+                           value="#ffffff"
+                           aria-label="名言边框颜色">
+                    <span class="brand-color-code"
+                          id="homeQuoteBorderValue">#ffffff</span>
+                  </div>
+                  <select class="select quote-border-width"
+                          id="homeQuoteBorderWidthSelect"
+                          aria-label="名言边框粗细">
+                    <option value="1">1px</option>
+                    <option value="2">2px</option>
+                    <option value="3">3px</option>
+                    <option value="4">4px</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteShadowSelect">文字阴影</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeQuoteShadowSelect"
+                          aria-label="名言文字阴影">
+                    <option value="none">无</option>
+                    <option value="soft">轻微（默认）</option>
+                    <option value="medium">中等</option>
+                    <option value="strong">明显</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteLinesSelect">显示行数</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeQuoteLinesSelect"
+                          aria-label="名言显示行数">
+                    <option value="1">单行显示</option>
+                    <option value="2">双行显示（最多两行）</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteLengthSelect">内容字数</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeQuoteLengthSelect"
+                          aria-label="名言内容字数上限">
+                    <option value="20">20 字以内（默认）</option>
+                    <option value="25">25 字以内</option>
+                    <option value="30">30 字以内</option>
+                    <option value="35">35 字以内</option>
+                    <option value="40">40 字以内</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteWrapSelect">包裹符号</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeQuoteWrapSelect"
+                          aria-label="名言包裹符号">
+                    <option value="corner">「 」（默认）</option>
+                    <option value="curly">“ ”</option>
+                    <option value="double">『 』</option>
+                    <option value="custom">自定义</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row quote-wrap-custom-row"
+                   id="quoteWrapCustomRow"
+                   hidden>
+                <label for="homeQuoteWrapOpenInput">自定义符号</label>
+                <div class="clock-pref-control quote-wrap-custom-control">
+                  <input class="text-input quote-wrap-symbol-input"
+                         id="homeQuoteWrapOpenInput"
+                         type="text"
+                         maxlength="2"
+                         placeholder="左符号"
+                         value="「"
+                         autocomplete="off"
+                         spellcheck="false"
+                         aria-label="自定义左包裹符号">
+                  <span class="quote-wrap-sep"
+                        aria-hidden="true">…</span>
+                  <input class="text-input quote-wrap-symbol-input"
+                         id="homeQuoteWrapCloseInput"
+                         type="text"
+                         maxlength="2"
+                         placeholder="右符号"
+                         value="」"
+                         autocomplete="off"
+                         spellcheck="false"
+                         aria-label="自定义右包裹符号">
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="homeQuoteModeSelect">轮换方式</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="homeQuoteModeSelect"
+                          aria-label="名言轮换方式">
+                    <option value="daily">每日一句（按日期固定）</option>
+                    <option value="random">每次打开随机</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 名言 API 接口 -->
+            <div class="quote-api-block">
+              <div class="quote-manage-head">
+                <span class="quote-manage-title">名言 API 接口</span>
+                <span class="quote-count"
+                      id="quoteApiSourceText">未启用</span>
+              </div>
+              <div class="quote-api-enable-row">
+                <label class="switch quote-api-switch"
+                       title="使用 API 接口获取名言">
+                  <input type="checkbox"
+                         id="homeQuoteApiToggle"
+                         aria-label="使用 API 接口获取名言">
+                  <span class="switch-track"></span>
+                </label>
+                <span class="quote-api-enable-label">启用 API 接口（首页与预览从接口获取名言）</span>
+              </div>
+              <div class="quote-api-input-row">
+                <input class="text-input quote-api-input"
+                       id="homeQuoteApiInput"
+                       type="url"
+                       placeholder="https://v1.hitokoto.cn/ 或自定义名言接口"
+                       spellcheck="false"
+                       autocomplete="off"
+                       aria-label="名言 API 接口地址">
+                <button type="button"
+                        class="btn btn-primary btn-sm"
+                        id="homeQuoteApiTestBtn">保存并测试</button>
+              </div>
+              <p class="quote-api-status"
+                 id="homeQuoteApiStatus"
+                 role="status">未启用 API，使用内置 / 自定义名言</p>
+              <p class="field-hint">填入以 http:// 或 https:// 开头的接口地址即可，支持返回 JSON（如 <code>hitokoto</code> / <code>quote</code> / <code>content</code> / <code>text</code> / <code>data</code> 等字段）或纯文本。启用后点击首页名言或点击预览可再取一句；请求失败时自动回退到内置 / 自定义名言。</p>
+            </div>
+
+            <div class="quote-manage-block">
+              <div class="quote-manage-head">
+                <span class="quote-manage-title">名言内容</span>
+                <span class="quote-count"
+                      id="quoteCountText">当前使用内置 50 句</span>
+              </div>
+              <textarea class="quote-manage-textarea"
+                        id="quoteCustomInput"
+                        rows="5"
+                        placeholder="每行一句，每句不超过 20 个字；留空保存则恢复使用内置 50 句"
+                        spellcheck="false"
+                        aria-label="自定义名言，每行一句"></textarea>
+              <p class="quote-manage-error"
+                 id="quoteManageError"
+                 role="alert"></p>
+              <div class="quote-manage-actions">
+                <button type="button"
+                        class="btn btn-primary btn-sm"
+                        id="quoteSaveBtn">保存自定义名言</button>
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        id="quoteImportBtn">导入 txt 文件</button>
+                <input type="file"
+                       id="quoteImportFile"
+                       accept=".txt,text/plain"
+                       hidden>
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        id="quoteResetBtn">恢复默认 50 句</button>
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        id="quoteNextBtn">预览下一句</button>
+              </div>
+              <p class="field-hint"
+                 id="quoteContentHint">txt 每行一句（UTF-8 文本），自动忽略空行；每句最多 20 个字，出现超长行或超过 500 句时整份文件不会导入。保存或导入后立即生效并保存在本机；点击首页名言容器或上方预览可随时切换到下一句。默认使用「」包裹、无背景颜色与边框，仅保留轻微文字阴影。</p>
             </div>
           </div>
         </section>
 
         <!-- 访问密码 -->
-        <section class="panel" id="panelSecurity" aria-labelledby="tabSecurity" hidden>
+        <section class="panel"
+                 id="panelSecurity"
+                 aria-labelledby="tabSecurity"
+                 hidden>
           <div class="panel-card">
             <div class="panel-heading">
               <h3>访问密码</h3>
@@ -845,111 +2112,219 @@
               <div class="setting-line">
                 <div>
                   <div class="setting-label">进入设置中心需要验证密码</div>
-                  <div class="setting-desc" id="pwdStatusDesc">当前状态：未开启</div>
+                  <div class="setting-desc"
+                       id="pwdStatusDesc">当前状态：未开启</div>
                 </div>
-                <label class="switch" title="密码保护开关">
-                  <input type="checkbox" id="pwdToggle" aria-label="进入设置中心需要验证密码">
+                <label class="switch"
+                       title="密码保护开关">
+                  <input type="checkbox"
+                         id="pwdToggle"
+                         aria-label="进入设置中心需要验证密码">
                   <span class="switch-track"></span>
                 </label>
               </div>
-              <div class="pwd-form" id="pwdForm" hidden>
-                <div class="form-row" id="pwdCurrentRow" hidden>
+              <div class="pwd-form"
+                   id="pwdForm"
+                   hidden>
+                <div class="form-row"
+                     id="pwdCurrentRow"
+                     hidden>
                   <label for="pwdCurrentInput">当前密码</label>
                   <div class="password-field">
-                    <input class="text-input" id="pwdCurrentInput" type="password" autocomplete="current-password" placeholder="请输入当前密码">
-                    <button class="pwd-eye" type="button" data-target="pwdCurrentInput" aria-label="显示密码" aria-pressed="false" title="显示密码">
-                      <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    <input class="text-input"
+                           id="pwdCurrentInput"
+                           type="password"
+                           autocomplete="current-password"
+                           placeholder="请输入当前密码">
+                    <button class="pwd-eye"
+                            type="button"
+                            data-target="pwdCurrentInput"
+                            aria-label="显示密码"
+                            aria-pressed="false"
+                            title="显示密码">
+                      <svg class="ico"
+                           aria-hidden="true">
+                        <use href="#i-eye"></use>
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <div class="form-row" id="pwdNewRow">
+                <div class="form-row"
+                     id="pwdNewRow">
                   <label for="pwdNewInput">新密码</label>
                   <div class="password-field">
-                    <input class="text-input" id="pwdNewInput" type="password" autocomplete="new-password" placeholder="至少 4 位字符">
-                    <button class="pwd-eye" type="button" data-target="pwdNewInput" aria-label="显示密码" aria-pressed="false" title="显示密码">
-                      <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    <input class="text-input"
+                           id="pwdNewInput"
+                           type="password"
+                           autocomplete="new-password"
+                           placeholder="至少 4 位字符">
+                    <button class="pwd-eye"
+                            type="button"
+                            data-target="pwdNewInput"
+                            aria-label="显示密码"
+                            aria-pressed="false"
+                            title="显示密码">
+                      <svg class="ico"
+                           aria-hidden="true">
+                        <use href="#i-eye"></use>
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <div class="form-row" id="pwdConfirmRow">
+                <div class="form-row"
+                     id="pwdConfirmRow">
                   <label for="pwdConfirmInput">确认新密码</label>
                   <div class="password-field">
-                    <input class="text-input" id="pwdConfirmInput" type="password" autocomplete="new-password" placeholder="再次输入新密码">
-                    <button class="pwd-eye" type="button" data-target="pwdConfirmInput" aria-label="显示密码" aria-pressed="false" title="显示密码">
-                      <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    <input class="text-input"
+                           id="pwdConfirmInput"
+                           type="password"
+                           autocomplete="new-password"
+                           placeholder="再次输入新密码">
+                    <button class="pwd-eye"
+                            type="button"
+                            data-target="pwdConfirmInput"
+                            aria-label="显示密码"
+                            aria-pressed="false"
+                            title="显示密码">
+                      <svg class="ico"
+                           aria-hidden="true">
+                        <use href="#i-eye"></use>
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <p class="form-error" id="pwdError" role="alert"></p>
+                <p class="form-error"
+                   id="pwdError"
+                   role="alert"></p>
                 <div class="pwd-actions">
-                  <button class="btn btn-primary btn-sm" id="pwdSaveBtn" type="button">启用密码保护</button>
-                  <button class="btn btn-secondary btn-sm" id="pwdCancelBtn" type="button" hidden>取消</button>
-                  <button class="btn btn-secondary btn-sm" id="pwdDisableBtn" type="button" hidden>关闭密码保护</button>
+                  <button class="btn btn-primary btn-sm"
+                          id="pwdSaveBtn"
+                          type="button">启用密码保护</button>
+                  <button class="btn btn-secondary btn-sm"
+                          id="pwdCancelBtn"
+                          type="button"
+                          hidden>取消</button>
+                  <button class="btn btn-secondary btn-sm"
+                          id="pwdDisableBtn"
+                          type="button"
+                          hidden>关闭密码保护</button>
                 </div>
               </div>
             </div>
             <p class="hint">密码经 PBKDF2-SHA256 加盐哈希后保存在本机 <b>chrome.storage.local</b>，不会上传。设置密保问题后，忘记访问密码可在锁屏底部点击「忘记密码」通过密保答案重置；未设置密保时只能在扩展管理页清除本扩展数据后重新加载（会同时清除本地书签备份、自定义导航与外观设置）。</p>
           </div>
 
-          <div class="panel-card" id="recoveryCard">
+          <div class="panel-card"
+               id="recoveryCard">
             <div class="panel-heading">
               <h3>密保找回</h3>
               <p>自定义密保问题与答案。忘记访问密码时，可在锁屏底部点击「忘记密码」，答对问题即可重置密码；答案同样只以加盐哈希保存在本机。</p>
             </div>
-            <div class="recovery-form" id="recoveryForm">
+            <div class="recovery-form"
+                 id="recoveryForm">
               <div class="form-row">
                 <label for="recoveryQuestionInput">密保问题</label>
-                <input class="text-input" id="recoveryQuestionInput" type="text" maxlength="80" placeholder="例如：我的小学叫什么名字？" autocomplete="off">
+                <input class="text-input"
+                       id="recoveryQuestionInput"
+                       type="text"
+                       maxlength="80"
+                       placeholder="例如：我的小学叫什么名字？"
+                       autocomplete="off">
               </div>
               <div class="form-row">
                 <label for="recoveryAnswerInput">密保答案</label>
                 <div class="password-field">
-                  <input class="text-input" id="recoveryAnswerInput" type="password" maxlength="100" placeholder="填写只有你知道的答案" autocomplete="off">
-                  <button class="pwd-eye" type="button" data-target="recoveryAnswerInput" aria-label="显示密保答案" aria-pressed="false" title="显示密保答案">
-                    <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                  <input class="text-input"
+                         id="recoveryAnswerInput"
+                         type="password"
+                         maxlength="100"
+                         placeholder="填写只有你知道的答案"
+                         autocomplete="off">
+                  <button class="pwd-eye"
+                          type="button"
+                          data-target="recoveryAnswerInput"
+                          aria-label="显示密保答案"
+                          aria-pressed="false"
+                          title="显示密保答案">
+                    <svg class="ico"
+                         aria-hidden="true">
+                      <use href="#i-eye"></use>
+                    </svg>
                   </button>
                 </div>
               </div>
-              <p class="form-error" id="recoveryError" role="alert"></p>
+              <p class="form-error"
+                 id="recoveryError"
+                 role="alert"></p>
               <div class="pwd-actions">
-                <button class="btn btn-primary btn-sm" id="recoverySaveBtn" type="button">保存密保</button>
-                <button class="btn btn-secondary btn-sm" id="recoveryClearBtn" type="button" hidden>清除密保</button>
+                <button class="btn btn-primary btn-sm"
+                        id="recoverySaveBtn"
+                        type="button">保存密保</button>
+                <button class="btn btn-secondary btn-sm"
+                        id="recoveryClearBtn"
+                        type="button"
+                        hidden>清除密保</button>
               </div>
-              <p class="hint" id="recoveryStatus">尚未设置密保问题</p>
+              <p class="hint"
+                 id="recoveryStatus">尚未设置密保问题</p>
             </div>
           </div>
         </section>
 
 
         <!-- 检查更新 -->
-        <section class="panel" id="panelUpdate" aria-labelledby="tabUpdate" hidden>
+        <section class="panel"
+                 id="panelUpdate"
+                 aria-labelledby="tabUpdate"
+                 hidden>
           <div class="panel-card update-page">
             <div class="update-row">
               <div>
                 <div class="update-row-title">版本信息</div>
-                <div class="update-version" id="updateVersionText">v1.9.18</div>
+                <div class="update-version"
+                     id="updateVersionText">v1.9.81</div>
               </div>
-              <button class="update-btn" id="checkUpdateBtn" type="button"><span id="updateCheckLabel">检查更新</span></button>
+              <button class="update-btn"
+                      id="checkUpdateBtn"
+                      type="button"><span id="updateCheckLabel">检查更新</span></button>
             </div>
-            <p class="update-result" id="updateResult" role="status" aria-live="polite"></p>
+            <p class="update-result"
+               id="updateResult"
+               role="status"
+               aria-live="polite"></p>
             <div class="update-divider"></div>
             <div class="update-row">
               <div>
                 <div class="update-row-title">使用帮助</div>
                 <div class="update-sub">快捷键、导航编辑与常见问题</div>
               </div>
-              <button class="update-btn" id="viewHelpBtn" type="button">查看帮助</button>
+              <button class="update-btn"
+                      id="viewHelpBtn"
+                      type="button">查看帮助</button>
             </div>
             <div class="update-spacer"></div>
             <div class="update-footer">
-              <nav class="update-links" aria-label="相关链接">
-                <a class="update-link" id="linkBilibili" href="https://space.bilibili.com/525075043" target="_blank" rel="noopener noreferrer">B站主页</a>
-                <span class="update-link-sep" aria-hidden="true"></span>
-                <button class="update-link" id="linkMit" type="button">MIT 协议</button>
-                <span class="update-link-sep" aria-hidden="true"></span>
-                <button class="update-link" id="linkFeedback" type="button">意见反馈</button>
+              <nav class="update-links"
+                   aria-label="相关链接">
+                <a class="update-link"
+                   id="linkBilibili"
+                   href="https://space.bilibili.com/525075043"
+                   target="_blank"
+                   rel="noopener noreferrer">B站主页</a>
+                <span class="update-link-sep"
+                      aria-hidden="true"></span>
+                <button class="update-link"
+                        id="linkMit"
+                        type="button">MIT 协议</button>
+                <span class="update-link-sep"
+                      aria-hidden="true"></span>
+                <button class="update-link"
+                        id="linkFeedback"
+                        type="button">意见反馈</button>
               </nav>
-              <button class="update-copyright" id="updateCopyright" type="button">小艾同学 版权所有</button>
+              <button class="update-copyright"
+                      id="updateCopyright"
+                      type="button">小艾同学 版权所有</button>
               <p class="update-copyright-en">Copyright © 2026 小艾同学. All Rights Reserved.</p>
             </div>
           </div>
@@ -958,314 +2333,1029 @@
     </div>
 
     <!-- 密码验证锁屏 + 忘记密码（密保找回） -->
-    <div class="admin-lock" id="adminLock" hidden>
-      <form class="lock-card" id="lockForm" novalidate>
-        <div class="lock-badge" aria-hidden="true">
-          <svg class="ico"><use href="#i-lock"></use></svg>
+    <div class="admin-lock"
+         id="adminLock"
+         hidden>
+      <form class="lock-card"
+            id="lockForm"
+            novalidate>
+        <div class="lock-badge"
+             aria-hidden="true">
+          <svg class="ico">
+            <use href="#i-lock"></use>
+          </svg>
         </div>
         <h2>设置中心已锁定</h2>
         <p>请输入访问密码后继续</p>
         <div class="password-field">
-          <label class="sr-only" for="lockPassword">访问密码</label>
-          <input class="text-input lock-input" id="lockPassword" type="password" autocomplete="current-password" placeholder="输入访问密码">
-          <button class="pwd-eye" type="button" data-target="lockPassword" aria-label="显示密码" aria-pressed="false" title="显示密码">
-            <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+          <label class="sr-only"
+                 for="lockPassword">访问密码</label>
+          <input class="text-input lock-input"
+                 id="lockPassword"
+                 type="password"
+                 autocomplete="current-password"
+                 placeholder="输入访问密码">
+          <button class="pwd-eye"
+                  type="button"
+                  data-target="lockPassword"
+                  aria-label="显示密码"
+                  aria-pressed="false"
+                  title="显示密码">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-eye"></use>
+            </svg>
           </button>
         </div>
-        <p class="lock-error" id="lockError" role="alert"></p>
+        <p class="lock-error"
+           id="lockError"
+           role="alert"></p>
         <div class="lock-actions">
-          <button class="btn btn-secondary btn-sm" id="lockCancelBtn" type="button">返回首页</button>
-          <button class="btn btn-primary btn-sm" id="lockSubmitBtn" type="submit">解锁</button>
+          <button class="btn btn-secondary btn-sm"
+                  id="lockCancelBtn"
+                  type="button">首页</button>
+          <button class="btn btn-primary btn-sm"
+                  id="lockSubmitBtn"
+                  type="submit">解锁</button>
         </div>
-        <button class="lock-forgot" id="lockForgotBtn" type="button">忘记密码</button>
+        <button class="lock-forgot"
+                id="lockForgotBtn"
+                type="button">忘记密码</button>
       </form>
 
-      <form class="lock-card" id="recoveryAnswerForm" novalidate hidden>
-        <div class="lock-badge" aria-hidden="true">
-          <svg class="ico"><use href="#i-shield"></use></svg>
+      <form class="lock-card"
+            id="recoveryAnswerForm"
+            novalidate
+            hidden>
+        <div class="lock-badge"
+             aria-hidden="true">
+          <svg class="ico">
+            <use href="#i-shield"></use>
+          </svg>
         </div>
         <h2>找回访问密码</h2>
         <p>回答密保问题以重置访问密码</p>
-        <p class="recovery-question" id="recoveryQuestionText"></p>
+        <p class="recovery-question"
+           id="recoveryQuestionText"></p>
         <div class="password-field">
-          <label class="sr-only" for="recoveryAnswerLockInput">密保答案</label>
-          <input class="text-input lock-input" id="recoveryAnswerLockInput" type="password" autocomplete="off" placeholder="输入密保答案">
-          <button class="pwd-eye" type="button" data-target="recoveryAnswerLockInput" aria-label="显示密保答案" aria-pressed="false" title="显示密保答案">
-            <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+          <label class="sr-only"
+                 for="recoveryAnswerLockInput">密保答案</label>
+          <input class="text-input lock-input"
+                 id="recoveryAnswerLockInput"
+                 type="password"
+                 autocomplete="off"
+                 placeholder="输入密保答案">
+          <button class="pwd-eye"
+                  type="button"
+                  data-target="recoveryAnswerLockInput"
+                  aria-label="显示密保答案"
+                  aria-pressed="false"
+                  title="显示密保答案">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-eye"></use>
+            </svg>
           </button>
         </div>
-        <p class="lock-error" id="recoveryAnswerError" role="alert"></p>
+        <p class="lock-error"
+           id="recoveryAnswerError"
+           role="alert"></p>
         <div class="lock-actions">
-          <button class="btn btn-secondary btn-sm" id="recoveryAnswerBackBtn" type="button">返回登录</button>
-          <button class="btn btn-primary btn-sm" id="recoveryAnswerSubmitBtn" type="submit">验证答案</button>
+          <button class="btn btn-secondary btn-sm"
+                  id="recoveryAnswerBackBtn"
+                  type="button">返回登录</button>
+          <button class="btn btn-primary btn-sm"
+                  id="recoveryAnswerSubmitBtn"
+                  type="submit">验证答案</button>
         </div>
       </form>
 
-      <form class="lock-card" id="recoveryResetForm" novalidate hidden>
-        <div class="lock-badge" aria-hidden="true">
-          <svg class="ico"><use href="#i-lock"></use></svg>
+      <form class="lock-card"
+            id="recoveryResetForm"
+            novalidate
+            hidden>
+        <div class="lock-badge"
+             aria-hidden="true">
+          <svg class="ico">
+            <use href="#i-lock"></use>
+          </svg>
         </div>
         <h2>重置访问密码</h2>
         <p>密保验证通过，请设置新的访问密码</p>
         <div class="password-field">
-          <label class="sr-only" for="recoveryNewPwd">新密码</label>
-          <input class="text-input lock-input" id="recoveryNewPwd" type="password" maxlength="64" autocomplete="new-password" placeholder="新密码（至少 4 位字符）">
-          <button class="pwd-eye" type="button" data-target="recoveryNewPwd" aria-label="显示密码" aria-pressed="false" title="显示密码">
-            <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+          <label class="sr-only"
+                 for="recoveryNewPwd">新密码</label>
+          <input class="text-input lock-input"
+                 id="recoveryNewPwd"
+                 type="password"
+                 maxlength="64"
+                 autocomplete="new-password"
+                 placeholder="新密码（至少 4 位字符）">
+          <button class="pwd-eye"
+                  type="button"
+                  data-target="recoveryNewPwd"
+                  aria-label="显示密码"
+                  aria-pressed="false"
+                  title="显示密码">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-eye"></use>
+            </svg>
           </button>
         </div>
         <div class="password-field">
-          <label class="sr-only" for="recoveryConfirmPwd">确认新密码</label>
-          <input class="text-input lock-input" id="recoveryConfirmPwd" type="password" maxlength="64" autocomplete="new-password" placeholder="再次输入新密码">
-          <button class="pwd-eye" type="button" data-target="recoveryConfirmPwd" aria-label="显示密码" aria-pressed="false" title="显示密码">
-            <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+          <label class="sr-only"
+                 for="recoveryConfirmPwd">确认新密码</label>
+          <input class="text-input lock-input"
+                 id="recoveryConfirmPwd"
+                 type="password"
+                 maxlength="64"
+                 autocomplete="new-password"
+                 placeholder="再次输入新密码">
+          <button class="pwd-eye"
+                  type="button"
+                  data-target="recoveryConfirmPwd"
+                  aria-label="显示密码"
+                  aria-pressed="false"
+                  title="显示密码">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-eye"></use>
+            </svg>
           </button>
         </div>
-        <p class="lock-error" id="recoveryResetError" role="alert"></p>
+        <p class="lock-error"
+           id="recoveryResetError"
+           role="alert"></p>
         <div class="lock-actions">
-          <button class="btn btn-secondary btn-sm" id="recoveryResetBackBtn" type="button">返回上一步</button>
-          <button class="btn btn-primary btn-sm" id="recoveryResetSubmitBtn" type="submit">重置并解锁</button>
+          <button class="btn btn-secondary btn-sm"
+                  id="recoveryResetBackBtn"
+                  type="button">返回上一步</button>
+          <button class="btn btn-primary btn-sm"
+                  id="recoveryResetSubmitBtn"
+                  type="submit">重置并解锁</button>
         </div>
       </form>
     </div>
   </aside>
 
   <!-- 站点编辑 / 添加弹窗 -->
-  <div class="modal-backdrop" id="linkEditorBackdrop" hidden></div>
-  <div class="link-editor" id="linkEditor" role="dialog" aria-modal="true" aria-labelledby="linkEditorTitle" hidden>
+  <div class="modal-backdrop"
+       id="linkEditorBackdrop"
+       hidden></div>
+  <div class="link-editor"
+       id="linkEditor"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="linkEditorTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="linkEditorTitle">编辑站点</h2>
-      <button class="editor-close" id="linkEditorClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="linkEditorClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
-    <form class="editor-body" id="linkEditorForm" novalidate>
+    <form class="editor-body"
+          id="linkEditorForm"
+          novalidate>
       <div class="editor-top">
         <div class="editor-icon-preview">
-          <img id="linkIconPreview" alt="" width="56" height="56">
-          <span id="linkIconFallback" aria-hidden="true">·</span>
+          <img id="linkIconPreview"
+               alt=""
+               width="56"
+               height="56">
+          <span id="linkIconFallback"
+                aria-hidden="true">·</span>
         </div>
         <div class="editor-icon-fields">
           <div class="editor-label">站点图标</div>
           <div class="editor-icon-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="linkIconUploadBtn">
-              <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+            <button type="button"
+                    class="btn btn-secondary btn-sm"
+                    id="linkIconUploadBtn">
+              <svg class="ico"
+                   aria-hidden="true">
+                <use href="#i-upload"></use>
+              </svg>
               上传图标
             </button>
-            <button type="button" class="link-btn" id="linkIconResetBtn">恢复默认图标</button>
+            <button type="button"
+                    class="link-btn"
+                    id="linkIconResetBtn">恢复默认图标</button>
           </div>
           <div class="url-apply-row">
-            <input class="text-input" id="linkIconUrlInput" type="text" placeholder="图标地址（https://… / data:image/…）或粘贴 SVG 代码" aria-label="图标地址或 SVG 代码" spellcheck="false">
-            <button type="button" class="btn btn-secondary btn-sm" id="linkIconUrlApplyBtn">应用</button>
+            <input class="text-input"
+                   id="linkIconUrlInput"
+                   type="text"
+                   placeholder="图标地址（https://…）或粘贴 SVG 代码"
+                   aria-label="图标地址或 SVG 代码"
+                   spellcheck="false">
+            <button type="button"
+                    class="btn btn-secondary btn-sm"
+                    id="linkIconUrlApplyBtn">应用</button>
           </div>
-          <p class="field-hint">支持上传 SVG、PNG、ICO、JPG、JPEG、WebP、GIF；也可填入图标地址（https://… / data:image/…）或直接粘贴 &lt;svg&gt;…&lt;/svg&gt; 图标代码；本地图片会压缩后保存在本机。</p>
+          <p class="field-hint">支持上传 SVG、PNG、ICO、JPG、JPEG、WebP、GIF；也可填入 https:// 图标地址或粘贴 &lt;svg&gt;…&lt;/svg&gt; 代码；本地图标保存在本机，不回显 base64 长串。</p>
         </div>
       </div>
       <div class="form-grid">
         <div class="form-row">
           <label for="linkNameInput">名称 *</label>
-          <input class="text-input" id="linkNameInput" type="text" maxlength="30" placeholder="磁贴短标签，如 GitHub" autocomplete="off">
+          <input class="text-input"
+                 id="linkNameInput"
+                 type="text"
+                 maxlength="30"
+                 placeholder="磁贴短标签，如 GitHub"
+                 autocomplete="off">
         </div>
         <div class="form-row">
           <label for="linkCategorySelect">分类</label>
-          <select class="select" id="linkCategorySelect"></select>
+          <select class="select"
+                  id="linkCategorySelect"></select>
         </div>
         <div class="form-row form-row-full">
           <label for="linkUrlInput">网址 *</label>
-          <input class="text-input" id="linkUrlInput" type="text" placeholder="https://example.com/" autocomplete="off" spellcheck="false">
+          <input class="text-input"
+                 id="linkUrlInput"
+                 type="text"
+                 placeholder="https://example.com/"
+                 autocomplete="off"
+                 spellcheck="false">
         </div>
         <div class="form-row form-row-full">
           <label for="linkDescInput">描述</label>
-          <input class="text-input" id="linkDescInput" type="text" maxlength="80" placeholder="用于搜索与悬停提示，如：GitHub · 代码托管平台" autocomplete="off">
+          <input class="text-input"
+                 id="linkDescInput"
+                 type="text"
+                 maxlength="80"
+                 placeholder="用于搜索与悬停提示，如：GitHub · 代码托管平台"
+                 autocomplete="off">
         </div>
       </div>
-      <p class="form-error" id="linkEditorError" role="alert"></p>
+      <p class="form-error"
+         id="linkEditorError"
+         role="alert"></p>
       <div class="editor-actions">
-        <button type="button" class="btn btn-secondary btn-sm danger-text" id="linkDeleteBtn" hidden>删除该站点</button>
-        <!-- 编辑已有站点时显示：按当前网址自动抓取图标 / 名称 / 描述 -->
-        <button type="button" class="btn btn-secondary btn-sm" id="linkAutoFetchBtn" title="按网址自动抓取网站图标、名称和描述" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+        <button type="button"
+                class="btn btn-secondary btn-sm danger-text"
+                id="linkDeleteBtn"
+                hidden>删除该站点</button>
+        <!-- 添加与编辑站点时均显示：按当前网址自动抓取图标 / 名称 / 描述 -->
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="linkAutoFetchBtn"
+                title="按网址自动抓取网站图标、名称和描述"
+                hidden>
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-refresh"></use>
+          </svg>
           <span id="linkAutoFetchLabel">自动抓取</span>
         </button>
         <span class="editor-spacer"></span>
-        <button type="button" class="btn btn-secondary btn-sm" id="linkCancelBtn">取消</button>
-        <button type="submit" class="btn btn-primary btn-sm" id="linkSaveBtn">保存</button>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="linkCancelBtn">取消</button>
+        <button type="submit"
+                class="btn btn-primary btn-sm"
+                id="linkSaveBtn">保存</button>
       </div>
     </form>
   </div>
 
-  <input type="file" id="wallpaperFile" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
-  <input type="file" id="logoFile" accept=".svg,.png,.ico,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/gif" hidden>
-  <input type="file" id="linkIconFile" accept=".svg,.png,.ico,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/gif" hidden>
-  <input type="file" id="importFile" accept=".html,.htm,.json,text/html,application/json" hidden>
+  <!-- 搜索引擎添加 / 修改弹窗 -->
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="engineEditBackdrop"
+       hidden></div>
+  <div class="link-editor engine-editor"
+       id="engineEditModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="engineEditTitle"
+       hidden>
+    <div class="editor-head">
+      <h2 id="engineEditTitle">添加搜索引擎</h2>
+      <button class="editor-close"
+              id="engineEditClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
+      </button>
+    </div>
+    <form class="editor-body engine-editor-body"
+          id="engineEditForm"
+          novalidate>
+      <div class="form-grid">
+        <div class="form-row form-row-full">
+          <label for="engineEditName">名称 *</label>
+          <input class="text-input"
+                 id="engineEditName"
+                 type="text"
+                 maxlength="16"
+                 placeholder="搜索引擎名称，如 360 搜索"
+                 autocomplete="off">
+        </div>
+        <div class="form-row form-row-full">
+          <label for="engineEditUrl">搜索网址 *</label>
+          <input class="text-input"
+                 id="engineEditUrl"
+                 type="text"
+                 maxlength="500"
+                 placeholder="https://www.so.com/s?q=%s"
+                 autocomplete="off"
+                 spellcheck="false">
+          <p class="field-hint">以 http:// 或 https:// 开头，用 %s 代表关键词；省略 %s 时会自动在末尾拼接关键词（内置引擎默认即此形式）。</p>
+        </div>
+        <div class="form-row form-row-full">
+          <label for="engineEditIcon">图标（可选）</label>
+          <div class="engine-icon-edit-row">
+            <span class="engine-glyph engine-edit-preview"
+                  id="engineEditPreview"
+                  aria-hidden="true">?</span>
+            <textarea class="text-input engine-icon-input"
+                      id="engineEditIcon"
+                      rows="3"
+                      maxlength="120000"
+                      placeholder="图片地址（.ico / .png / .jpg / .svg）或粘贴 &lt;svg&gt;…&lt;/svg&gt; 代码"
+                      spellcheck="false"
+                      aria-label="搜索引擎图标地址或 SVG 代码"></textarea>
+          </div>
+          <p class="field-hint">支持 ico / png / jpg / svg 图片地址（如 https://example.com/icon.png）或直接粘贴 SVG 代码；图片按原地址显示，不转换为 data；留空时使用名称首字（内置引擎恢复默认图标）。</p>
+        </div>
+      </div>
+      <p class="form-error"
+         id="engineEditError"
+         role="alert"></p>
+      <div class="editor-actions">
+        <span class="editor-spacer"></span>
+        <button class="btn btn-secondary btn-sm"
+                id="engineEditCancel"
+                type="button">取消</button>
+        <button class="btn btn-primary btn-sm"
+                id="engineEditSubmit"
+                type="submit">添加</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 自定义壁纸弹窗：选择本地图片或填入在线链接 -->
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="customWallBackdrop"
+       hidden></div>
+  <div class="link-editor cat-mini-modal custom-wall-modal"
+       id="customWallModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="customWallTitle"
+       hidden>
+    <div class="editor-head">
+      <h2 id="customWallTitle">自定义壁纸</h2>
+      <button class="editor-close"
+              id="customWallClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
+      </button>
+    </div>
+    <div class="editor-body custom-wall-dialog-body">
+      <div class="custom-wall-panel"
+           id="customWallPanel">
+        <div class="custom-wall-head">
+          <h5>壁纸来源</h5>
+          <span class="custom-wall-status"
+                id="customWallStatus">未设置</span>
+        </div>
+        <div class="custom-wall-upload-row">
+          <button class="btn btn-secondary btn-sm custom-wall-upload-btn"
+                  id="uploadWallBtn"
+                  type="button">
+            <svg class="ico"
+                 aria-hidden="true">
+              <use href="#i-upload"></use>
+            </svg>
+            <span>上传本地图片</span>
+          </button>
+          <span class="custom-wall-size-hint">推荐尺寸：1920×1080 及以上（16:9 横图效果最佳）</span>
+        </div>
+        <div class="custom-wall-url-row">
+          <input class="text-input custom-wall-url-input"
+                 id="wallpaperUrlInput"
+                 type="url"
+                 placeholder="或粘贴图片链接（https://…）"
+                 spellcheck="false"
+                 autocomplete="off"
+                 aria-label="壁纸图片链接">
+          <button class="btn btn-primary btn-sm"
+                  id="wallpaperUrlApplyBtn"
+                  type="button">应用链接</button>
+        </div>
+        <p class="field-hint"
+           id="customWallHint">本地图片按原图保存到本机（可在「背景设置 → 压缩背景图片」中开启压缩），不会上传网络；图片链接直接作为壁纸（无需下载），填好后点击「应用链接」或按回车。支持 JPG / PNG / WebP / AVIF / GIF。</p>
+      </div>
+      <div class="editor-actions">
+        <span class="editor-spacer"></span>
+        <button class="btn btn-secondary btn-sm"
+                id="customWallCancelBtn"
+                type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 正计时分段详情弹窗：全部段落、备注、导出 Excel -->
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="timerLapBackdrop"
+       hidden></div>
+  <div class="link-editor timer-lap-modal"
+       id="timerLapModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="timerLapModalTitle"
+       hidden>
+    <div class="editor-head">
+      <h2 id="timerLapModalTitle">分段详情</h2>
+      <div class="timer-lap-modal-actions">
+        <button class="btn btn-secondary btn-sm"
+                id="timerLapExportBtn"
+                type="button"
+                title="导出为 Excel (.xlsx)">导出 Excel</button>
+        <button class="editor-close"
+                id="timerLapModalClose"
+                type="button"
+                aria-label="关闭"
+                title="关闭">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-close"></use>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="editor-body timer-lap-modal-body">
+      <div class="timer-lap-summary timer-lap-summary-modal">
+        <div class="timer-lap-stat">
+          <span>总用时</span>
+          <strong id="timerLapModalTotal">00:00.000</strong>
+        </div>
+        <div class="timer-lap-stat">
+          <span>平均每段</span>
+          <strong id="timerLapModalAvg">00:00.000</strong>
+        </div>
+        <div class="timer-lap-stat">
+          <span>分段数</span>
+          <strong id="timerLapModalCount">0</strong>
+        </div>
+      </div>
+      <div class="timer-lap-detail-list"
+           id="timerLapModalList"></div>
+      <p class="timer-lap-modal-hint">每段均可填写备注；点击「导出 Excel」可下载 .xlsx 文件（包含总用时、平均每段、各段用时、累计用时与备注）。</p>
+    </div>
+  </div>
+
+  <!-- 每日必应壁纸图库弹窗：最近 15 天，按日期从新到旧，每行 5 张 -->
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="bingGalleryBackdrop"
+       hidden></div>
+  <div class="link-editor bing-gallery-modal"
+       id="bingGalleryModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="bingGalleryTitle"
+       hidden>
+    <div class="editor-head">
+      <h2 id="bingGalleryTitle">每日必应壁纸</h2>
+      <div class="bing-gallery-head-actions">
+        <button class="btn btn-secondary btn-sm bing-gallery-select-btn"
+                id="bingGallerySelectBtn"
+                type="button"
+                aria-pressed="false"
+                title="选择喜欢的壁纸并批量下载原图（以图片标题命名）">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-download"></use>
+          </svg>
+          <span>批量下载</span>
+        </button>
+        <button class="btn btn-secondary btn-sm bing-gallery-refresh"
+                id="bingGalleryRefreshBtn"
+                type="button"
+                title="重新抓取最近 15 天必应壁纸（高清原图）">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-refresh"></use>
+          </svg>
+          <span>重新抓取</span>
+        </button>
+        <button class="editor-close"
+                id="bingGalleryClose"
+                type="button"
+                aria-label="关闭"
+                title="关闭">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-close"></use>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="editor-body bing-gallery-body">
+      <p class="field-hint bing-gallery-hint">最近 15 天的必应壁纸（按日期从新到旧排列，每行 5 张，均为高清原图，不受「压缩背景图片」开关影响）；点击图片可设为背景壁纸，点击「批量下载」可勾选多张原图打包下载，在任意图片上右键也可直接下载原图（文件名均为图片标题）。</p>
+      <div class="bing-gallery-select-bar"
+           id="bingGallerySelectBar"
+           hidden>
+        <span class="bing-gallery-select-count"
+              id="bingGallerySelectCount">已选 0 张</span>
+        <div class="bing-gallery-select-actions">
+          <button type="button"
+                  class="btn btn-secondary btn-sm"
+                  id="bingGallerySelectAllBtn">全选</button>
+          <button type="button"
+                  class="btn btn-primary btn-sm bing-gallery-download-btn"
+                  id="bingGalleryDownloadBtn"
+                  disabled>下载所选</button>
+        </div>
+      </div>
+      <p class="bing-gallery-status"
+         id="bingGalleryStatus"
+         role="status"
+         hidden></p>
+      <div class="bing-gallery-pinned"
+           id="bingGalleryPinned"
+           hidden>
+        <span class="bing-gallery-pinned-label">已固定的历史壁纸</span>
+        <div class="bing-gallery-pinned-card"
+             id="bingGalleryPinnedCard"></div>
+      </div>
+      <div class="bing-gallery-grid"
+           id="bingGalleryGrid"></div>
+      <div class="bing-gallery-error"
+           id="bingGalleryError"
+           hidden>
+        <span id="bingGalleryErrorText">抓取最新必应壁纸失败，请检查网络后重试。</span>
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                id="bingGalleryRetryBtn">重新抓取</button>
+      </div>
+    </div>
+  </div>
+  <div class="context-menu bing-gallery-context-menu"
+       id="bingGalleryContextMenu"
+       role="menu"
+       aria-label="壁纸操作"
+       hidden>
+    <div class="bing-gallery-context-title"
+         id="bingGalleryContextTitle"></div>
+    <button type="button"
+            class="context-item"
+            id="bingGalleryContextDownload"
+            role="menuitem">
+      <svg class="context-ico"
+           aria-hidden="true">
+        <use href="#i-download"></use>
+      </svg>
+      <span>下载原图</span>
+    </button>
+  </div>
+
+  <input type="file"
+         id="wallpaperFile"
+         accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+         hidden>
+  <input type="file"
+         id="logoFile"
+         accept=".svg,.png,.ico,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/gif"
+         hidden>
+  <input type="file"
+         id="linkIconFile"
+         accept=".svg,.png,.ico,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/gif"
+         hidden>
+  <input type="file"
+         id="importFile"
+         accept=".html,.htm,.json,text/html,application/json"
+         hidden>
 
   <!-- 覆盖导入确认弹窗 -->
-  <div class="modal-backdrop" id="importConfirmBackdrop" hidden></div>
-  <div class="link-editor import-confirm" id="importConfirm" role="alertdialog" aria-modal="true" aria-labelledby="importConfirmTitle" tabindex="-1" hidden>
+  <div class="modal-backdrop"
+       id="importConfirmBackdrop"
+       hidden></div>
+  <div class="link-editor import-confirm"
+       id="importConfirm"
+       role="alertdialog"
+       aria-modal="true"
+       aria-labelledby="importConfirmTitle"
+       tabindex="-1"
+       hidden>
     <div class="editor-head">
       <h2 id="importConfirmTitle">确认覆盖导入书签</h2>
-      <button class="editor-close" id="importConfirmClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="importConfirmClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
     <div class="import-confirm-body">
-      <p class="import-file-meta" id="importFileMeta">文件：<b id="importFileName">—</b> · 格式：<b id="importFileFormat">—</b> · 包含 <b id="importBookmarkCount">0</b> 个书签、<b id="importFolderCount">0</b> 个文件夹</p>
-      <p class="import-warning" id="importConfirmWarn" role="alert">⚠ 危险操作：导入前会先删除浏览器中现有的全部书签和书签文件夹，再导入新书签。删除后无法恢复，请确认已完成备份！</p>
+      <p class="import-file-meta"
+         id="importFileMeta">文件：<b id="importFileName">—</b> · 格式：<b id="importFileFormat">—</b> · 包含 <b id="importBookmarkCount">0</b> 个书签、<b id="importFolderCount">0</b> 个文件夹</p>
+      <p class="import-warning"
+         id="importConfirmWarn"
+         role="alert">⚠ 危险操作：导入前会先删除浏览器中现有的全部书签和书签文件夹，再导入新书签。删除后无法恢复，请确认已完成备份！</p>
       <p class="import-reset-note">确认按钮将在倒计时结束后才可点击。</p>
-      <p class="form-error" id="importConfirmError" role="alert"></p>
+      <p class="form-error"
+         id="importConfirmError"
+         role="alert"></p>
       <div class="editor-actions">
         <span class="editor-spacer"></span>
-        <button type="button" class="btn btn-secondary btn-sm" id="importCancelBtn">取消</button>
-        <button type="button" class="btn btn-danger btn-sm" id="importConfirmBtn" disabled>确认覆盖导入（5s）</button>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="importCancelBtn">取消</button>
+        <button type="button"
+                class="btn btn-danger btn-sm"
+                id="importConfirmBtn"
+                disabled>确认覆盖导入（5s）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 首页编辑模式 · 删除网站确认弹窗（确认后 5 分钟内再次删除不再询问） -->
+  <div class="modal-backdrop"
+       id="navDeleteConfirmBackdrop"
+       hidden></div>
+  <div class="link-editor nav-delete-confirm"
+       id="navDeleteConfirm"
+       role="alertdialog"
+       aria-modal="true"
+       aria-labelledby="navDeleteConfirmTitle"
+       aria-describedby="navDeleteConfirmText"
+       tabindex="-1"
+       hidden>
+    <div class="editor-head">
+      <h2 id="navDeleteConfirmTitle">确认删除网站</h2>
+      <button class="editor-close"
+              id="navDeleteConfirmClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
+      </button>
+    </div>
+    <div class="import-confirm-body">
+      <p class="nav-delete-confirm-text"
+         id="navDeleteConfirmText"
+         role="alert">确定要删除该网站吗？</p>
+      <p class="import-reset-note">确认删除后 5 分钟内再次删除网站将不再弹出确认提示。</p>
+      <div class="editor-actions">
+        <span class="editor-spacer"></span>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="navDeleteCancelBtn">取消</button>
+        <button type="button"
+                class="btn btn-danger btn-sm"
+                id="navDeleteConfirmBtn">确认删除</button>
       </div>
     </div>
   </div>
 
   <!-- 分类编辑 / 创建弹窗（半透明黑色遮罩） -->
-  <div class="modal-backdrop cat-modal-backdrop" id="catEditorBackdrop" hidden></div>
-  <div class="link-editor cat-editor" id="catEditor" role="dialog" aria-modal="true" aria-labelledby="catEditorTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="catEditorBackdrop"
+       hidden></div>
+  <div class="link-editor cat-editor"
+       id="catEditor"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="catEditorTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="catEditorTitle">编辑分类</h2>
-      <button class="editor-close" id="catEditorClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="catEditorClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
-    <form class="cat-editor-body" id="catEditorForm" novalidate>
+    <form class="cat-editor-body"
+          id="catEditorForm"
+          novalidate>
       <div class="cat-form-row">
         <label for="catParentSelect">上级分类</label>
-        <select class="select cat-control" id="catParentSelect" aria-label="上级分类"></select>
+        <select class="select cat-control"
+                id="catParentSelect"
+                aria-label="上级分类"></select>
       </div>
       <div class="cat-form-row">
         <label for="catNameInput">分类名称</label>
-        <input class="text-input cat-control" id="catNameInput" type="text" maxlength="20" placeholder="请输入分类名称" autocomplete="off">
+        <input class="text-input cat-control"
+               id="catNameInput"
+               type="text"
+               maxlength="20"
+               placeholder="请输入分类名称"
+               autocomplete="off">
       </div>
       <div class="cat-form-row">
         <span class="cat-form-label">显示图标</span>
-        <div class="cat-seg" id="catIconModeGroup" role="radiogroup" aria-label="显示图标">
-          <button type="button" class="cat-seg-btn is-active" data-value="none" role="radio" aria-checked="true">不显示图标</button>
-          <button type="button" class="cat-seg-btn" data-value="font" role="radio" aria-checked="false">使用字体图标</button>
-          <button type="button" class="cat-seg-btn" data-value="image" role="radio" aria-checked="false">使用图片</button>
+        <div class="cat-seg"
+             id="catIconModeGroup"
+             role="radiogroup"
+             aria-label="显示图标">
+          <button type="button"
+                  class="cat-seg-btn is-active"
+                  data-value="none"
+                  role="radio"
+                  aria-checked="true">不显示图标</button>
+          <button type="button"
+                  class="cat-seg-btn"
+                  data-value="font"
+                  role="radio"
+                  aria-checked="false">使用字体图标</button>
+          <button type="button"
+                  class="cat-seg-btn"
+                  data-value="image"
+                  role="radio"
+                  aria-checked="false">使用图片</button>
         </div>
       </div>
-      <div class="cat-form-row" id="catIconFontRow" hidden>
+      <div class="cat-form-row"
+           id="catIconFontRow"
+           hidden>
         <label for="catIconFontInput">字体图标</label>
-        <input class="text-input cat-control" id="catIconFontInput" type="text" maxlength="4" placeholder="输入 1–2 个字符，如 ★" autocomplete="off">
+        <input class="text-input cat-control"
+               id="catIconFontInput"
+               type="text"
+               maxlength="4"
+               placeholder="输入 1–2 个字符，如 ★"
+               autocomplete="off">
       </div>
-      <div class="cat-form-row" id="catIconImageRow" hidden>
+      <div class="cat-form-row"
+           id="catIconImageRow"
+           hidden>
         <label for="catIconImageInput">图标图片地址</label>
-        <input class="text-input cat-control" id="catIconImageInput" type="text" placeholder="https://… 或 data:image/…" autocomplete="off" spellcheck="false">
+        <input class="text-input cat-control"
+               id="catIconImageInput"
+               type="text"
+               placeholder="https://… 或 data:image/…"
+               autocomplete="off"
+               spellcheck="false">
       </div>
       <div class="cat-form-row">
         <span class="cat-form-label">登录展示</span>
-        <label class="switch cat-switch" title="登录展示（分类可见类型标记）">
-          <input type="checkbox" id="catLoginVisibleToggle" aria-label="登录展示">
+        <label class="switch cat-switch"
+               title="登录展示（分类可见类型标记）">
+          <input type="checkbox"
+                 id="catLoginVisibleToggle"
+                 aria-label="登录展示">
           <span class="switch-track"></span>
         </label>
       </div>
       <div class="cat-form-row">
         <span class="cat-form-label">查看方式</span>
-        <div class="cat-seg" id="catViewModeGroup" role="radiogroup" aria-label="查看方式">
-          <button type="button" class="cat-seg-btn is-active" data-value="direct" role="radio" aria-checked="true">直接查看</button>
-          <button type="button" class="cat-seg-btn" data-value="password" role="radio" aria-checked="false">密码查看</button>
+        <div class="cat-seg"
+             id="catViewModeGroup"
+             role="radiogroup"
+             aria-label="查看方式">
+          <button type="button"
+                  class="cat-seg-btn is-active"
+                  data-value="direct"
+                  role="radio"
+                  aria-checked="true">直接查看</button>
+          <button type="button"
+                  class="cat-seg-btn"
+                  data-value="password"
+                  role="radio"
+                  aria-checked="false">密码查看</button>
         </div>
       </div>
-      <p class="field-hint cat-view-hint" id="catViewModeHint" hidden>密码查看使用「访问密码」面板中设置的密码；未开启访问密码时仍直接查看。</p>
+      <p class="field-hint cat-view-hint"
+         id="catViewModeHint"
+         hidden>密码查看使用「访问密码」面板中设置的密码；未开启访问密码时仍直接查看。</p>
       <div class="cat-form-row">
         <label for="catWeightInput">权重</label>
         <div class="cat-weight-wrap">
-          <input class="text-input cat-control" id="catWeightInput" type="number" step="1" min="0" max="9999" value="10" inputmode="numeric">
+          <input class="text-input cat-control"
+                 id="catWeightInput"
+                 type="number"
+                 step="1"
+                 min="0"
+                 max="9999"
+                 value="10"
+                 inputmode="numeric">
           <p class="field-hint">权重越大排序越靠前</p>
         </div>
       </div>
       <div class="cat-form-row">
         <span class="cat-form-label">状态</span>
-        <label class="switch cat-switch" title="启用或禁用分类">
-          <input type="checkbox" id="catEnabledToggle" aria-label="分类状态" checked>
+        <label class="switch cat-switch"
+               title="启用或禁用分类">
+          <input type="checkbox"
+                 id="catEnabledToggle"
+                 aria-label="分类状态"
+                 checked>
           <span class="switch-track"></span>
         </label>
       </div>
-      <p class="form-error" id="catEditorError" role="alert"></p>
+      <p class="form-error"
+         id="catEditorError"
+         role="alert"></p>
       <div class="cat-editor-actions">
-        <button class="btn btn-primary" id="catSaveBtn" type="submit">确定</button>
+        <button class="btn btn-primary"
+                id="catSaveBtn"
+                type="submit">确定</button>
       </div>
     </form>
   </div>
 
   <!-- 编辑排序弹窗 -->
-  <div class="modal-backdrop cat-modal-backdrop" id="catSortBackdrop" hidden></div>
-  <div class="link-editor cat-mini-modal" id="catSortModal" role="dialog" aria-modal="true" aria-labelledby="catSortTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="catSortBackdrop"
+       hidden></div>
+  <div class="link-editor cat-mini-modal"
+       id="catSortModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="catSortTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="catSortTitle">编辑排序</h2>
-      <button class="editor-close" id="catSortClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="catSortClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
     <div class="cat-sort-body">
       <p class="field-hint">调整一级分类的展示顺序（子分类跟随所属上级分类）；保存后按新顺序写入权重。</p>
-      <div class="cat-sort-list" id="catSortList"></div>
+      <div class="cat-sort-list"
+           id="catSortList"></div>
       <div class="editor-actions">
         <span class="editor-spacer"></span>
-        <button type="button" class="btn btn-secondary btn-sm" id="catSortCancelBtn">取消</button>
-        <button type="button" class="btn btn-primary btn-sm" id="catSortSaveBtn">保存排序</button>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="catSortCancelBtn">取消</button>
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                id="catSortSaveBtn">保存排序</button>
       </div>
     </div>
   </div>
 
   <!-- 批量归类弹窗 -->
-  <div class="modal-backdrop cat-modal-backdrop" id="catMoveBackdrop" hidden></div>
-  <div class="link-editor cat-mini-modal" id="catMoveModal" role="dialog" aria-modal="true" aria-labelledby="catMoveTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="catMoveBackdrop"
+       hidden></div>
+  <div class="link-editor cat-mini-modal"
+       id="catMoveModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="catMoveTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="catMoveTitle">批量归类</h2>
-      <button class="editor-close" id="catMoveClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="catMoveClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
-    <form class="cat-move-body" id="catMoveForm" novalidate>
-      <p class="cat-move-summary" id="catMoveSummary"></p>
-      <label class="editor-label" for="catMoveTarget">目标分类</label>
-      <select class="select" id="catMoveTarget"></select>
+    <form class="cat-move-body"
+          id="catMoveForm"
+          novalidate>
+      <p class="cat-move-summary"
+         id="catMoveSummary"></p>
+      <label class="editor-label"
+             for="catMoveTarget">目标分类</label>
+      <select class="select"
+              id="catMoveTarget"></select>
       <p class="field-hint">勾选分类中的全部站点会移动到目标分类，原分类保留；此操作不会删除任何网站。</p>
       <div class="editor-actions">
         <span class="editor-spacer"></span>
-        <button type="button" class="btn btn-secondary btn-sm" id="catMoveCancelBtn">取消</button>
-        <button type="submit" class="btn btn-primary btn-sm" id="catMoveConfirmBtn">确认归类</button>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="catMoveCancelBtn">取消</button>
+        <button type="submit"
+                class="btn btn-primary btn-sm"
+                id="catMoveConfirmBtn">确认归类</button>
       </div>
     </form>
   </div>
 
   <!-- 密码查看分类：解锁弹窗 -->
-  <div class="modal-backdrop cat-modal-backdrop" id="catUnlockBackdrop" hidden></div>
-  <div class="link-editor cat-unlock-modal" id="catUnlockModal" role="dialog" aria-modal="true" aria-labelledby="catUnlockTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="catUnlockBackdrop"
+       hidden></div>
+  <div class="link-editor cat-unlock-modal"
+       id="catUnlockModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="catUnlockTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="catUnlockTitle">输入访问密码</h2>
-      <button class="editor-close" id="catUnlockClose" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="catUnlockClose"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
-    <form class="cat-unlock-body" id="catUnlockForm" novalidate>
-      <p class="cat-unlock-desc" id="catUnlockDesc">该分类已开启密码查看，请输入访问密码</p>
+    <form class="cat-unlock-body"
+          id="catUnlockForm"
+          novalidate>
+      <p class="cat-unlock-desc"
+         id="catUnlockDesc">该分类已开启密码查看，请输入访问密码</p>
       <div class="password-field">
-        <input class="text-input" id="catUnlockInput" type="password" placeholder="请输入访问密码" autocomplete="off" aria-label="访问密码">
-        <button class="pwd-eye" type="button" data-target="catUnlockInput" aria-label="显示密码" aria-pressed="false" title="显示密码">
-          <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+        <input class="text-input"
+               id="catUnlockInput"
+               type="password"
+               placeholder="请输入访问密码"
+               autocomplete="off"
+               aria-label="访问密码">
+        <button class="pwd-eye"
+                type="button"
+                data-target="catUnlockInput"
+                aria-label="显示密码"
+                aria-pressed="false"
+                title="显示密码">
+          <svg class="ico"
+               aria-hidden="true">
+            <use href="#i-eye"></use>
+          </svg>
         </button>
       </div>
-      <p class="form-error" id="catUnlockError" role="alert"></p>
+      <p class="form-error"
+         id="catUnlockError"
+         role="alert"></p>
       <div class="editor-actions">
         <span class="editor-spacer"></span>
-        <button type="button" class="btn btn-secondary btn-sm" id="catUnlockCancelBtn">取消</button>
-        <button type="submit" class="btn btn-primary btn-sm" id="catUnlockSubmitBtn">确定</button>
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                id="catUnlockCancelBtn">取消</button>
+        <button type="submit"
+                class="btn btn-primary btn-sm"
+                id="catUnlockSubmitBtn">确定</button>
       </div>
     </form>
   </div>
 
   <!-- 使用帮助弹窗 -->
-  <div class="modal-backdrop cat-modal-backdrop" id="helpBackdrop" hidden></div>
-  <div class="link-editor info-modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="helpBackdrop"
+       hidden></div>
+  <div class="link-editor info-modal"
+       id="helpModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="helpModalTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="helpModalTitle">使用帮助</h2>
-      <button class="editor-close" id="helpCloseBtn" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="helpCloseBtn"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
     <div class="info-modal-body">
@@ -1274,33 +3364,49 @@
         <li><kbd>/</kbd> 或 <kbd>空格</kbd>：聚焦搜索框；输入网址回车直达，其他内容用当前搜索引擎搜索，<kbd>↑</kbd> / <kbd>↓</kbd> 选择站内建议。</li>
         <li><kbd>←</kbd> / <kbd>→</kbd> 或鼠标滚轮 / 触摸板双指滑动：切换分类。</li>
         <li>点击底部分页圆点翻页；点击左上角时间 / 日期进入全屏时钟 / 日历，连续按 2 次 <kbd>Esc</kbd> 返回首页。</li>
-        <li>全屏时钟 / 计时器内：<kbd>空格</kbd> 开始计时，计时中长按 <kbd>空格</kbd> 或长按「暂停」按钮 1 秒暂停（出现橙色进度圈，提前松手退回）；暂停后按钮为橙色「继续」，点击或单按空格继续；<kbd>重置</kbd> 需长按 2 秒（红色进度圈）；<kbd>T</kbd> 切换时间与计时器，<kbd>F</kbd> 切换浏览器全屏（全屏时自动隐藏翻页/表盘与正计时/倒计时切换按钮）；快捷键说明统一显示在页面底部。</li>
+        <li>全屏时钟 / 计时器内：默认 <kbd>Space</kbd> 开始计时，计时中按 <kbd>Space</kbd> 或点击「暂停」按钮立即暂停；暂停后按钮为橙色「继续」，点击或单按 <kbd>Space</kbd> 继续；<kbd>Enter</kbd> 记录分段（仅计时中可用，暂停时禁用，默认记录每段用时并在下方列表默认显示最新 5 条，顶部显示总用时与平均每段，「更多」打开详情弹窗可为每段添加备注并导出 Excel）；正计时下「重置」变为「结束」，需长按 1 秒（红色进度圈）或长按 <kbd>Del</kbd>（<kbd>Delete</kbd>）键 1 秒才结束计时并把最后一段计入分段，单击不生效；倒计时重置同样需长按 1 秒；以上开始 / 分段 / 结束快捷键可在「设置 → 页面工具 → 时钟」中自行绑定；<kbd>T</kbd> 切换时间与计时器，<kbd>F</kbd> 切换浏览器全屏（全屏时自动隐藏翻页/表盘与正计时/倒计时切换按钮）；快捷键说明统一显示在页面底部。</li>
         <li>全屏日历内：<kbd>↑</kbd> / <kbd>←</kbd> 切换到上个月，<kbd>↓</kbd> / <kbd>→</kbd> 切换到下个月，<kbd>T</kbd> 切换中文 / 英文日历（默认跟随系统语言，无法识别时用中文）。</li>
       </ul>
       <h3>整理导航</h3>
       <ul class="help-list">
-        <li>右键页面可打开设置中心、更换壁纸、进入编辑导航或添加网站。</li>
+        <li>右键页面可打开设置中心、背景设置、进入编辑导航或添加网站。</li>
         <li>编辑模式下点击磁贴修改信息，点击右上角红色 ❌ 删除；点击「完成」、按 <kbd>Esc</kbd> 或点击空白处退出。</li>
         <li>站点图标支持本地上传、图片地址与直接粘贴 SVG 代码；编辑已有站点时可使用「自动抓取」按网址补全图标、名称和描述。</li>
       </ul>
       <h3>设置中心</h3>
       <ul class="help-list">
-        <li>网站管理维护站点；分类管理可创建、编辑、排序、启停或移除分类；外观设置调整壁纸、背景显示、页面布局与搜索引擎。</li>
+        <li>网站管理维护站点；分类管理可创建、编辑、排序、启停或移除分类；外观设置调整壁纸、背景设置、页面布局与搜索引擎。</li>
         <li>书签备份支持定时自动备份与 HTML / JSON 导出；覆盖导入会先清空浏览器现有书签，操作前请先导出备份。</li>
       </ul>
       <div class="info-modal-actions">
-        <button class="btn btn-primary btn-sm" id="helpDoneBtn" type="button">知道了</button>
+        <button class="btn btn-primary btn-sm"
+                id="helpDoneBtn"
+                type="button">知道了</button>
       </div>
     </div>
   </div>
 
   <!-- MIT 协议弹窗 -->
-  <div class="modal-backdrop cat-modal-backdrop" id="mitBackdrop" hidden></div>
-  <div class="link-editor info-modal" id="mitModal" role="dialog" aria-modal="true" aria-labelledby="mitModalTitle" hidden>
+  <div class="modal-backdrop cat-modal-backdrop"
+       id="mitBackdrop"
+       hidden></div>
+  <div class="link-editor info-modal"
+       id="mitModal"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="mitModalTitle"
+       hidden>
     <div class="editor-head">
       <h2 id="mitModalTitle">MIT 协议</h2>
-      <button class="editor-close" id="mitCloseBtn" type="button" aria-label="关闭" title="关闭">
-        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      <button class="editor-close"
+              id="mitCloseBtn"
+              type="button"
+              aria-label="关闭"
+              title="关闭">
+        <svg class="ico"
+             aria-hidden="true">
+          <use href="#i-close"></use>
+        </svg>
       </button>
     </div>
     <div class="info-modal-body">
@@ -1327,117 +3433,303 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
       <div class="info-modal-actions">
-        <button class="btn btn-primary btn-sm" id="mitDoneBtn" type="button">关闭</button>
+        <button class="btn btn-primary btn-sm"
+                id="mitDoneBtn"
+                type="button">关闭</button>
       </div>
     </div>
   </div>
 
   <!-- 隐藏彩蛋：连续点击版权文字 5 次触发 -->
-  <div class="easter-backdrop" id="easterEgg" role="dialog" aria-modal="true" aria-labelledby="easterTitle" hidden>
+  <div class="easter-backdrop"
+       id="easterEgg"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="easterTitle"
+       hidden>
     <div class="easter-card">
-      <div class="easter-rabbits" aria-hidden="true">
-        <img src="assets/icons/logo.png" alt="" width="56" height="56">
-        <img src="assets/icons/logo.png" alt="" width="72" height="72">
-        <img src="assets/icons/logo.png" alt="" width="56" height="56">
+      <div class="easter-rabbits"
+           aria-hidden="true">
+        <img src="assets/icons/logo.png"
+             alt=""
+             width="56"
+             height="56">
+        <img src="assets/icons/logo.png"
+             alt=""
+             width="72"
+             height="72">
+        <img src="assets/icons/logo.png"
+             alt=""
+             width="56"
+             height="56">
       </div>
       <h2 id="easterTitle">发现隐藏彩蛋</h2>
       <p>小艾同学向你问好：常回来看看，这里一直有你的常用网站。</p>
-      <button class="btn btn-primary btn-sm" id="easterCloseBtn" type="button">收下彩蛋</button>
+      <button class="btn btn-primary btn-sm"
+              id="easterCloseBtn"
+              type="button">收下彩蛋</button>
     </div>
   </div>
 
   <!-- SVG 矢量图标库（单色，跟随 currentColor） -->
-  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+  <svg width="0"
+       height="0"
+       style="position:absolute;overflow:hidden"
+       aria-hidden="true"
+       focusable="false">
     <defs>
-      <symbol id="i-infinity" viewBox="0 0 128 128">
-        <path d="M64 64C52.5 45.5 31 45.5 31 64s21.5 18.5 33 0 33-18.5 33 0-21.5 18.5-33 0Z" fill="none" stroke="currentColor" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-infinity"
+              viewBox="0 0 128 128">
+        <path d="M64 64C52.5 45.5 31 45.5 31 64s21.5 18.5 33 0 33-18.5 33 0-21.5 18.5-33 0Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="11.5"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-gear" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.68.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.26.12.54.02.68-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/>
+      <symbol id="i-gear"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.68.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.26.12.54.02.68-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z" />
       </symbol>
-      <symbol id="i-folder" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M3.5 6.8A1.8 1.8 0 0 1 5.3 5h4.1c.5 0 1 .22 1.33.6l1.02 1.2h6.95a1.8 1.8 0 0 1 1.8 1.8v7.6a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V6.8Z"/>
+      <symbol id="i-folder"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M3.5 6.8A1.8 1.8 0 0 1 5.3 5h4.1c.5 0 1 .22 1.33.6l1.02 1.2h6.95a1.8 1.8 0 0 1 1.8 1.8v7.6a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V6.8Z" />
       </symbol>
-      <symbol id="i-apps" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M4.5 4h5.2A1.3 1.3 0 0 1 11 5.3v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 10.5V5.3A1.3 1.3 0 0 1 5.3 4Zm.7 9.2h5.2a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 19.7v-5.2a1.3 1.3 0 0 1 1.3-1.3Zm9-9.2h5.2A1.3 1.3 0 0 1 20.7 5.3v5.2a1.3 1.3 0 0 1-1.3 1.3h-5.2a1.3 1.3 0 0 1-1.3-1.3V5.3A1.3 1.3 0 0 1 14.2 4Zm0 9.2h5.2a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3h-5.2a1.3 1.3 0 0 1-1.3-1.3v-5.2a1.3 1.3 0 0 1 1.3-1.3Z"/>
+      <symbol id="i-apps"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M4.5 4h5.2A1.3 1.3 0 0 1 11 5.3v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 10.5V5.3A1.3 1.3 0 0 1 5.3 4Zm.7 9.2h5.2a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 19.7v-5.2a1.3 1.3 0 0 1 1.3-1.3Zm9-9.2h5.2A1.3 1.3 0 0 1 20.7 5.3v5.2a1.3 1.3 0 0 1-1.3 1.3h-5.2a1.3 1.3 0 0 1-1.3-1.3V5.3A1.3 1.3 0 0 1 14.2 4Zm0 9.2h5.2a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3h-5.2a1.3 1.3 0 0 1-1.3-1.3v-5.2a1.3 1.3 0 0 1 1.3-1.3Z" />
       </symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M17 9V7a5 5 0 0 0-10 0v2H5.5A1.5 1.5 0 0 0 4 10.5v9A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 18.5 9H17Zm-7-2a2 2 0 0 1 4 0v2h-4V7Z"/>
+      <symbol id="i-lock"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M17 9V7a5 5 0 0 0-10 0v2H5.5A1.5 1.5 0 0 0 4 10.5v9A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 18.5 9H17Zm-7-2a2 2 0 0 1 4 0v2h-4V7Z" />
       </symbol>
-      <symbol id="i-home" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M12 3.2 3.5 10c-.4.3-.4.9-.1 1.3.3.3.8.4 1.2.1l.9-.7V19a1.5 1.5 0 0 0 1.5 1.5h4V15h2v5.5h4A1.5 1.5 0 0 0 18.5 19v-8.3l.9.7c.4.3.9.2 1.2-.1.3-.4.3-1-.1-1.3L12 3.2Z"/>
+      <symbol id="i-home"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M12 3.2 3.5 10c-.4.3-.4.9-.1 1.3.3.3.8.4 1.2.1l.9-.7V19a1.5 1.5 0 0 0 1.5 1.5h4V15h2v5.5h4A1.5 1.5 0 0 0 18.5 19v-8.3l.9.7c.4.3.9.2 1.2-.1.3-.4.3-1-.1-1.3L12 3.2Z" />
       </symbol>
-      <symbol id="i-edit" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M4 16.6V20h3.4l10-10-3.4-3.4-10 10Zm16.7-10.9a1 1 0 0 0 0-1.4l-1.6-1.6a1 1 0 0 0-1.4 0l-1.4 1.4L19.7 7.5l1-1.8Z"/>
+      <symbol id="i-edit"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M4 16.6V20h3.4l10-10-3.4-3.4-10 10Zm16.7-10.9a1 1 0 0 0 0-1.4l-1.6-1.6a1 1 0 0 0-1.4 0l-1.4 1.4L19.7 7.5l1-1.8Z" />
       </symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24">
-        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <symbol id="i-plus"
+              viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round" />
       </symbol>
-      <symbol id="i-search" viewBox="0 0 24 24">
-        <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
-        <path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <symbol id="i-search"
+              viewBox="0 0 24 24">
+        <circle cx="11"
+                cy="11"
+                r="6.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2" />
+        <path d="m16 16 4.5 4.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round" />
       </symbol>
-      <symbol id="i-remove" viewBox="0 0 24 24">
-        <path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+      <symbol id="i-remove"
+              viewBox="0 0 24 24">
+        <path d="M7 7l10 10M17 7 7 17"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3.2"
+              stroke-linecap="round" />
       </symbol>
-      <symbol id="i-close" viewBox="0 0 24 24">
-        <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <symbol id="i-close"
+              viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round" />
       </symbol>
-      <symbol id="i-save" viewBox="0 0 24 24">
-        <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M9 9.5l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-save"
+              viewBox="0 0 24 24">
+        <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round" />
+        <path d="M9 9.5l2 2 4-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-download" viewBox="0 0 24 24">
-        <path d="M12 3.5v11.5m0 0 4-4m-4 4-4-4M4.5 17v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-download"
+              viewBox="0 0 24 24">
+        <path d="M12 3.5v11.5m0 0 4-4m-4 4-4-4M4.5 17v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-upload" viewBox="0 0 24 24">
-        <path d="M12 16V4.5m0 0 4 4m-4-4-4 4M4.5 17v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-upload"
+              viewBox="0 0 24 24">
+        <path d="M12 16V4.5m0 0 4 4m-4-4-4 4M4.5 17v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-trash" viewBox="0 0 24 24">
-        <path d="M4 7h16M9.5 7V5.2c0-.66.54-1.2 1.2-1.2h2.6c.66 0 1.2.54 1.2 1.2V7m3 0-.7 11.2a1.8 1.8 0 0 1-1.8 1.7H8.99a1.8 1.8 0 0 1-1.8-1.7L6.5 7M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-trash"
+              viewBox="0 0 24 24">
+        <path d="M4 7h16M9.5 7V5.2c0-.66.54-1.2 1.2-1.2h2.6c.66 0 1.2.54 1.2 1.2V7m3 0-.7 11.2a1.8 1.8 0 0 1-1.8 1.7H8.99a1.8 1.8 0 0 1-1.8-1.7L6.5 7M10 11v5.5M14 11v5.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-restore" viewBox="0 0 24 24">
-        <path d="M4 5v5h5M5.3 14.5a7.2 7.2 0 1 0 1.9-7.7L4 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-restore"
+              viewBox="0 0 24 24">
+        <path d="M4 5v5h5M5.3 14.5a7.2 7.2 0 1 0 1.9-7.7L4 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24">
-        <path d="M12 3.2 5 6v5.4c0 4.3 2.8 7.7 7 9.4 4.2-1.7 7-5.1 7-9.4V6l-7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="m9 12 2.1 2.1L15.2 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-shield"
+              viewBox="0 0 24 24">
+        <path d="M12 3.2 5 6v5.4c0 4.3 2.8 7.7 7 9.4 4.2-1.7 7-5.1 7-9.4V6l-7-2.8Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round" />
+        <path d="m9 12 2.1 2.1L15.2 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-image" viewBox="0 0 24 24">
-        <rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
-        <circle cx="8.6" cy="9.4" r="1.5" fill="currentColor"/>
-        <path d="m4.5 16.5 4.6-4.2 3.7 3.3 2.5-2.2 4.2 3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-image"
+              viewBox="0 0 24 24">
+        <rect x="3.5"
+              y="4.5"
+              width="17"
+              height="15"
+              rx="3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8" />
+        <circle cx="8.6"
+                cy="9.4"
+                r="1.5"
+                fill="currentColor" />
+        <path d="m4.5 16.5 4.6-4.2 3.7 3.3 2.5-2.2 4.2 3.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-check" viewBox="0 0 24 24">
-        <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-check"
+              viewBox="0 0 24 24">
+        <path d="m5 12.5 4.5 4.5L19 7.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-chevron-left" viewBox="0 0 24 24">
-        <path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-chevron-left"
+              viewBox="0 0 24 24">
+        <path d="m14.5 6-6 6 6 6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-chevron-right" viewBox="0 0 24 24">
-        <path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-chevron-right"
+              viewBox="0 0 24 24">
+        <path d="m9.5 6 6 6-6 6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24">
-        <path d="M19.5 10A8 8 0 0 0 5 7.5M4.5 4v4h4M4.5 14A8 8 0 0 0 19 16.5M19.5 20v-4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-refresh"
+              viewBox="0 0 24 24">
+        <path d="M19.5 10A8 8 0 0 0 5 7.5M4.5 4v4h4M4.5 14A8 8 0 0 0 19 16.5M19.5 20v-4h-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-palette" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9A4.7 4.7 0 0 0 21 11c0-4.4-4-8-9-8Zm-5 9a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5-4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm5 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5 4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Z"/>
+      <symbol id="i-palette"
+              viewBox="0 0 24 24">
+        <path fill="currentColor"
+              d="M12 3a9 9 0 0 0 0 18c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9A4.7 4.7 0 0 0 21 11c0-4.4-4-8-9-8Zm-5 9a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5-4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm5 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5 4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Z" />
       </symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
-        <path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-clock"
+              viewBox="0 0 24 24">
+        <circle cx="12"
+                cy="12"
+                r="8.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8" />
+        <path d="M12 7.5V12l3 2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
-      <symbol id="i-eye" viewBox="0 0 24 24">
-        <path d="M2.6 12S6.2 5.6 12 5.6 21.4 12 21.4 12 17.8 18.4 12 18.4 2.6 12 2.6 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <symbol id="i-eye"
+              viewBox="0 0 24 24">
+        <path d="M2.6 12S6.2 5.6 12 5.6 21.4 12 21.4 12 17.8 18.4 12 18.4 2.6 12 2.6 12Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
+        <circle cx="12"
+                cy="12"
+                r="3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8" />
       </symbol>
-      <symbol id="i-eye-off" viewBox="0 0 24 24">
-        <path d="M3.2 3.2 20.8 20.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-        <path d="M10.6 5.7c.5-.1.9-.1 1.4-.1 5.8 0 9.4 6.4 9.4 6.4a17 17 0 0 1-2.9 3.7M6.3 7.4A16.3 16.3 0 0 0 2.6 12S6.2 18.4 12 18.4c1.3 0 2.6-.3 3.8-.8M9.8 9.8a3.1 3.1 0 0 0 4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <symbol id="i-eye-off"
+              viewBox="0 0 24 24">
+        <path d="M3.2 3.2 20.8 20.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round" />
+        <path d="M10.6 5.7c.5-.1.9-.1 1.4-.1 5.8 0 9.4 6.4 9.4 6.4a17 17 0 0 1-2.9 3.7M6.3 7.4A16.3 16.3 0 0 0 2.6 12S6.2 18.4 12 18.4c1.3 0 2.6-.3 3.8-.8M9.8 9.8a3.1 3.1 0 0 0 4.4 4.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
       </symbol>
     </defs>
   </svg>
 
-  <script type="module" src="js/newtab.js"></script>
+  <script type="module"
+          src="js/newtab.js"></script>
 </body>
+
 </html>

@@ -21,5 +21,6 @@
   "html.format.wrapAttributes": "force-aligned",
   "editor.quickSuggestions": {
     "strings": true
-  }
+  },
+  "accessibility.verbosity.newSessionWelcome": false
 }
