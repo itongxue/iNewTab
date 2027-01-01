@@ -4,6 +4,314 @@
 
 ---
 
+## v1.10.20
+
+- 修复「结束」按钮文字居中：按钮内部改为三列对称网格 `.timer-alert-dismiss-label`（`grid-template-columns: 1fr auto 1fr`，左列是与右侧倒计时等宽的空白占位，「结束」位于中间列），使「结束」文字严格落在按钮水平 / 垂直正中（不再因右侧倒计时把文字挤偏），倒计时 `#timerAlertSoundEnd` 紧邻其右；倒计时隐藏（声音关闭 / 静默 / 3 轮结束）时按钮内只剩居中的「结束」。按钮 `min-width: clamp(220px, 24vw, 260px)`、`padding: 0 28px`、`line-height: 1`、`align-items: center`、`justify-content: center`。
+- 同步更新 README 说明与版本号至 1.10.20。
+- 验证：无头 Chromium 实测通过——1280×900 与 800×600 下「结束」文字包围盒中心与按钮中心偏差 ≤1px（水平与垂直），倒计时位于「结束」右侧，左右 padding 相等；声音关闭 / 倒计时隐藏时「结束」仍严格居中；点击「结束」正常关闭，0 JS 异常；截图确认显示为居中的「结束 + 01:00」。
+
+## v1.10.19
+
+- 「结束」按钮文字居中修正：`.timer-alert-dismiss` 由 `align-items: baseline` 改为 `align-items: center`、`justify-content: center`、`line-height: 1`、`text-align: center`，去掉按钮字的 `letter-spacing` 以避免视觉偏移；「结束」与本轮倒计时作为一个整体在按钮内水平与垂直居中（`#timerAlertSoundEnd` 保留 `0.02em` 字距）。
+- 同步更新 README 说明与版本号至 1.10.19。
+- 验证：无头 Chromium 实测通过——按钮内「结束 + 倒计时」整体包围盒中心与按钮几何中心偏差 ≤ 1px（水平与垂直），不同视口尺寸下均居中；按钮功能、倒计时与声音不受影响，0 JS 异常。
+
+## v1.10.18
+
+- 「结束」按钮右侧显示内容改为**声音停止播放的倒计时**（`#timerAlertSoundEnd`，格式 `MM:SS`，等宽数字）：提示音播放期间按 `ceil(剩余毫秒 / 1000)` 从 `01:00` 递减至 `00:01`（每 250ms 刷新），每轮播完即隐藏；轮间 5 分钟静默期、选择「关闭」声音、3 次提醒全部结束后均不显示；点击「结束」清空。
+- 同步更新 README 说明与版本号至 1.10.18。
+- 验证：无头 Chromium 实测通过——播放中时间为 `MM:SS` 且等于剩余秒数（约 01:00→00:59 递减），位于「结束」右侧同一行；模拟进入静默期 / 第 2、3 轮重启 / 全部结束 / 声音关闭时隐藏与重新显示正确；点击「结束」关闭并清空；0 JS 异常；截图确认视觉。
+
+## v1.10.17
+
+- 倒计时结束提醒的红色「结束」按钮内部、文字「结束」右侧新增声音结束时刻 `#timerAlertSoundEnd`（`HH:MM:SS`，如 `14:18:03`，等宽数字、字号 0.62em、基线对齐）：当前处于某轮播放时显示本轮提示音结束时刻，轮间静默期显示下一轮提示音结束时刻（第 1 轮 0–60 秒、第 2 轮 6–7 分钟、第 3 轮 12–13 分钟），每 250ms 随提醒检查刷新；选择「关闭」声音或 3 次提醒全部结束（提示音不再播放）后隐藏；关闭窗口时清空。
+- 同步更新 README 说明与版本号至 1.10.17。
+- 验证：无头 Chromium 实测通过——倒计时结束后按钮文本为「结束 + HH:MM:SS」，时间等于结束时刻 + 60 秒（+1 秒内），与后台时间格式一致；模拟时间进入静默期显示下一轮结束时刻、超过 13 分钟或声音设为关闭时时间隐藏；点击「结束」关闭窗口并清空；0 JS 异常。
+
+## v1.10.16
+
+- 倒计时结束时新增全屏提醒窗口 `#timerAlert`（无论处于首页、全屏时钟 / 日历、设置中心抽屉或其它标签页均会弹出）：`position: fixed` 全屏遮罩 `rgba(0,0,0,0.5)`（`z-index: 20000`），中间为巨大闹钟图标（深灰圆环与两个铃铛 + 绿色指针，白色圆角底卡），下方为红色「结束」按钮（`#timerAlertDismiss`）；遮罩拦截所有键盘与页面操作（`Esc` / `Enter` / `空格` 均不关闭），只能点击「结束」停止提示音并关闭。
+- 提示音循环与多轮提醒：把所选结束声音（`clockPrefs.timerSound`，关闭时不发声）节奏用 PCM 合成为循环音频缓冲，按绝对时间轴一次性调度 3 轮（`startTimerAlertSoundTimeline`）：第 1 轮 0–60 秒连续播放，间隔 5 分钟后第 2 轮 6–7 分钟、第 3 轮 12–13 分钟；3 次结束后不再播放声音，仅停留提醒窗口直到点击「结束」。点击「结束」立即淡出停止并记录 `chrome.storage.local` 的 `timerAlertDismissed`（含本轮 `runId`），跨标签页同步关闭且不会再次弹出；新标签页恢复已结束倒计时时按剩余时间轴续播，结束超过 13 分钟才打开的页面不再弹出。
+- 计时器状态新增 `runId`（开始计时生成、暂停 / 继续沿用、重置 / 切换模式 / 改时长清空）用于标识同一轮倒计时；多标签页通过 `localStorage` 租约 `inewtab.timerAlertClaim.v1:<id>` 保证同一时间只有一个标签页播放提示音，提示音标签页关闭时释放租约由其它标签页接管；`initTimerUi()` 在恢复计时前读取已结束记录。
+- 同步更新 README 说明与版本号至 1.10.16。
+- 验证：无头 Chromium 实测 49/49 通过——全屏时钟计时器界面与首页设置中心抽屉打开时均弹出提醒，遮罩 `rgba(0, 0, 0, 0.5)`、`z-index: 20000`、图标 ≥ 200px、红色按钮 `rgb(229, 57, 53)` 文本「结束」；点击遮罩与 `Esc / Enter / 空格` 均不关闭不停止；音频调度 3 个循环缓冲源起始约 0 / 360 / 720 秒、结束约 60 / 420 / 780 秒（crisp 单轮循环缓冲 2.06 秒）；点击「结束」后隐藏窗口、停止全部声源、持久化 `timerAlertDismissed.id = down:<runId>` 并释放租约；第二标签页同步显示提醒且不重复播放，在第二标签页点击「结束」后原标签页窗口关闭且声音停止；已结束的倒计时在新标签页不重复弹出；结束超过 13 分钟的旧状态不弹出；结束 1.5 秒后打开的新标签页恢复提醒并按剩余时间续播 3 轮；0 JS 异常。
+
+## v1.10.15
+
+- 设置中心「页面工具 → 时钟」新增「倒计时结束声音」下拉框 `#timerSoundSelect`，提供 5 种可选：关闭 / 清脆叮咚（默认）/ 经典闹铃 / 钟声回响 / 电子提示，保存到 `clockPrefs.timerSound`（`localStorage['inewtab.clockPrefs.v1']`）；切换后即时试听（选择关闭不播放）并 Toast 提示，非法值回退默认。声音由 Web Audio 实时合成（`TIMER_SOUND_NOTES` 音符表：crisp 5 音 / alarm 7 音 / bell 6 音 / beep 4 音），无需外部音频文件；首次用户交互时解锁 AudioContext，保证后台标签页也能出声。
+- 倒计时结束（`tickTimerState` 检测到剩余时间归零）时在非计时页面（返回首页、设置中心、其它标签页）同样调用 `playTimerFinishSoundOnce()` 播放所选声音；用 `localStorage['inewtab.timerSoundClaim.v1']` 记录本轮唯一键（`down:startedAt:durationSec:elapsedMs`）实现多标签页去重；同时新增 250ms 兜底检测定时器（隐藏标签页 rAF 被暂停时仍能按时响铃）；旧定时器/初始恢复若发现已到点也会标记完成并在 60 秒内补放。
+- 计时器跨标签页持久化：新增 `chrome.storage.local` 键 `timerRuntime`（无扩展存储时回退 `localStorage['inewtab.timerRuntime.v1']`），保存 mode / status / elapsedMs / startedAt / durationSec / finishedAt / laps / lapBaseMs / origin / updatedAt；在开始 / 暂停 / 继续 / 重置 / 模式切换 / 修改时长 / 选择预设 / 分段 / 结束分段 / 备注编辑（延迟）时持久化。`initTimerUi()` 改为异步并在初始化时 `restoreTimerState()` 恢复状态：**新建标签页不会重置已有计时，仍在计时则按原 startedAt 继续递减 / 递增**；其它标签页通过 `chrome.storage.onChanged`（及 `storage` 事件）实时同步开始 / 暂停 / 继续 / 重置 / 结束与分段，避免多页状态不一致。
+- 同步更新 README 说明与版本号至 1.10.15。
+- 验证：无头 Chromium 双标签页实测 31/31 通过——设置项位于时钟卡片、5 个选项（含关闭）、默认清脆叮咚；各声音试听音符数正确（crisp 5 / alarm 7 / bell 6 / beep 4 / off 0）且持久化；选择关闭后结束不发声；返回首页（不在计时页面）后倒计时继续并在到点时播放 4 音 beep、写入去重键、首页红点消失；6 秒倒计时启动后持久化 running / down / 6 秒，新建标签页自动恢复「倒计时 · 计时中」与首页红点、startedAt 不变、剩余时间 4→3 秒继续递减，到点后两标签页状态同步为「倒计时 · 时间到」且合计只播放一次 crisp（5 音）；新标签页开始 / 暂停正计时时原标签页同步为「正计时 · 计时中 / 已暂停」，暂停状态持久化；两个标签页均 0 JS 异常 / console.error。
+
+## v1.10.14
+
+- 设置中心 → 搜索引擎新增「搜索按钮关闭特效」下拉框 `#searchHideEffectSelect`（位于「搜索按钮隐藏」下方），选项 `关闭` / `黑洞（默认）` / `飞升`，保存到 `uiSettings.searchHideEffect`（`off` / `blackhole` / `ascend`，默认 `blackhole`，旧配置或非法值回退为黑洞）；切换后持久化并 Toast 提示。
+- 隐藏行为按所选特效分派（`setSearchButtonHidden(true)`）：`关闭` 不播放动画直接加 `is-submit-hidden`；`黑洞` 保持原有 `is-swallowing` + `.search-swallow-vortex` 1 秒旋转回收特效；新增 `飞升` 特效：`#searchShell` 加 `is-ascending`，`.search-box` 背景 / 边框透明且 `overflow: visible` 不裁剪，按钮播放 `searchSubmitAscend`（1 秒内 `translateY(0 → -112vh)`、`scale(1 → 1.06)`，`cubic-bezier(0.68, 0, 0.9, 0.24)` 先慢后快），`::after` 绘制橙黄渐变尾焰并带 `searchRocketFlame` 抖动；1 秒后添加 `is-submit-hidden` 并保留 `is-ascending`，恢复时统一移除 `is-swallowing` / `is-ascending` / `is-submit-hidden` 并清计时器；`prefers-reduced-motion` 下动画缩短为瞬间完成。
+- 同步更新 README 说明与版本号至 1.10.14。
+- 验证：无头 Chromium 实测 27/27 通过——下拉三项与默认黑洞、切换持久化与刷新保持；选「关闭」时直接隐藏（无特效类 / 无旋涡 / 无动画）；选「飞升」时 `is-ascending` 且无旋涡、`searchSubmitAscend` 动画、外框背景与边框变透明且 `overflow: visible`、位移采样 -18px(262ms) → -70px(482ms) → -202px(702ms) → -773px(941ms)（后段速度约为前段 10 倍，先慢后快）、约 984ms 后真正隐藏（位移 -872px 移出屏幕）；飞升中途按键可取消且旧计时器不隐藏；恢复后按钮复位、背景恢复白色；黑洞默认特效仍正常；0 JS 异常 / console.error；逐帧截图确认按钮带尾焰向上飞升。
+
+## v1.10.13
+
+- 黑洞旋转回收特效期间，搜索框 `.search-box` 的背景色与边框色均改为黑色（`.search-shell.is-collapsed.is-swallowing .search-box { background: #000; border-color: #000; box-shadow: 0 0 18px rgba(0, 0, 0, 0.55); }`），配合原有白色 → 黑色 0.14s 过渡，使按钮旋转缩小被纯黑黑洞吞噬时不再出现白色底与绿色描边。
+- 恢复 / 取消特效后 `.search-box` 自动回到白色背景与绿色边框（基础 `.search-box` 过渡补充 `background-color 0.14s ease`）。
+- 同步更新 README 说明与版本号至 1.10.13。
+- 验证：无头 Chromium 实测 7/7 通过——平时背景 rgb(255, 255, 255) / 边框 rgb(54, 201, 123)；特效播放中背景与边框均为 rgb(0, 0, 0)；按任意键恢复后回到白色 / 绿色，0 JS 异常；逐帧截图确认黑洞为纯黑圆盘、按钮在其中旋转缩小并被吞噬。
+
+## v1.10.12
+
+- 搜索按钮隐藏前新增 1 秒「黑洞旋转回收」特效（`SEARCH_SWALLOW_MS = 1000`）：`setSearchButtonHidden(true)` 先为 `#searchShell` 添加 `is-swallowing` 并插入 `.search-swallow-vortex` 旋涡层，搜索按钮播放 `searchSubmitSwallow`（1 秒内旋转近 3 圈、从 1 缩到 0.02 并变暗淡出），旋涡层播放 `searchVortexSwallow`（由外向内旋转收敛至消失）；1 秒后特效结束才添加 `is-submit-hidden` 真正隐藏（保留 `is-swallowing` 使按钮维持吸入后的透明状态，并移除旋涡节点）。
+- 新增强制规范：特效开始时即设置按钮 `aria-hidden="true"`、移出 Tab 顺序与失焦；特效播放中按任意键可立即中断（清除计时器、移除 `is-swallowing` 与旋涡节点、恢复按钮可访问性），随后按既有「先显示再展开」恢复搜索框且不聚焦不输入；折叠 / 重新隐藏时统一清理计时器与临时类；`prefers-reduced-motion` 下动画缩短为瞬间完成。
+- 同步更新 README 说明与版本号至 1.10.12。
+- 验证：无头 Chromium 实测 23/23 通过——折叠后约 1 秒开始 `is-swallowing`（旋涡层与按钮动画名分别为 `searchVortexSwallow` / `searchSubmitSwallow`，尚未 `is-submit-hidden`，按钮已 `aria-hidden`）；特效约 1.03 秒后真正隐藏（保留 `is-swallowing`、移除旋涡、宽度 0、opacity 0、按钮 opacity 0）；隐藏后按任意键立即取消特效并恢复可访问性，随后展开至 620px 且不聚焦不输入；特效播放 300ms 中途按键可取消且旧计时器不再触发隐藏；可重复完整播放；0 JS 异常 / console.error；逐帧（0 / 100 / 220 / 350 / 500 / 700 / 880ms）截图确认按钮旋转缩小进入黑色旋涡并被吞噬的视觉效果。
+
+## v1.10.11
+
+- 搜索按钮隐藏后按任意键恢复的行为调整：只重新显示按钮并展开搜索框，**不再聚焦输入框、不再把按键字符写入搜索框**；纯修饰键与 Ctrl / Cmd / Alt 组合快捷键不触发恢复。
+- 恢复过程改为「先显示再展开」：新增 `.search-shell.is-collapsed.is-showing` 快速淡入（0.16s，宽度 0 → 56px），160ms 后再移除折叠态展开为完整搜索框（0.42s）；`setSearchButtonHidden(false)` 在仍处于折叠态时重置折叠计时，避免恢复后立刻再次隐藏；相关计时器与 `is-showing` 类在折叠 / 展开 / 重新隐藏时统一清理。
+- 设置说明同步为「按任意键可重新显示按钮并展开搜索框（不聚焦、不输入内容）」，README 与版本号更新至 1.10.11。
+- 验证：无头 Chromium 实测 19/19 通过——按 `a` 后约 90ms 处于 `is-collapsed is-showing`（宽约 33px，未展开、未聚焦、值为空），160ms 后开始展开、之后展开至 620px 且焦点仍在 body、输入框为空；按空格同样只恢复不聚焦不输入不滚动；恢复展开后再按 `/` 可正常聚焦搜索框；恢复后再次折叠 1 秒仍会重新隐藏；0 JS 异常 / console.error。
+
+## v1.10.10
+
+- 「搜索按钮隐藏」改为档位下拉框：移除原圆角滑块开关、时间数字输入框与时间设置框，新增 `#searchButtonHideSelect`（选项 `关闭` / `1 秒` / `5 秒` / `10 秒（默认）` / `30 秒` / `60 秒`），位于「搜索引擎」卡片「搜索框自动折叠」下方，样式复用 `.select`。
+- 默认自动隐藏时间由 60 秒改为 **10 秒**（`SEARCH_BUTTON_HIDE_DEFAULT_SECONDS = 10`），且默认开启（全新配置即折叠 10 秒后隐藏）；`uiSettings.searchButtonHide` 表示是否开启、「关闭」即 `false`，`uiSettings.searchButtonHideSeconds` 仅取可选档位（`SEARCH_BUTTON_HIDE_OPTIONS = [1, 5, 10, 30, 60]`）；读取旧配置时秒数按档位就近归一（如 3 → 5、60 → 60，非法值回退 10），旧版本显式保存的关闭状态继续保持关闭；选择「关闭」后折叠不再隐藏且已隐藏按钮立即恢复显示。
+- 同步更新 README 说明与版本号至 1.10.10。
+- 验证：无头 Chromium 实测 18/18 通过——下拉选项与顺序（关闭 / 1 秒 / 5 秒 / 10 秒（默认）/ 30 秒 / 60 秒）、默认选中 10 秒、默认开启；全新配置下点击空搜索按钮折叠后约 9.4 秒自动隐藏，按字符键重新显示展开并写入字符；选择 1 秒约 1.3 秒后隐藏、刷新持久化；选择「关闭」后折叠 2.5 秒不隐藏、设置中回显「关闭」；0 JS 异常 / console.error；截图确认下拉框与「搜索结果打开方式」对齐、行布局正常。
+
+## v1.10.9
+
+- 设置中心 → 搜索引擎新增「搜索按钮隐藏」功能：`uiSettings.searchButtonHide`（默认关闭）与 `uiSettings.searchButtonHideSeconds`（默认 60 秒，最低 3 秒、最高 86400 秒）；设置卡片内新增圆角滑块开关 `#searchButtonHideToggle` 与时间输入框 `#searchButtonHideSecondsInput`（仅开启时显示，关闭开关时隐藏），切换 / 修改后持久化并 Toast 提示；关闭该功能时，若搜索按钮正处于隐藏状态则立即恢复显示。
+- 隐藏逻辑：搜索框折叠（点击空搜索按钮手动折叠，或开启「搜索框自动折叠」后自动折叠）即开始计时，达到设定秒数后搜索框添加 `is-submit-hidden`（`width: 0; opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden`，折叠状态仍保留 `is-collapsed`），搜索按钮同步 `aria-hidden="true"` 并移出 Tab 顺序；每秒 tick 与自动折叠共用定时器，页面不可见、设置中心打开、编辑模式、搜索聚焦、引擎菜单打开或输入框有内容时不隐藏。
+- 恢复逻辑：隐藏状态下按任意键（`Shift / Ctrl / Alt / Meta / CapsLock / NumLock / ScrollLock / Fn / FnLock / OS / AltGraph / Dead` 等纯修饰键除外）重新显示按钮并展开搜索框，焦点落入搜索框；可打印字符直接写入搜索框并触发联想，空格仅展开并聚焦；右键菜单打开时 `Esc` 先关闭菜单；搜索框 `visibility` 恢复不延迟以确保同帧聚焦生效（隐藏时延迟 0.28s 再置为 hidden 保留淡出）。
+- 同步更新 README 说明与版本号至 1.10.9。
+- 验证：无头 Chromium 实测 23/23 通过——设置行位于搜索引擎卡片、默认关闭且时间框隐藏、开启后显示「折叠 60 秒后隐藏」、低于 3 秒夹取为 3、刷新持久化、关闭隐藏时间框；点击空搜索按钮折叠为宽 56px、未满 3 秒不隐藏、满 3 秒后 `is-submit-hidden`（宽 0 / opacity 0 / visibility hidden / pointer-events none / aria-hidden / tabindex -1）；仅按 Shift 不恢复；按 `a` 恢复可见并展开至 620px，焦点在搜索框且值为 `a`；按空格恢复展开且不写入内容；与自动折叠联动（闲置 3 秒折叠，再 3 秒隐藏）；关闭开关后已隐藏按钮立即恢复可见；0 JS 异常 / console.error；截图确认设置行布局与其它设置项一致。
+
+## v1.10.8
+
+- 自定义壁纸弹窗（`#customWallModal`）移除底部 `.editor-actions` 容器与其中的「关闭」按钮（`#customWallCancelBtn`），同步移除对应 JS 引用 / 事件绑定与 `.custom-wall-modal .editor-actions` 样式；弹窗仍可通过右上角关闭按钮、`Esc` 与点击遮罩关闭。
+- 同步更新 README 说明与版本号至 1.10.8。
+- 验证：无头 Chromium 实测 6/6 通过——弹窗内无 `.editor-actions` 与 `#customWallCancelBtn`、右上角关闭按钮保留、点击右上角 / `Esc` / 遮罩均可关闭，0 JS 异常；截图确认弹窗高度收紧、布局正常。
+
+## v1.10.7
+
+- 外观设置移除 `.custom-wall-row`（`#customWallRow`）容器：壁纸缩略图下方不再内联显示「已添加本地壁纸 / 更换 / 删除」行。
+- 自定义壁纸弹窗（`#customWallModal`）集成该功能：新增 `.custom-wall-current`（`#customWallCurrent`，有自定义壁纸时显示），展示当前壁纸信息（「已添加本地壁纸」或「已添加链接壁纸（host）」）以及「更换」「删除」按钮——本地壁纸点击「更换」重新触发本地图片选择，链接壁纸点击「更换」聚焦并选中链接输入框（仍回填当前链接），点击「删除」调用 `removeCustomWallpaper()` 并同步刷新弹窗状态（保持弹窗打开、状态回到「未设置」、当前行隐藏，壁纸回落到每日壁纸）；同时修复 `removeCustomWallpaper()` 未刷新弹窗 UI 的问题，并按壁纸类型提示「已移除本地壁纸 / 已移除链接壁纸」。
+- 自定义壁纸缩略图交互：自定义壁纸已保存时缩略图为「我的壁纸」，未选中时首次点击仍直接应用；已选中时再次点击打开自定义壁纸弹窗以便查看当前壁纸、更换或删除（此前已选中时点击无反应，移除内联行后将无法再进入弹窗删除）；自定义壁纸缩略图补充 title 提示。
+- 同步更新 README 说明与版本号至 1.10.7。
+- 验证：无头 Chromium 实测 29/29 通过——外观设置无 `.custom-wall-row`、无内联按钮；点击「自定义壁纸」弹窗打开且无自定义壁纸时当前行隐藏、状态「未设置」；本地自定义壁纸时再次点击缩略图弹窗显示「已添加本地壁纸 / 当前：本地图片 / 更换 / 删除」，点击「更换」触发文件选择，点击「删除」清空壁纸、回落每日壁纸、弹窗保持打开并刷新为「未设置」；链接壁纸显示「已添加链接壁纸（example.com） / 当前：图片链接」，点击「更换」聚焦并全选链接输入框；自定义壁纸未选中时首次点击直接应用、再次点击打开弹窗；0 JS 异常 / console.error；截图确认弹窗布局正常。
+
+## v1.10.6
+
+- 默认背景壁纸改为「每日壁纸」：`DEFAULT_UI.wallpaperId` 由 `'lake'` 改为 `BING_WALLPAPER_ID`，首次安装 / 恢复默认外观只使用默认配置时首页背景为每日必应壁纸；`removeCustomWallpaper()` 删除自定义壁纸后的回退壁纸也改为每日壁纸。
+- `wallpaper-block` 壁纸缩略图悬浮效果：`.wallpaper-tile:hover` 由 `translateY(-2px)` 改为从中心放大 `scale(1.05)`（`transform-origin: center center`，`z-index: 2`），不再上移；`.wallpaper-grid` 改为 `overflow: visible` 避免放大被裁剪。
+- 图库选中态与当前壁纸联动：新增 `bingGalleryActiveUrl()`，仅当 `ui.wallpaperId === BING_WALLPAPER_ID` 时返回当前每日壁纸地址作为选中依据；当前为内置预设或自定义壁纸时图库不选中任何图片（无 `is-active` / 勾选标记 / `aria-pressed=true` / 「自动更换」），全部卡片均可点击切换；设置页切换壁纸时若图库打开同步重绘。
+- 图库非当前壁纸悬浮提示：非选中卡片新增 `.bing-card-switch`「切换」标签，默认 `opacity: 0`，鼠标悬浮或键盘聚焦时居中显示（白色 700 字重、`clamp(17px, 1.9vw, 21px)`、字间距 0.16em、多层文字阴影，与「自动更换」风格协调）；选中项不生成该标签。
+- 同步更新 README 说明与版本号至 1.10.6。
+- 验证：无头 Chromium 实测 29/29 通过——全新配置默认选中「每日壁纸」且首页背景为每日壁纸源；缩略图悬浮 `matrix(1.05, 0, 0, 1.05, 0, 0)` 无平移、中心点不变、宽约放大 5%；图库当前为每日壁纸时仅第 1 张选中、其余 15 张带「切换」且悬浮居中显示（偏差 < 0.01px、700 字重 / 21px / 白色）；切换到「山湖碧水」后图库 0 选中 / 0 勾选 / 0「自动更换」、16 张均可悬浮显示「切换」；点击图库历史壁纸后持久化 `bingPick` 并恢复仅该张选中；0 JS 异常 / console.error；截图确认缩略图居中放大与「切换」视觉居中清晰。
+
+## v1.10.5
+
+- 日历页面新增提醒事件：点击 `calendar-grid` 内任意日期格子弹出「添加提醒」窗口，可填写提醒内容、修改日期与时间、开关「闹钟提醒」（默认开启）、选择重复方式（不重复 / 每天 / 每月 / 每年 / 自定义，自定义支持每隔 N 天 / 周 / 月 / 年），并实时预览提醒时间、重复方式与下次发生时间；保存后在日期格子右上角显示红色圆点，格子 `aria-label` 与悬浮提示包含提醒内容，再次点击该日期可查看当日提醒列表（点击条目进入编辑，可保存修改或删除，列表右侧亦有删除按钮），`Esc` / 点击遮罩关闭弹窗、`Enter` 保存。
+- 提醒支持真正到点通知：新增 `notifications` 权限；保存到 `chrome.storage.local` 的 `calendarReminders`。后台 `background.js` 新增每分钟 `inewtab-reminder-check` 定时器扫描到期提醒（页面未打开也会检查），窗口内到期且开启闹钟提醒时发送 `chrome.notifications` 系统通知并写入 `calendarReminderFired`；页面每 5 秒轮询并监听 storage 变化，页面可见时弹出提醒卡片并播放提示音，点击「知道了」关闭；同一提醒同一发生时间点以 `lastNotifiedKey` 去重只提醒一次；关闭闹钟提醒的事件仅在日历中显示、不触发通知；点击系统通知打开新标签页并带 `?open=calendar` 直接进入全屏日历（`js/newtab-focus-boot.js` 保留该参数不被地址栏空白恢复流程丢弃）。重复规则在前台与后台保持一致，每月 31 日遇到小月自动落到当月最后一天。
+- 计时页面：暂停状态下隐藏 `.timer-mode-switch` 正计时 / 倒计时切换容器（`#timerClock` 增加 `is-paused` 类，仅 `visibility: hidden; opacity: 0; pointer-events: none` 视觉隐藏并保留占位，不移动 / 不移除 DOM）；重置或结束计时后恢复显示。
+- 分段详情导出 Excel 文件命名改为 `正计时详情-月日时分.xlsx`（如 `正计时详情-01011136.xlsx`，`MMDDHHmm`）。
+- 同步更新 README 说明与版本号至 1.10.5。
+- 验证：无头 Chromium（真实鼠标 / 键盘 / CDP + 扩展后台 service worker）实测 64/64 + 后台 13/13 通过——点击格子弹窗、默认日期 / 闹钟 / 重复、自定义 / 每天 / 每月（31 日→2 月 28 日）/ 每年重复的日期标记与跨月跨年命中、编辑回填与修改保存、删除与标记消失、`Esc` 只关闭弹窗不退出日历、到点弹出页面内提醒并写入 fired / lastNotifiedKey 且不重复触发、关闭闹钟提醒不触发、后台独立扫描与通知路径可用、重复扫描不重复；计时暂停时 `.timer-mode-switch` 仍在 DOM 且 `visibility: hidden` / `opacity: 0` / `pointer-events: none` / 保留宽高，继续与结束后的显隐正确；导出文件名匹配 `正计时详情-\d{8}.xlsx` 且月日时分与当前时间一致；`?open=calendar` 自动进入日历；页面与后台均 0 JS 异常 / console.error。
+
+## v1.10.4
+
+- 首页「一言」显示超过 40 字时截断并显示省略号：新增 `QUOTE_DISPLAY_MAX_CHARS = 40` 与 `quoteDisplayText()`（按字符 `Array.from` 计数，超过 40 字取前 40 字并追加 `…`）；`applyQuoteDisplayText()` 将首页与设置中心预览的 `.quote-text` 渲染为截断文本，`quoteState.text`、复制内容与 `aria-label` 仍保留完整原文；正好 40 字及以内的名言原样显示。
+- 同步更新 README 说明与版本号至 1.10.4。
+- 验证：无头 Chromium 实测 8/8 通过——43 字模拟 API 名言截断为前 40 字 + `…`（41 字符）、预览同步截断、无障碍标签保留完整原文；正好 40 字无省略号；41 字截断；内置短名言不受影响；0 JS 异常 / console.error；截图确认右上角显示省略号。
+- 仅打包 `dist/iNewTab-1.10.4.zip` 并删除 1.10.3 旧包。
+
+## v1.10.3
+
+- 日历页面中「切换月份 / 跳转 / 今天」按钮到台历的距离由 50px 缩短为 **10px**：`--cal-nav-gap` 从 `3.125rem` 改为 `0.625rem`（≤980px 媒体查询中同步改为 `0.625rem`），切月按钮左右偏移、右侧「今天 / 跳转」按钮定位及台历纸页宽度预留 `--cal-nav-reserve` 一并随之调整；同步修正 HTML/CSS 注释中的 50px 描述。
+- 同步更新 README 说明与版本号至 1.10.3。
+- 验证：无头 Chromium 实测 7/7 通过——1280×900 下上月按钮右缘距台历左缘 10px、下月按钮左缘距台历右缘 10px、「跳转」按钮距台历右缘 10px；切到上月显示「今天」按钮后四类按钮均距台历 10px；900px 窄屏下同样为 10px；0 JS 异常；截图确认按钮紧贴台历两侧且不重叠。
+- 仅打包 `dist/iNewTab-1.10.3.zip` 并删除 1.10.2 旧包。
+
+## v1.10.2
+
+- 搜索框自动折叠的闲置时间最低限制由 10 秒改为 **3 秒**：`SEARCH_AUTO_COLLAPSE_MIN_SECONDS = 3`，时间输入框 `min="3"`、说明文案改为「默认 10 秒，最低 3 秒」，低于 3 秒（如 0 / 2）自动纠正为 3；默认值仍为 10 秒。
+- 同步更新 README 与版本号至 1.10.2。
+- 验证：无头 Chromium 实测 11/11 通过——默认关闭时时间框隐藏、输入框默认 10 / `min=3`、说明含「默认 10 秒、最低 3 秒」；输入 2 与 0 均纠正为 3 并保存、输入 3 与 5 合法保存；最低 3 秒生效（模拟闲置约 4 秒自动折叠为 56px 图标）；关闭开关后时间框仍隐藏；0 JS 异常。
+- 仅打包 `dist/iNewTab-1.10.2.zip` 并删除 1.10.1 旧包。
+
+## v1.10.1
+
+- 搜索框自动折叠的默认闲置时间由 30 秒改为 **10 秒**，并支持用户自定义：新增 `uiSettings.searchAutoCollapseSeconds`（默认 `10`，范围 10–86400 秒，低于 10 自动纠正为 10，非法输入保持原值）；`SEARCH_AUTO_COLLAPSE_DEFAULT_SECONDS / MIN_SECONDS / MAX_SECONDS` 常量与 `autoCollapseSeconds()` 统一夹取，`tickSearchAutoCollapse()` 按 `autoCollapseSeconds() * 1000` 判断。
+- 「搜索框自动折叠」开关右侧新增时间设置框（`#searchAutoCollapseTimeBox`：`闲置 [输入框] 秒后折叠`，`#searchAutoCollapseSecondsInput` 为 `type=number`、`min=10`、`step=1`）：**开关关闭时隐藏**（`hidden`），开启时显示；修改后 `change / blur / Enter` 提交，夹取并保存到 `uiSettings.searchAutoCollapseSeconds`，重置闲置计时并 Toast「自动折叠闲置时间已设为 N 秒」；刷新后回显。
+- 同步更新说明文案、README 与版本号至 1.10.1。
+- 验证：无头 Chromium 实测 21/21 通过——默认关闭时时间框隐藏、默认值 10 / min=10；开启后显示且 Toast 提示 10 秒；模拟闲置 11 秒自动折叠、不足 10 秒不折叠；自定义 20 秒后 12 秒不折叠、累计 22 秒折叠；输入 3 / 0 纠正为 10、非法值保持原值、45 秒保存并刷新回显；关闭开关后时间框隐藏且刷新仍隐藏（保留已设 45 秒），再次开启恢复显示；0 JS 异常 / console.error；截图确认布局。
+- 仅打包 `dist/iNewTab-1.10.1.zip` 并删除 1.10.0 旧包。
+
+## v1.10.0
+
+- 「搜索引擎」设置新增**搜索框自动折叠**开关（`#searchAutoCollapseRow` / `#searchAutoCollapseToggle`，复用项目统一的圆角滑块 `.switch` + `.switch-track` 胶囊轨道与圆形滑块样式，默认关闭）：开启后搜索框为空且页面闲置 30 秒时自动折叠为搜索图标；保存到 `uiSettings.searchAutoCollapse`，切换有 Toast 提示。新增 `SEARCH_AUTO_COLLAPSE_IDLE_MS = 30000`、`noteSearchActivity()`、`tickSearchAutoCollapse()`（每秒检查，页面隐藏 / 设置中心打开 / 编辑模式 / 搜索聚焦 / 下拉菜单打开 / 输入框有内容或聚焦时不折叠），`pointerdown / keydown / wheel / touchstart / scroll` 与 `visibilitychange` 均重置闲置计时。
+- 「搜索结果打开方式」由分段按钮改为**下拉框**（`#searchOpenModeSelect`，`.select.search-open-select`，选项「新标签页（默认）」/「当前页面」），`syncSearchOpenMode()` 改为同步 `select.value`，`change` 事件保存并 Toast；移除原 `#searchOpenModeGroup` 分段按钮与点击事件及相关 `.cat-seg` 复用样式。
+- 同步更新 README 说明与版本号至 1.10.0。
+- 验证：无头 Chromium 实测 19/19 通过——下拉框结构 / 默认值 / 切换保存与提示；滑块为 38×22 胶囊轨道 + 16px 圆形滑块（关闭灰、开启变蓝且滑块右移）、默认关闭、开关持久化与刷新保持；开启时空搜索框闲置 30 秒后自动折叠为 56px 居中图标、点击图标可展开并聚焦、有内容时不折叠、清空后再闲置自动折叠、关闭后不再折叠；0 JS 异常 / console.error；截图确认滑块与下拉框样式。
+- 仅打包 `dist/iNewTab-1.10.0.zip` 并删除 1.9.99 旧包。
+
+## v1.9.99
+
+- 首页搜索按钮由文字「搜索」改为 SVG 图标：按钮 HTML 内嵌默认放大镜图标（`viewBox="0 0 1024 1024"`，两条路径 `fill="currentColor"` 跟随按钮白色文字），按钮改为 42×42 圆形图标按钮（`.search-submit-icon` 21×21），补齐 `aria-label` / `title`「搜索」；新增常量 `DEFAULT_SEARCH_SUBMIT_ICON` 与 `renderSearchSubmitIcon()` 统一渲染。
+- 「设置中心 → 外观设置 → 搜索引擎」卡片底部新增「搜索按钮图标」SVG 图标框（`#searchButtonIconRow` / `#searchButtonIconInput` / `#searchButtonIconHint`）：仅支持完整 `<svg>…</svg>` 代码，输入 260ms 去抖后即时预览并保存到 `uiSettings.searchButtonIcon`；非 SVG 或解析失败时输入框标红并提示「仅支持 SVG 格式…未保存」，图标保持上一个有效值；内容为空时自动恢复默认搜索图标并 Toast「已恢复默认搜索图标」；默认图标不写入图标框（初始为空）。新增 `parseSearchButtonIcon()` / `normalizeSearchButtonIcon()`（经 `createSanitizedSvgNode` 清洗后插入 DOM）。
+- 搜索框折叠：输入框为空时点击搜索按钮，`#searchShell` 添加 `.is-collapsed`，宽度从 620px 以 `0.42s cubic-bezier(0.4,0,0.2,1)` 过渡到 56px（`.hero` 居中使左右两端同时向中间收缩），引擎按钮 / 输入框 / 清空按钮隐藏，仅居中保留 42×42 搜索图标按钮；折叠后按钮 `aria-label` / `title` 变为「展开搜索框」，再次点击图标、按空格 / `/` 展开并聚焦输入框；输入框有内容时点击照常提交不折叠；搜索按钮 `pointerdown` 阻止默认以不抢占焦点（避免折叠瞬间闪出搜索聚焦黑幕）。
+- 同步更新 README 说明与版本号至 1.9.99。
+- 验证：无头 Chromium 实测 28/28 通过——默认按钮为白色 21×21 放大镜 SVG（无文字、42×42）、图标框位于搜索引擎卡片内且默认值为空；粘贴自定义 SVG 即时替换并持久化、刷新后保持并回显；非法内容标红提示且不覆盖；清空后恢复默认（1024 放大镜 / 2 路径）并 Toast 提示；空内容点击折叠（中途两侧同时内收、最终 56px 居中仅剩图标、无搜索聚焦黑幕）、再次点击展开并聚焦、空格键展开、有内容时照常新标签页搜索；0 JS 异常 / console.error；截图确认折叠按钮与设置行布局。
+- 仅打包 `dist/iNewTab-1.9.99.zip` 并删除 1.9.98 旧包。
+
+## v1.9.98
+
+- 首页搜索框提交的所有内容默认改为在**新标签页**打开：新增 `openSearchTarget(url)`，默认执行 `window.open(url, '_blank', 'noopener,noreferrer')`（首页保持不动），`submitSearch()` 与 `activateSuggestion()` 中的引擎搜索、直接输入网址、点击联想项（站点 / 网址 / 搜索建议）全部统一走该函数；此前这些路径均用 `window.location.assign()` 在当前页跳转。
+- 「设置中心 → 外观设置 → 搜索引擎」卡片底部新增「搜索结果打开方式」设置行（`#searchOpenModeRow` / `#searchOpenModeGroup`），提供 `新标签页（默认）` 与 `当前页面` 两个分段按钮，复用 `.cat-seg` 样式；选择保存到 `uiSettings.searchOpenMode`（`'newtab'` 默认 / `'current'`），切换即 Toast 提示；联想项右侧徽标随设置显示「新标签页」或「当前页面」。
+- 新增 `syncSearchOpenMode()` 同步按钮选中态与 `aria-checked`，`renderAppearanceControls()` 调用；`normalizeUi()` 归一化 `searchOpenMode`（非 `'current'` 一律回退 `'newtab'`）；新增 `.search-open-row / .search-open-text / .search-open-seg` 样式。
+- 同步更新 README 说明与版本号至 1.9.98。
+- 验证：无头 Chromium 实测 11/11 通过——默认搜索（`https://cn.bing.com/search?q=hello%20world`）与直接输入网址均走 `window.open(_blank, noopener,noreferrer)` 且当前首页保持不跳转；设置行位于 `#engineCard` 内、默认选中「新标签页（默认）」；切换「当前页面」后选中态 / `aria-checked` 更新、持久化到 `chrome.storage.local`、Toast 提示、刷新后保持，当前页面模式提交搜索后当前标签页跳转到搜索页；0 JS 异常 / console.error；截图确认设置行布局正常。
+- 仅打包 `dist/iNewTab-1.9.98.zip` 并删除 1.9.97 旧包。
+
+## v1.9.97
+
+- 在必应壁纸图库弹窗中，当当前生效的壁纸就是最新一日必应壁纸（即跟随每日自动更换）时，在该图片中央显示「自动更换」四个大字标注：`buildBingGalleryCard()` 新增 `dailyUrl` 参数，`renderBingGalleryModal()` 传入当日最新壁纸（`items[0].url`），卡片同时满足「当前选中（`is-active`）」且 URL 与最新一日一致时追加 `.bing-card-auto` 文本并加上 `.is-auto-daily` 类；选中历史壁纸后标注消失，重新点选最新壁纸后恢复。
+- 新增 `.bing-card-auto` 样式：绝对定位居中（`left/top: 50%` + `translate(-50%, -50%)`）、白色 800 加粗、`font-size: clamp(18px, 2.2vw, 28px)`、字距 `0.08em`，叠加三层 `text-shadow`（`0 2px 8px` / `0 0 20px` / `0 1px 2px` 黑色阴影）保证浅色图片上也清晰可读；`pointer-events: none` 不拦截点击与悬浮下载按钮，`z-index: 2` 位于图片之上、下载按钮之下；移动端（≤760px）字号缩至 14px、字距 0.04em。
+- 同步更新 README 说明与版本号至 1.9.97。
+- 验证：无头 Chromium 真实网络实测 9/9 通过——默认选中最新壁纸时仅第 1 张中央出现「自动更换」（偏移 0px、28px/800/白色/三层阴影、不拦截点击）、选择第 2 张历史壁纸后标注消失、重新点选第 1 张后恢复、700px 窄屏字号 14px 不溢出卡片、0 JS 异常 / console.error；截图确认文字清晰。
+- 仅打包 `dist/iNewTab-1.9.97.zip` 并删除 1.9.96 旧包。
+
+## v1.9.96
+
+- 移除图库弹窗的批量下载功能：删除 `.bing-gallery-head-actions` 中的「批量下载」按钮、`#bingGallerySelectBar` 选择栏、卡片多选勾选与全选/下载所选逻辑（`bingGallerySelectMode` / `bingGallerySelected` / `bingGalleryDownloading` / `syncBingGallerySelectUi()` / `toggleBingGallerySelectMode()` / `toggleBingGallerySelected()` / `toggleBingGallerySelectAll()` / `downloadSelectedBingGallery()` 等及相关 CSS/事件绑定），同时移除鼠标右键图片的「下载原图」自定义菜单（`#bingGalleryContextMenu`、`showBingGalleryContextMenu()`、`onBingGalleryContextMenu()` 等）。
+- 改为悬浮下载原图：卡片结构由 `<button>` 改为 `div[role=button]`（保留点击设为壁纸与键盘 Enter / 空格操作，点击下载按钮阻止冒泡不触发应用壁纸）；每张卡片右下角新增 `.bing-card-download` 按钮（下载图标 + 「下载」），默认隐藏，鼠标悬浮/键盘聚焦时淡入显示，点击后请求 `_UHD.jpg` 原图并按图片标题命名下载（下载中显示「下载中…」并禁用按钮，完成后恢复，Toast 提示已开始下载），基础样式与移动端尺寸同步适配。
+- 图库图片数量由 15 张改为 **16 张**：`BING_GALLERY_SIZE = 16`，4×4 网格铺满；第二页改为 `idx=8`（`BING_GALLERY_SECOND_PAGE_IDX = 8`）；`bingGalleryCacheIsFresh()` 要求缓存至少 16 张（旧 15 张缓存会自动重新抓取补齐）。由于必应官方 `HPImageArchive` 最多仅返回 15 天，不足 16 张时新增 `fetchBingGallerySupplement()` 请求历史归档接口 `api.bimg.cc` 补齐更早日期（统一改写为当前可用必应主机与 UHD 地址，失败则回退为当前可用天数，不影响官方数据展示）。
+- 更新弹窗提示文案、HTML/JS 注释与 README（16 天、4×4、悬浮下载，移除批量下载与右键菜单描述），版本号升至 1.9.96。
+- 验证：无头 Chromium 真实网络 17/17 通过——16 张日期连续不重复、4×4 布局且弹窗无滚动、头部仅剩「重新抓取」与关闭按钮、无选择栏/右键菜单 DOM、悬浮显示下载按钮且位于右下角、点击下载得到 `再见，2026！.jpg`（3,769,460 字节实际文件）、下载不关闭弹窗/不触发卡片切换、移开鼠标按钮隐藏、点击卡片其他区域仍可切换壁纸、旧 15 张缓存自动补齐为 16 张、右键不弹出自定义菜单、0 JS 异常 / console.error；截图确认悬浮下载按钮与 4×4 布局。
+- 仅打包 `dist/iNewTab-1.9.96.zip` 并删除 1.9.95 旧包。
+
+## v1.9.95
+
+- 必应壁纸图库弹窗改为**每行 4 张**：`.bing-gallery-grid` `grid-template-columns` 由 `repeat(5, …)` 改为 `repeat(4, minmax(0, 1fr))`，15 张壁纸排成 4 行（4/4/4/3），卡片使用 `aspect-ratio: 16 / 10` + `height: auto`，`grid-auto-rows: auto`，不再依赖固定弹窗高度拉伸行高。
+- 弹窗尺寸更协调：`.link-editor.bing-gallery-modal` 宽由 `clamp(680px, 90vw, 1200px)` 调整为 `clamp(720px, 58vw, 960px)`，高度由固定 `50vh / min-height: 500px` 改为 `height: auto`（随 4 行内容自适应，`max-height: calc(100vh - 36px)`）；`.bing-gallery-body` 改为 `overflow-y: auto`，矮屏下内容可滚动不裁切；批量选择栏出现时弹窗高度自动适配。
+- 同步更新弹窗提示文案、HTML/JS 注释（每行 4 张）与 README 说明，版本号升至 1.9.95。
+- 验证：无头 Chromium 实测 12/12 通过——1280×900（弹窗 742×580，4/4/4/3 行，卡片比例 1.60，无滚动）、批量选择模式（弹窗 742×636 仍无裁切）、1440×900（弹窗 835×638）、1920×1080（弹窗 960×716，最大宽度上限生效），全部居中且在视口内，0 JS 异常；截图确认每行 4 张布局协调。
+- 仅打包 `dist/iNewTab-1.9.95.zip` 并删除 1.9.94 旧包。
+
+## v1.9.94
+
+- 全屏时钟与日历页面左上角新增圆形返回按钮（`#clockBackBtn` / `#calendarBackBtn`，`.icon-glass.immersion-back-btn`）：与右上角设置按钮（`.immersion-settings-btn`）对称定位（`top` 相同、`left` 与 `right` 使用相同 `clamp` 值）、同尺寸 40px、同色半透明玻璃背景与边框；图标为新 SVG `#i-back`（左箭头，`stroke-width="2"`），hover 时箭头左移不旋转，点击直接返回首页（调用 `closeImmersionView()`，保留原有退出动画与焦点归位）。
+- 新增 `.immersion-back-btn` 定位与 hover/active 图标样式；`bindImmersionEvents()` 为两个返回按钮绑定点击事件。
+- 同步更新 README 说明与版本号至 1.9.94。
+- 验证：无头 Chromium 实测 17/17 通过——时钟/日历返回按钮可见、图标 `#i-back`、40×40、与设置按钮同一水平线且左右边距一致、颜色/背景/边框/圆角/毛玻璃完全一致、hover 左移不旋转、点击关闭沉浸界面回到首页且不打开设置中心、设置按钮仍可打开页面工具设置、0 JS 异常 / console.error；截图确认两页左上角按钮样式与右上角对称。
+- 仅打包 `dist/iNewTab-1.9.94.zip` 并删除 1.9.93 旧包。
+
+## v1.9.93
+
+- 修复首页「每日壁纸」无法正常加载：
+  1. **接口串行回退过慢**：原 `fetchBingGalleryPage()` 依次尝试 `www.bing.com` → `cn.bing.com` → `global.bing.com`，每个端点超时 8 秒；当 `www.bing.com` 不可达时首页要等待 8 秒才切换下一主机，且第二页会再次等待 8 秒（共约 16 秒）。现改为先请求当前可用主机（默认 `cn.bing.com`），350ms 内无结果则其余主机并行竞速，最快成功者胜出并中止其余请求；记住可用主机到 `localStorage['inewtab.bingHost.v1']`，后续请求与第二页优先使用该主机；`BING_HPIMAGE_HOSTS` 顺序调整为 `cn.bing.com`、`global.bing.com`、`www.bing.com`。
+  2. **图片地址硬编码到不可达主机**：接口返回相对 `urlbase` 原来统一拼成 `https://www.bing.com/th?...`，当 `www.bing.com` 不可达时壁纸与图库缩略图全部加载失败。现新增 `bingHostUrl()`，接口解析（`parseBingGalleryPayload`）、`bingAbsoluteHostPath()`、`bingUhdUrl()`、`bingGalleryThumbUrl()` 全部按当前可用主机生成地址；`loadBingWallpaperCache()`、`normalizeBingGalleryItems()`、`normalizeBingPick()` 会把旧缓存里的 `www.bing.com` 地址自动改写到当前可用主机；两页竞速若切换主机也会统一改写后去重。
+- 同步更新 README 说明与版本号至 1.9.93。
+- 验证：无头 Chromium 真实网络实测 14/14 通过（当前环境 `www.bing.com` 挂起、`cn.bing.com` 可用：初始化抓取从约 16s 降至约 0.5s，15 张图库与缩略图 / UHD 原图全部指向 `cn.bing.com` 并实际加载成功 3840×2160，点击卡片切换首页背景正常，旧缓存 `www.bing.com` 地址自动迁移为 `cn.bing.com`，0 JS 异常）；屏蔽 `cn.bing.com` 的降级测试 3/3 通过（自动回退到 `global.bing.com` 且图片可加载）。
+- 仅打包 `dist/iNewTab-1.9.93.zip` 并删除 1.9.92 旧包。
+
+## v1.9.92
+
+- 首页右键菜单「背景设置」图标由 `i-refresh` 更换为新增的 SVG 衣服图标 `#i-shirt`（T 恤轮廓，`stroke-width="1.8"`，与其他菜单图标风格一致）。
+- 同步更新 README 说明与版本号至 1.9.92。
+- 验证：无头 Chromium 加载扩展实测右键菜单「背景设置」使用 `#i-shirt`、图标可见且尺寸/颜色正常，点击仍直达外观设置 → 背景设置，0 JS 异常。
+- 仅打包 `dist/iNewTab-1.9.92.zip` 并删除 1.9.91 旧包。
+
+## v1.9.91
+
+- 检查更新发现新版本时，结果区改为**同时显示**「国外下载（GitHub）」与「国内下载（蓝奏云）」两张下载卡片，不再只列出与最高版本一致的来源。
+- 无法连接 GitHub 时，「国外下载」标题后追加红色文字「（无法连接）」（`.update-download-offline`，`#e03e3e`），卡片置灰为不可点击状态（`div.is-offline`，无 `href` / `download` / 下载箭头，`aria-disabled="true"`），第二行提示「暂时无法连接，请检查网络后重试」；蓝奏云无法连接时同样以红色「（无法连接）」标注，保持双源入口同时可见。
+- 某个更新源尚未返回时先展示为 `is-pending` 占位卡片（第二行「正在检测下载源…」），待结果返回后自动更新为可点击卡片或红色「无法连接」态；两源均正常时两张卡片均为可点击直链/跳转。
+- 新增 `.update-download-offline`、`.update-download-card.is-offline` / `.is-pending` 样式；新增 `updateDownloadSources(state)` 同时构建两个来源条目。
+- 同步更新 README 说明与版本号至 1.9.91。
+- 验证：无头 Chromium 加载扩展实测 26/26 通过，0 JS 异常 / console.error——GitHub 慢速失败 + 蓝奏云成功（先 pending 双卡 → 最终「国外下载（无法连接）」红色 `rgb(224, 62, 62)`、置灰不可点击、meta 提示正确，国内卡片完整可跳转且密码复制区存在）、GitHub 成功 + 蓝奏云失败（国内显示红色「（无法连接）」）、双源均成功（无 offline 备注、顺序与大小/密码信息正确）、已是最新版本（无卡片）、双源失败（错误提示）；截图确认置灰卡片与红色备注布局。
+- 仅打包 `dist/iNewTab-1.9.91.zip` 并删除 1.9.90 旧包。
+
+## v1.9.90
+
+- 重做检查更新下载界面为参考图样式：`.update-download-card` 卡片（浅色圆角背景 + 左侧蓝色圆形地球图标 `#i-globe` + 中间两行文字 + 竖向分割线 + 右侧下载图标 `#i-download`，悬停高亮、图标微动）。第一行分别显示「国外下载」「国内下载」；第二行显示当前文件名、版本号与大小（GitHub 使用 Release 资源 `size` 格式化为 MB；蓝奏云使用文件列表返回的 `size` 如 `3.2 M` 归一化为 `3.2 MB`；未知时显示「大小未知」）。蓝奏云卡片第二行额外显示可点击的「密码 94ws」，点击复制到剪切板并 Toast 提示「复制完成」，不会触发卡片跳转。
+- GitHub 保留直链直接下载：卡片 `href` 指向解析出的 Release ZIP 或 `main` 源码包直链，带 `download` 属性，点击由浏览器直接下载。
+- 蓝奏云移除全部直链相关代码：删除 `resolveLanZouDownloadLink()` / `resolveLanZouDirectWithRetry()` / `openLanZouDownloadTab()` / `startLanZouDirectDownload()`、`LANZOU_DIRECT_URL_TTL_MS`、`directUrl` / `directUrlAt` / `lanZouFile` 字段与 `.update-download-direct` 按钮；`background.js` 删除 `OPEN_LANZOU_DOWNLOAD` 消息处理与 `normalizeLanZouDownloadUrl()` / `LANZOU_DOWNLOAD_TAB_CLOSE_MS`；`manifest.json` 移除 `lanzou_update` 规则并删除 `dnr-lanzou.json`，同步清理 `scripts/package-crx.sh`、`.vscode/tasks.json`、README 引用。蓝奏云检查仅保留文件夹页面解析与文件列表（含大小）读取，获取版本/大小后用于卡片展示，点击卡片跳转 `https://jjian.lanzouq.com/b0kpntfve`。
+- 同步更新 README 说明与版本号至 1.9.90。
+- 验证：无头 Chromium 真实蓝奏云 + mock GitHub 端到端 15/15 通过——两张卡片顺序与文案（`国外下载` / `国内下载`）、GitHub 第二行 `iNewTab-1.9.81.zip · v1.9.81 · 3.2 MB`、蓝奏云第二行 `iNewTab-1.9.81.zip · v1.9.81 · 3.2 MB · 密码 94ws`、图标/分割线/下载图标、卡片高度 82px、无云盘直链 DOM 及 `/fn` / `ajaxfiles.php` 请求、点击密码剪切板为 `94ws` 且 Toast「复制完成」不跳转、点击蓝奏云卡片新标签跳转文件夹页面、点击 GitHub 卡片实际下载 ZIP（15,651,166 字节）、0 JS 异常 / console.error；截图确认布局与参考图一致。
+- 仅打包 `dist/iNewTab-1.9.90.zip` 并删除 1.9.89 旧包。
+
+## v1.9.89
+
+- 蓝奏云下载卡片的 `.update-download-main` 右侧新增密码显示区 `div.update-download-pwd`（仅国内下载卡片显示，GitHub 卡片不显示），展示「密码 94ws」（读取 `LANZOU_FOLDER_PWD`）；点击或键盘 Enter / 空格即可复制 `94ws` 到剪切板并弹出「已复制密码：94ws」Toast，复制后短暂显示绿色复制态（1.2 秒恢复）；点击密码区域会阻止事件冒泡与默认跳转，不会打开蓝奏云页面或新标签。
+- `.update-download-main` 改为两列网格（左侧名称/文件名，右侧密码块垂直居中），新增 `.update-download-pwd` 等样式；新增 `copyTextToClipboard()`（Clipboard API + `execCommand` 回退）、`copyLanZouPassword()`、`buildUpdatePasswordBox()`。
+- 同步更新 README 说明与版本号至 1.9.89。
+- 验证：无头 Chromium 真实蓝奏云 + mock GitHub 实测 10/10 通过——密码 div 位于 `.update-download-main` 内右侧（仅蓝奏云 1 个）、元素坐标在文件名右侧且垂直居中、点击后剪切板实际内容为 `94ws`、Toast 与复制态样式生效且 1.2 秒后恢复、点击不打开新标签、直链下载按钮仍正常下载 `iNewTab-1.9.81.zip`；0 JS 异常 / console.error；截图确认布局。
+- 仅打包 `dist/iNewTab-1.9.89.zip` 并删除 1.9.88 旧包。
+
+## v1.9.88
+
+- 排查并修复蓝奏云「直链下载」偶发失败：
+  1. **直链缓存过期**：此前点击「直链下载」直接使用检查更新时缓存的直链，蓝奏云直链有时效，等待一段时间后打开的是失效地址；现记录直链解析时间 `directUrlAt`，超过 `LANZOU_DIRECT_URL_TTL_MS = 45000`（45 秒）或后台打开失败时自动重新解析直链并更新按钮 `data-direct-url` / `title` 后再触发下载。
+  2. **CDN 域名白名单过窄**：蓝奏云直链域名会轮换，`background.js` 原先仅允许 `lanrar.com / lanzouc.com / lanzouq.com`，遇到 `lanzoux.com / lanzoui.com / lanzous.com / lanzouw.com / lanzouy.com / lanzouj.com / lanzou.com / ilanzou.com / woozooo.com` 等会被拒绝并显示「直链获取失败」；现统一放行全部蓝奏云系域名（仍拒绝其他域名）。
+  3. **瞬时失败不重试**：新增 `resolveLanZouDirectWithRetry()`，直链解析失败自动重试 1 次（间隔 400ms），检查更新阶段失败也不再阻塞版本展示与页面入口；点击时仍会重新尝试；失败时通过 `console.warn` 输出具体原因。
+  4. `extractQuotedJsVars()` 兼容单/双引号变量；后台下载标签页自动关闭时间由 12 秒放宽到 20 秒（`LANZOU_DOWNLOAD_TAB_CLOSE_MS = 20000`），避免慢网络下下载尚未触发就被关闭。
+- 同步更新 README 说明与版本号至 1.9.88。
+- 验证：无头 Chromium 真实蓝奏云 + mock GitHub 实测 10/10 通过——新增 CDN 域名 `developer4.lanzoux.com` / `x.lanzoui.com` 放行且拒绝非蓝奏云域名；检查成功提取 614 字符直链；首次点击下载 `iNewTab-1.9.81.zip`（3,387,323 字节）；把页面时间前移 60 秒模拟缓存过期后点击会重新请求 `/fn` 与 `ajaxfiles.php` 并重新解析直链、再次成功下载；后台标签页 20 秒后自动关闭；0 JS 异常 / console.error。
+- 仅打包 `dist/iNewTab-1.9.88.zip` 并删除 1.9.87 旧包。
+
+## v1.9.87
+
+- 恢复蓝奏云直链提取并保留文件夹页面跳转：`fetchLanZouUpdateSource()` 读取文件夹列表（密码 `94ws`）获取最新版本后，调用 `resolveLanZouDownloadLink()` 经文件页 `/fn` → `ajaxfiles.php` downprocess 解析出直链并存入来源状态（失败不阻塞版本展示，仍保留云盘页面入口）。
+- 国内下载卡片右侧新增「直链下载」按钮（`.update-download-direct`）：点击后使用已提取直链（缺失或失效时自动重新解析）通过后台 `OPEN_LANZOU_DOWNLOAD` 在后台标签页触发浏览器下载，Toast 提示「已开始下载 <文件名>」，后台标签页 12 秒后自动关闭；原卡片点击仍在新标签页跳转 `https://jjian.lanzouq.com/b0kpntfve`。
+- 「直链下载」按钮 `data-direct-url` 与 `title` 保存/展示解析出的蓝奏云直链地址；检查更新时 LanZou 请求链恢复为 文件夹页 → `ajaxfolder.php` → 文件页 → `/fn` → `ajaxfiles.php`；样式新增 `.update-download-item` / `.update-download-direct`。
+- 同步更新 README 说明与版本号至 1.9.87。
+- 验证：无头 Chromium 真实蓝奏云 + mock GitHub 端到端 10/10 通过——检查后成功提取直链（约 614 字符 `lanrar.com` 直链并写入按钮）、主卡片仍跳转文件夹页面、点击「直链下载」实际下载 `iNewTab-1.9.81.zip`（3,387,323 字节）并 Toast 提示、后台下载标签页自动关闭、0 JS 异常。
+- 仅打包 `dist/iNewTab-1.9.87.zip` 并删除 1.9.86 旧包。
+
+## v1.9.86
+
+- 「国内下载」链接改为直接跳转到蓝奏云文件夹页面 `https://jjian.lanzouq.com/b0kpntfve`：蓝奏云更新源 `fetchLanZouUpdateSource()` 仅读取文件夹文件列表用于版本比较（不再解析文件页 `/fn` 与 `ajaxfiles.php` downprocess 直链），`buildUpdateDownloadLink()` 中蓝奏云卡片 `href` 固定为文件夹页面、`target="_blank"`、`rel="noopener noreferrer"`，移除点击拦截与后台 `OPEN_LANZOU_DOWNLOAD` 下载流程；卡片尾部文案改为「前往下载」，保留文件名与「国内下载」标签。
+- GitHub「国外下载」链接行为保持不变；移除不再使用的 `openLanZouDownloadTab` / `startLanZouUpdateDownload`，检查中蓝奏云状态文案改为「正在检查蓝奏云更新源…」。
+- 同步更新 README 说明与版本号至 1.9.86。
+- 验证：无头 Chromium 真实蓝奏云 + mock GitHub 实测 8/8 通过——双源展示、国内下载 `href` 为 `https://jjian.lanzouq.com/b0kpntfve` 且无 `download` 属性/文案「前往下载」、未再请求蓝奏云文件页 `/fn`/`ajaxfiles.php`、真实鼠标点击在新标签页跳转到该页面、不触发后台下载 Toast、GitHub 链接不变、0 JS 异常。
+- 仅打包 `dist/iNewTab-1.9.86.zip` 并删除 1.9.85 旧包。
+
+## v1.9.85
+
+- GitHub 更新检查改用 `https://github.com/itongxue/iNewTab/releases/latest`：`fetchGitHubUpdateVersion()` 在 5 秒超时内跟随跳转读取页面，`parseGitHubReleaseVersion()` 优先从最终跳转地址 `/releases/tag/vX.Y.Z` 解析版本号，若 `response.url` 不可用则从页面 HTML 的 `/releases/tag/` 链接或标题 `Release vX.Y.Z` 中解析；不再请求 `raw.githubusercontent.com/.../manifest.json`。请求 404、无有效版本号、超时或网络失败时视为 GitHub 无响应，仅展示蓝奏云结果（原并行与 5 秒超时逻辑保持不变）。
+- GitHub 下载地址解析 `resolveGitHubDownloadLink()`：新增 `normalizeGitHubZipAsset()` 校验 HTTPS 与 `.zip` 后缀；优先匹配文件名版本与最新 Release 版本一致的 ZIP 资源，若 Release 标签版本与资源文件名版本存在偏移（如 tag v1.9.17 对应 `iNewTab-1.9.18.zip`）则取该 Release 的首个 ZIP 资源；Releases 接口不可用或无 ZIP 时仍回退 `iNewTab-main.zip`。
+- 同步更新 README 说明与版本号至 1.9.85。
+- 验证：无头 Chromium 受控 mock 测试 11/11 通过（跳转地址解析、HTML 链接解析、标题解析、tag/资源版本偏移取 ZIP、GitHub 挂起时蓝奏云约 0.2s 先行展示且约 5.1s 收尾、无有效版本回退蓝奏云、两源失败、已是最新、确认不再请求 raw manifest、0 JS 异常）；真实网络实测浏览器请求 `releases/latest` 约 1.07s 返回并跳转 `releases/tag/v1.9.17`，模拟本地 v1.9.16 时正确显示「发现新版本 v1.9.17」并列出 `iNewTab-1.9.18.zip` 下载地址。
+- 仅打包 `dist/iNewTab-1.9.85.zip` 并删除 1.9.84 旧包。
+
+## v1.9.84
+
+- 设置中心「检查更新」页脚：将「意见反馈」按钮改为 `Github主页` 链接（`#linkGithub`，`target="_blank"`，跳转 `https://github.com/itongxue/iNewTab`），点击在新标签页打开仓库页面；移除复制反馈邮箱的旧逻辑（`FEEDBACK_EMAIL`、`handleFeedbackCopy`、`copyTextToClipboard`）。
+- 同步更新 README 说明，版本号升至 1.9.84。
+- 验证：无头 Chromium 实测页脚链接文案为「Github主页」、`href` 与 `target/rel` 正确，点击后新标签页打开 GitHub 仓库地址，无 JS 异常。
+- 仅打包 `dist/iNewTab-1.9.84.zip` 并删除 1.9.83 旧包。
+
+## v1.9.83
+
+- 检查更新改为双源并列展示：点击「检查更新」后并行检查 GitHub（国外下载）与蓝奏云（国内下载）两个更新源；发现比本地更高的版本时，结果区显示「发现新版本 vX，点击下方地址直接下载：」并列出可点击的下载地址卡片，不再自动下载或仅给出仓库链接。每个地址卡片包含来源标签（「国外下载」GitHub / 「国内下载」蓝奏云）、文件名与「点击下载」按钮，鼠标悬停高亮，展示完整直链在 `title`。
+- GitHub 源：保留 5 秒超时读取 `main` 分支 `manifest.json` 版本号；新增 `resolveGitHubDownloadLink()` 解析 GitHub Releases（`api.github.com/repos/itongxue/iNewTab/releases`，4 秒超时）中与最新版本匹配的 `iNewTab-<版本>.zip` 资源地址，未匹配或接口不可用时回退到 `https://github.com/itongxue/iNewTab/archive/refs/heads/main.zip`（`iNewTab-main.zip`）；点击 GitHub 链接由浏览器直接下载。GitHub 无响应时蓝奏云结果可先行展示，5 秒超时后检查结束。
+- 蓝奏云源：保持文件夹（密码 `94ws`）动态参数解析、取版本号最大文件并解析 `/fn` → `ajaxfiles.php` downprocess 直链；新增 `fetchLanZouUpdateSource()`，解析完成后立即列出「国内下载」地址；点击不直接页面跳转，而是经后台 `OPEN_LANZOU_DOWNLOAD` 在后台标签页执行直链反爬验证并触发下载（12 秒后自动关闭该后台标签页），Toast 提示「已开始下载 <文件名>」。
+- 版本比较按两源中最高版本为准，仅列出与该最高版本一致的下载来源；两源均无新版本显示「当前已是最新版本（vX）」；两源均失败显示「检查更新失败，请检查网络后重试」；检查期间按钮禁用并显示检查状态，完成后恢复并 Toast 反馈。
+- UI：`#updateResult` 由 `<p>` 改为 `<div>`，新增 `.update-result-head`、`.update-download-list`、`.update-download-link`、`.update-download-tag.is-github/.is-lanzou`、`.update-download-action` 等样式；README / CHANGELOG / 版本号同步更新到 1.9.83。
+- 验证：无头 Chromium 真实网络 + 受控 mock 端到端 21/21 通过——双源同版本显示国外/国内两个地址、GitHub Release 资源匹配与源码包回退、蓝奏云真实直链解析并点击实际下载 `iNewTab-1.9.81.zip`（3,387,323 字节）、点击 GitHub 实际下载源码包（15,651,166 字节）、后台下载标签页自动关闭、GitHub 挂起 5 秒期间蓝奏云约 194ms 先行展示且总耗时约 5.1 秒、两源失败错误提示、无新版本提示、版本不一致仅列最高版本来源；0 JS 异常 / console.error；截图确认列表样式。
+- 仅打包 `dist/iNewTab-1.9.83.zip` 并删除 1.9.82 旧包。
+
+## v1.9.82
+
+- 检查更新：GitHub 清单请求超时改为 5 秒（`GITHUB_UPDATE_TIMEOUT_MS = 5000`）；5 秒内无响应、请求失败或返回无效版本时自动改用蓝奏云备用更新源 `https://jjian.lanzouq.com/b0kpntfve`（密码 `94ws`），检查期间显示「GitHub 无响应，正在检查备用更新源…」。
+- 蓝奏云备用源解析：新增 `parseLanZouFolderRequest()` / `fetchLanZouFolderEntries()` / `fetchLanZouLatestPackage()` / `resolveLanZouDownloadLink()`，抓取文件夹页解析动态 `fid/uid/puid/t/k` 参数并 POST 文件夹接口（支持分页，最多 10 页），从 `name_all` 中按 `iNewTab-<版本>`（兼容 `.zip`）取版本号最大文件；与本地版本比较，较新时解析文件页 `/fn` → `ajaxfiles.php` downprocess 接口得到直链（`dom + /file/ + url + downtool`），较旧或相同提示「当前已是最新版本」。
+- 直接下载：新增 `dnr-lanzou.json` 静态 DNR 规则（针对 `jjian.lanzouq.com/ajaxfiles.php` 设置 `Origin: https://jjian.lanzouq.com` 与 `Referer: https://jjian.lanzouq.com/`，否则蓝奏云返回的直链会报 `Error : Time Out`）；`background.js` 新增 `OPEN_LANZOU_DOWNLOAD` 消息，校验 HTTPS 及蓝奏云域名（`lanrar.com` / `lanzouc.com` / `lanzouq.com`）后在后台标签页打开直链让浏览器执行反爬验证并触发下载，12 秒后自动关闭该标签页（`LANZOU_DOWNLOAD_TAB_CLOSE_MS = 12000`）；结果区显示「发现新版本 vX，已开始下载 iNewTab-X.zip」并 Toast 提示，解析或打开失败显示下载失败提示；GitHub 正常命中新版本时仍保持原有 GitHub 链接文案。
+- 打包/校验：`scripts/package-crx.sh`、`.vscode/tasks.json`、`README.md` 同步纳入并校验 `dnr-lanzou.json`。
+- 验证：无头 Chromium 真实网络端到端 11/11 通过——GitHub 失败立即回退蓝奏云并判断最新；GitHub 挂起 4.3s 仍在等待、约 5.6s 回退（5 秒超时生效）；模拟本地 1.9.80 发现 v1.9.81 并实际下载 `iNewTab-1.9.81.zip`（3,387,323 字节）到本地，后台下载标签页出现后自动关闭且无残留；两处源均失败报错；GitHub 正常返回 v1.9.99 保持原链接文案；0 JS 异常 / console.error。
+- 仅打包 `dist/iNewTab-1.9.82.zip` 并删除 1.9.81 旧包。
+
 ## v1.9.81
 
 - 正计时结束后开始按钮文字由「重新开始」改为「开始」（`renderTimerControls` 中 `finished` 标签改为「开始」，title 为「点击重新开始计时」），点击或按开始快捷键仍会清空分段并重新计时。

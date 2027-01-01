@@ -20,7 +20,7 @@ const DEFAULT_INTERVAL = 30;
 const MAX_BACKUPS = 12;
 const EXPORT_FORMAT = 'infinity-newtab-bookmarks';
 const EXPORT_VERSION = 1;
-let APP_VERSION = '1.9.81';
+let APP_VERSION = '1.10.20';
 try {
   APP_VERSION = chrome.runtime.getManifest().version || APP_VERSION;
 } catch (_) {
@@ -28,7 +28,11 @@ try {
 }
 const GENERATOR = `iNewTab ${APP_VERSION}`;
 const MAX_IMPORT_ITEMS = 30000;
-
+/* 日历提醒：每分钟检查一次到期事件并发出系统通知 */
+const REMINDER_ALARM_NAME = 'inewtab-reminder-check';
+const REMINDER_STORAGE_KEY = 'calendarReminders';
+const REMINDER_FIRED_KEY = 'calendarReminderFired';
+const REMINDER_DUE_WINDOW_MS = 120000;
 /* ------------------------------ 工具函数 ------------------------------ */
 
 let taskQueue = Promise.resolve();
@@ -227,6 +231,176 @@ async function ensureAlarm(restart = false) {
     });
   }
   return chrome.alarms.get(ALARM_NAME);
+}
+
+/* ------------------------------ 日历提醒 ------------------------------ */
+
+function reminderDateKey(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function parseReminderDateKey(raw) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof raw === 'string' ? raw.trim() : '');
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const date = new Date(year, monthIndex, day);
+  if (year < 1900 || year > 2100 || date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  return date;
+}
+
+function normalizeReminderClock(raw) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(typeof raw === 'string' ? raw.trim() : '');
+  if (!match) return '';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return '';
+  return `${pad2(hour)}:${pad2(minute)}`;
+}
+
+/** 与页面一致的重复规则判定：none / daily / monthly / yearly / custom（天 / 周 / 月 / 年）。 */
+function reminderOccursOnDate(reminder, date) {
+  const start = parseReminderDateKey(reminder && reminder.date);
+  if (!start || !date) return false;
+  const sy = start.getFullYear();
+  const sm = start.getMonth();
+  const sd = start.getDate();
+  const y = date.getFullYear();
+  const m = date.getMonth();
+  const d = date.getDate();
+  const startUtc = Date.UTC(sy, sm, sd);
+  const curUtc = Date.UTC(y, m, d);
+  if (curUtc < startUtc) return false;
+  const dayDiff = Math.round((curUtc - startUtc) / 86400000);
+  const monthDiff = (y - sy) * 12 + (m - sm);
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  const clampedDay = Math.min(sd, lastDay);
+  const repeat = ['none', 'daily', 'monthly', 'yearly', 'custom'].includes(reminder.repeat) ? reminder.repeat : 'none';
+  switch (repeat) {
+    case 'daily':
+      return true;
+    case 'monthly':
+      return d === clampedDay;
+    case 'yearly':
+      return monthDiff >= 0 && monthDiff % 12 === 0 && m === sm && d === clampedDay;
+    case 'custom': {
+      const everyRaw = Math.round(Number(reminder.customEvery));
+      const every = Number.isFinite(everyRaw) ? Math.min(365, Math.max(1, everyRaw)) : 1;
+      switch (reminder.customUnit) {
+        case 'week':
+          return dayDiff % (every * 7) === 0;
+        case 'month':
+          return monthDiff % every === 0 && d === clampedDay;
+        case 'year':
+          return monthDiff % (every * 12) === 0 && m === sm && d === clampedDay;
+        case 'day':
+        default:
+          return dayDiff % every === 0;
+      }
+    }
+    case 'none':
+    default:
+      return dayDiff === 0;
+  }
+}
+
+function collectDueReminders(list, now = new Date()) {
+  const due = [];
+  const dateKey = reminderDateKey(now);
+  const nowMs = now.getTime();
+  (Array.isArray(list) ? list : []).forEach((reminder) => {
+    if (!reminder || typeof reminder !== 'object' || reminder.alarm === false) return;
+    if (typeof reminder.title !== 'string' || !reminder.title.trim()) return;
+    const time = normalizeReminderClock(reminder.time);
+    if (!time || !reminderOccursOnDate(reminder, now)) return;
+    const [hour, minute] = time.split(':').map(Number);
+    const occurrenceMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0).getTime();
+    const diff = nowMs - occurrenceMs;
+    if (diff < 0 || diff > REMINDER_DUE_WINDOW_MS) return;
+    const key = `${dateKey}T${time}`;
+    if (reminder.lastNotifiedKey === key) return;
+    due.push({ reminder, key, occurrenceMs });
+  });
+  return due;
+}
+
+function showReminderNotification(fired) {
+  if (!fired || typeof fired !== 'object' || typeof fired.title !== 'string' || !fired.title.trim()) return;
+  if (!chrome.notifications || typeof chrome.notifications.create !== 'function') return;
+  const title = fired.title.trim().slice(0, 60);
+  const time = normalizeReminderClock(fired.time);
+  const dateKey = typeof fired.dateKey === 'string' ? fired.dateKey : '';
+  const notificationId = `inewtab-reminder-${Number(fired.firedAt) || Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const options = {
+    type: 'basic',
+    iconUrl: chrome.runtime.getURL('assets/icons/logo128.png'),
+    title: `日历提醒：${title}`,
+    message: time ? `${dateKey} ${time}`.trim() : (dateKey || '到点提醒'),
+    priority: 2,
+  };
+  try {
+    chrome.notifications.create(notificationId, options, () => {
+      // 部分系统禁用通知时读取 lastError，避免未检查错误提示
+      void chrome.runtime.lastError;
+    });
+  } catch (_) {
+    /* 不支持通知的环境静默跳过 */
+  }
+}
+
+let reminderScanRunning = false;
+
+/** 后台每分钟扫描到期提醒：写入 lastNotifiedKey 防重复，并发出系统通知。 */
+async function scanDueReminders() {
+  if (reminderScanRunning) return;
+  reminderScanRunning = true;
+  try {
+    const first = await chrome.storage.local.get(REMINDER_STORAGE_KEY);
+    const initial = Array.isArray(first[REMINDER_STORAGE_KEY]) ? first[REMINDER_STORAGE_KEY] : [];
+    if (!initial.length || !collectDueReminders(initial, new Date()).length) return;
+    // 触发前重新读取一次，避免覆盖页面刚刚保存的提醒编辑
+    const latestStore = await chrome.storage.local.get(REMINDER_STORAGE_KEY);
+    const latest = Array.isArray(latestStore[REMINDER_STORAGE_KEY]) ? latestStore[REMINDER_STORAGE_KEY] : [];
+    const due = collectDueReminders(latest, new Date());
+    if (!due.length) return;
+    const base = Date.now();
+    const firedList = [];
+    due.forEach((entry, index) => {
+      const target = latest.find((item) => item && item.id === entry.reminder.id);
+      if (!target) return;
+      target.lastNotifiedKey = entry.key;
+      firedList.push({
+        id: String(target.id || ''),
+        title: String(target.title || ''),
+        dateKey: entry.key.slice(0, 10),
+        time: String(target.time || ''),
+        occurrenceKey: entry.key,
+        firedAt: base + index,
+      });
+    });
+    if (!firedList.length) return;
+    await chrome.storage.local.set({
+      [REMINDER_STORAGE_KEY]: latest,
+      [REMINDER_FIRED_KEY]: firedList[firedList.length - 1],
+    });
+    firedList.forEach((fired) => showReminderNotification(fired));
+  } catch (_) {
+    /* 忽略扫描异常 */
+  } finally {
+    reminderScanRunning = false;
+  }
+}
+
+async function ensureReminderAlarm() {
+  try {
+    const existing = await chrome.alarms.get(REMINDER_ALARM_NAME);
+    if (existing && existing.periodInMinutes === 1) return;
+    await chrome.alarms.clear(REMINDER_ALARM_NAME);
+    await chrome.alarms.create(REMINDER_ALARM_NAME, { delayInMinutes: 1, periodInMinutes: 1 });
+  } catch (_) {
+    /* 忽略创建失败 */
+  }
 }
 
 async function recordFailure(error) {
@@ -852,6 +1026,12 @@ async function handleMessage(message) {
       return readState();
     }
 
+    case 'REMINDER_FIRED': {
+      const fired = message.fired && typeof message.fired === 'object' ? message.fired : null;
+      if (fired) showReminderNotification(fired);
+      return { ok: true };
+    }
+
     case 'DELETE_BACKUP': {
       return enqueue(async () => {
         const store = await chrome.storage.local.get([STORE.BACKUPS, STORE.META]);
@@ -920,7 +1100,7 @@ async function handleMessage(message) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || typeof message !== 'object' || typeof message.type !== 'string') return false;
-  const known = ['GET_STATE', 'SAVE_NOW', 'SET_INTERVAL', 'SET_STARTUP_OPEN', 'DELETE_BACKUP', 'EXPORT_BACKUP', 'RESTORE_BACKUP', 'IMPORT_BACKUP'];
+  const known = ['GET_STATE', 'SAVE_NOW', 'SET_INTERVAL', 'SET_STARTUP_OPEN', 'DELETE_BACKUP', 'EXPORT_BACKUP', 'RESTORE_BACKUP', 'IMPORT_BACKUP', 'REMINDER_FIRED'];
   if (!known.includes(message.type)) return false;
   handleMessage(message)
     .then((result) => sendResponse(result))
@@ -933,6 +1113,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === REMINDER_ALARM_NAME) {
+    scanDueReminders().catch(() => {});
+    return;
+  }
   if (alarm.name !== ALARM_NAME) return;
   enqueue(() => runSave('auto')).catch(() => {});
 });
@@ -971,6 +1155,7 @@ chrome.runtime.onInstalled.addListener((details) => {
       await runSave('auto');
     }
     await ensureAlarm(false);
+    await ensureReminderAlarm();
   }).catch(() => {});
 });
 
@@ -1005,6 +1190,7 @@ async function openHomeTabOnStartup() {
 }
 
 chrome.runtime.onStartup.addListener(() => {
+  ensureReminderAlarm().catch(() => {});
   enqueue(async () => {
     await ensureAlarm(false);
     const store = await chrome.storage.local.get([STORE.BACKUPS, STORE.DIRTY]);
@@ -1021,3 +1207,22 @@ if (chrome.action && chrome.action.onClicked) {
     chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
   });
 }
+
+// 点击日历提醒的系统通知：打开新标签页并直接进入全屏日历
+if (chrome.notifications && chrome.notifications.onClicked) {
+  chrome.notifications.onClicked.addListener((notificationId) => {
+    if (!notificationId || !notificationId.startsWith('inewtab-reminder-')) return;
+    chrome.notifications.clear(notificationId, () => {
+      void chrome.runtime.lastError;
+    });
+    try {
+      const pending = chrome.tabs.create({ url: `${NEWTAB_URL}?open=calendar`, active: true });
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch (_) {
+      /* 忽略打开失败 */
+    }
+  });
+}
+
+// Service Worker 唤醒时确保提醒定时器存在
+ensureReminderAlarm().catch(() => {});

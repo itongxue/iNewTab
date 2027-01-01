@@ -32,10 +32,16 @@ const DEFAULT_CATEGORY_META = {
   jobs: { code: 9, createdAt: '2026-04-17' },
   media: { code: 8, createdAt: '2025-12-25' },
 };
-const FEEDBACK_EMAIL = 'jianphp@163.com';
-const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/itongxue/iNewTab/main/manifest.json';
 const UPDATE_REPO_URL = 'https://github.com/itongxue/iNewTab';
-const PAGE_VERSION_FALLBACK = '1.9.81';
+const GITHUB_RELEASES_LATEST_URL = `${UPDATE_REPO_URL}/releases/latest`;
+const GITHUB_UPDATE_TIMEOUT_MS = 5000;
+const GITHUB_RELEASES_TIMEOUT_MS = 4000;
+const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/itongxue/iNewTab/releases?per_page=20';
+const GITHUB_ARCHIVE_URL = `${UPDATE_REPO_URL}/archive/refs/heads/main.zip`;
+const LANZOU_FOLDER_URL = 'https://jjian.lanzouq.com/b0kpntfve';
+const LANZOU_FOLDER_PWD = '94ws';
+const LANZOU_REQUEST_TIMEOUT_MS = 12000;
+const PAGE_VERSION_FALLBACK = '1.10.20';
 const LAYOUT_MODES = {
   auto: '自适应',
   5: '每行5个',
@@ -81,12 +87,14 @@ const BING_WALLPAPER_ID = 'bing';
 const BING_WALLPAPER_FALLBACK_FILE = 'assets/wallpapers/galaxy.jpg';
 const BING_WALLPAPER_CACHE_KEY = 'inewtab.bingWallpaper.v1';
 const BING_GALLERY_CACHE_KEY = 'inewtab.bingGallery.v1';
-const BING_GALLERY_SIZE = 15; // 最近 15 天壁纸
+const BING_GALLERY_SIZE = 16; // 最近 16 天壁纸（每行 4 张，共 4 行）
 const BING_GALLERY_FIRST_PAGE = 8; // 必应 HPImageArchive 单次最多返回 8 张
-const BING_GALLERY_OVERLAP_PAGE = 7; // 第二页从 idx=7 起（与第一页最后一张重叠 1 张，两页合并共 15 天）
+const BING_GALLERY_SECOND_PAGE_IDX = 8; // 第二页从 idx=8 起（与第一页刚好衔接为 16 天，无重叠）
 const BING_GALLERY_MKT = 'zh-CN';
-// 必应官方 HPImageArchive 接口主机（多端点回退）
-const BING_HPIMAGE_HOSTS = ['https://www.bing.com', 'https://cn.bing.com', 'https://global.bing.com'];
+// 必应官方 HPImageArchive 接口与图片主机（并行竞速，优先国内 cn.bing.com）
+const BING_HPIMAGE_HOSTS = ['https://cn.bing.com', 'https://global.bing.com', 'https://www.bing.com'];
+const BING_HOST_CACHE_KEY = 'inewtab.bingHost.v1';
+const BING_GALLERY_SUPPLEMENT_URL = 'https://api.bimg.cc/all?page=1&order=desc&limit=20&mkt=zh-CN';
 const WALLPAPERS = [
   { id: 'lake', name: '山湖碧水', file: 'assets/wallpapers/lake.jpg' },
   { id: 'highlands', name: '云岭日落', file: 'assets/wallpapers/highlands.jpg' },
@@ -106,9 +114,19 @@ const NAV_ANIM_MAX = 3;
 const NAV_ANIM_DEFAULT = 0.5;
 const SEARCH_OFFSET_MIN = -80; // 首页搜索框垂直偏移范围（px，负值上移、正值下移）
 const SEARCH_OFFSET_MAX = 300;
+const SEARCH_AUTO_COLLAPSE_DEFAULT_SECONDS = 10; // 搜索框为空且页面闲置默认 10 秒后自动折叠
+const SEARCH_AUTO_COLLAPSE_MIN_SECONDS = 3; // 最低可设 3 秒
+const SEARCH_AUTO_COLLAPSE_MAX_SECONDS = 86400;
+const SEARCH_BUTTON_HIDE_DEFAULT_SECONDS = 10; // 搜索框折叠且无内容默认 10 秒后自动隐藏搜索按钮
+const SEARCH_BUTTON_HIDE_OPTIONS = [1, 5, 10, 30, 60]; // 可选自动隐藏时间（秒）；关闭由 ui.searchButtonHide 表示
+const SEARCH_REVEAL_EXPAND_MS = 160; // 隐藏后按键恢复：先显示搜索按钮，再延迟展开搜索框
+const SEARCH_SWALLOW_MS = 1000; // 隐藏搜索按钮前播放的 1 秒关闭特效时长（黑洞 / 飞升）
+const SEARCH_HIDE_EFFECT_VALUES = ['off', 'blackhole', 'ascend']; // 搜索按钮关闭特效：关闭 / 黑洞 / 飞升
+const SEARCH_HIDE_EFFECT_DEFAULT = 'blackhole';
 
 const DEFAULT_UI = {
-  wallpaperId: 'lake',
+  // 默认背景图片：每日壁纸（跟随必应当日壁纸，可在图库中固定某一天）
+  wallpaperId: BING_WALLPAPER_ID,
   customWallpaper: null,
   compressWallpaper: false, // 是否压缩上传的本地背景图片；默认关闭（按原图保存）
   searchOffset: 0, // 首页搜索框垂直偏移（px），编辑模式下上下拖动调整
@@ -117,7 +135,7 @@ const DEFAULT_UI = {
   focusBlur: FOCUS_BLUR_DEFAULT,
   layout: 'auto',
   navAnimSec: NAV_ANIM_DEFAULT,
-  bingPick: null, // 用户从「每日壁纸」15 天图库中选择的壁纸；null 表示跟随当日最新壁纸
+  bingPick: null, // 用户从「每日壁纸」16 天图库中选择的壁纸；null 表示跟随当日最新壁纸
   showClock: true,
   showDate: true,
   engine: 'bing',
@@ -125,6 +143,13 @@ const DEFAULT_UI = {
   removedEngines: [], // 用户删除的内置搜索引擎 id
   engineOverrides: {}, // 内置搜索引擎的修改覆盖 { [id]: { name, icon, searchUrl } }
   engineOrder: [], // 搜索引擎展示 / 首页切换顺序（id 列表，空数组表示默认顺序）
+  searchOpenMode: 'newtab', // 搜索框内容打开方式：'newtab' 新标签页（默认）/ 'current' 当前页面
+  searchAutoCollapse: false, // 搜索框为空且页面闲置达到设定秒数时是否自动折叠
+  searchAutoCollapseSeconds: SEARCH_AUTO_COLLAPSE_DEFAULT_SECONDS, // 自动折叠闲置时间（秒，最低 3 秒）
+  searchButtonHide: true, // 搜索框折叠且长时间无内容时是否自动隐藏搜索按钮（默认开启；关闭即选择「关闭」）
+  searchButtonHideSeconds: SEARCH_BUTTON_HIDE_DEFAULT_SECONDS, // 折叠后自动隐藏搜索按钮的秒数（默认 10 秒；可选 1 / 5 / 10 / 30 / 60）
+  searchHideEffect: SEARCH_HIDE_EFFECT_DEFAULT, // 搜索按钮关闭特效：off 关闭 / blackhole 黑洞（默认）/ ascend 飞升
+  searchButtonIcon: '', // 首页搜索按钮自定义 SVG 图标代码；空字符串表示使用默认搜索图标
   customLogo: null,
   // 网站文字颜色（上：iNewTab；下：小艾导航）、Logo 背景色与透明度（100% 为完全透明）
   brandTitleColor: '#ffffff',
@@ -177,6 +202,10 @@ const INTERVAL_LABELS = {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// 首页搜索按钮默认图标（放大镜；用户未自定义时使用，颜色跟随按钮文字 currentColor）
+const DEFAULT_SEARCH_SUBMIT_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="currentColor" d="M263.552 263.552a317.056 317.056 0 0 1 478.165333 414.08l98.346667 98.389333a45.312 45.312 0 0 1-64.042667 64.042667l-98.389333-98.346667A317.141333 317.141333 0 0 1 263.552 263.552z m64.042667 64.042667a226.474667 226.474667 0 1 0 320.298666 320.298666 226.474667 226.474667 0 0 0-320.298666-320.298666z"/><path fill="currentColor" d="M359.637333 359.637333A45.312 45.312 0 0 1 423.68 423.68c-35.413333 35.413333-35.413333 92.757333 0 128.128a45.312 45.312 0 0 1-64.042667 64.042667 181.205333 181.205333 0 0 1 0-256.213334z"/></svg>';
+
 /* -------------------------------- 运行时状态 ------------------------------- */
 
 let ui = { ...DEFAULT_UI, security: { ...DEFAULT_SECURITY } };
@@ -192,6 +221,7 @@ function navAnimMs() {
 let appliedLayoutKey = '';
 let shownWallpaperLayer = '';
 let wallpapersExpanded = false;
+let bingActiveHost = BING_HPIMAGE_HOSTS[0]; // 当前可用的必应主机（接口与图片共用）
 let bingWallpaperState = null; // { date, url, title, copyright }
 let bingGalleryCache = null; // { date: 'YYYYMMDD', items: [...] }
 let bingGalleryFetchPromise = null;
@@ -199,16 +229,19 @@ let bingGalleryLoading = false;
 let bingGalleryError = '';
 let bingGalleryRequestSeq = 0;
 let bingGalleryReturnFocus = null;
-let bingGallerySelectMode = false;
-let bingGallerySelected = new Set();
-let bingGalleryDownloading = false;
-let bingGalleryDownloadProgress = '';
-let bingGalleryContextItem = null;
 let customWallReturnFocus = null;
 let clockTimer = null;
 let persistUiTimer = null;
 let toastTimer = null;
 let searchFocusActive = false;
+let searchCollapsed = false; // 搜索框是否已折叠为仅显示搜索图标
+let searchCollapsedAt = 0; // 搜索框最近一次折叠的时间戳（用于计算折叠后多久隐藏搜索按钮）
+let searchButtonHidden = false; // 搜索按钮是否已在折叠后被自动隐藏（按任意键恢复）
+let searchRevealExpandTimer = 0; // 恢复时「先显示按钮、再展开搜索框」的延迟计时
+let searchSwallowTimer = 0; // 黑洞旋转回收特效计时（1 秒后真正隐藏搜索按钮）
+let searchIconCommitTimer = 0;
+let lastSearchActivityAt = Date.now(); // 最近一次页面交互时间（用于 30 秒闲置自动折叠）
+let searchAutoCollapseTimer = 0;
 let lockView = 'login';
 
 // 导航自定义数据（删除内置站点、修改或新增站点）与运行态
@@ -303,6 +336,8 @@ const els = {
   faviconLink: $('faviconLink'),
   clockView: $('clockView'),
   clockViewInner: $('clockViewInner'),
+  clockBackBtn: $('clockBackBtn'),
+  calendarBackBtn: $('calendarBackBtn'),
   clockSettingsBtn: $('clockSettingsBtn'),
   calendarSettingsBtn: $('calendarSettingsBtn'),
   clockStage: $('clockStage'),
@@ -374,6 +409,41 @@ const els = {
   countdownEditCancel: $('countdownEditCancel'),
   countdownCancel: $('countdownCancel'),
   countdownConfirm: $('countdownConfirm'),
+  reminderModal: $('reminderModal'),
+  reminderModalTitle: $('reminderModalTitle'),
+  reminderForm: $('reminderForm'),
+  reminderTitleLabel: $('reminderTitleLabel'),
+  reminderTitleInput: $('reminderTitleInput'),
+  reminderDateLabel: $('reminderDateLabel'),
+  reminderDateInput: $('reminderDateInput'),
+  reminderTimeLabel: $('reminderTimeLabel'),
+  reminderTimeInput: $('reminderTimeInput'),
+  reminderAlarmLabel: $('reminderAlarmLabel'),
+  reminderAlarmToggle: $('reminderAlarmToggle'),
+  reminderRepeatLabel: $('reminderRepeatLabel'),
+  reminderRepeatSelect: $('reminderRepeatSelect'),
+  reminderCustomRow: $('reminderCustomRow'),
+  reminderCustomLabel: $('reminderCustomLabel'),
+  reminderCustomEveryPrefix: $('reminderCustomEveryPrefix'),
+  reminderCustomEvery: $('reminderCustomEvery'),
+  reminderCustomEverySuffix: $('reminderCustomEverySuffix'),
+  reminderCustomUnit: $('reminderCustomUnit'),
+  reminderPreview: $('reminderPreview'),
+  reminderListWrap: $('reminderListWrap'),
+  reminderListTitle: $('reminderListTitle'),
+  reminderList: $('reminderList'),
+  reminderEditCancel: $('reminderEditCancel'),
+  reminderDelete: $('reminderDelete'),
+  reminderCancel: $('reminderCancel'),
+  reminderSave: $('reminderSave'),
+  reminderAlert: $('reminderAlert'),
+  reminderAlertKicker: $('reminderAlertKicker'),
+  reminderAlertTitle: $('reminderAlertTitle'),
+  reminderAlertTime: $('reminderAlertTime'),
+  reminderAlertDismiss: $('reminderAlertDismiss'),
+  timerAlert: $('timerAlert'),
+  timerAlertDismiss: $('timerAlertDismiss'),
+  timerAlertSoundEnd: $('timerAlertSoundEnd'),
   calendarJumpBtn: $('calendarJumpBtn'),
   calendarJumpModal: $('calendarJumpModal'),
   calendarJumpTitle: $('calendarJumpTitle'),
@@ -412,6 +482,7 @@ const els = {
   searchForm: $('searchForm'),
   searchInput: $('searchInput'),
   searchClear: $('searchClear'),
+  searchSubmit: $('searchSubmit'),
   engineBtn: $('engineBtn'),
   engineGlyph: $('engineGlyph'),
   engineMenu: $('engineMenu'),
@@ -459,7 +530,7 @@ const els = {
   // 外观面板
   wallpaperGrid: $('wallpaperGrid'),
   wallpaperToggleBtn: $('wallpaperToggleBtn'),
-  customWallRow: $('customWallRow'),
+  customWallCurrent: $('customWallCurrent'),
   customWallLabel: $('customWallLabel'),
   customWallStatus: $('customWallStatus'),
   uploadWallBtn: $('uploadWallBtn'),
@@ -468,21 +539,12 @@ const els = {
   customWallBackdrop: $('customWallBackdrop'),
   customWallModal: $('customWallModal'),
   customWallClose: $('customWallClose'),
-  customWallCancelBtn: $('customWallCancelBtn'),
   compressWallpaperToggle: $('compressWallpaperToggle'),
   customWallHint: $('customWallHint'),
   bingGalleryBackdrop: $('bingGalleryBackdrop'),
   bingGalleryModal: $('bingGalleryModal'),
   bingGalleryClose: $('bingGalleryClose'),
   bingGalleryRefreshBtn: $('bingGalleryRefreshBtn'),
-  bingGallerySelectBtn: $('bingGallerySelectBtn'),
-  bingGallerySelectBar: $('bingGallerySelectBar'),
-  bingGallerySelectCount: $('bingGallerySelectCount'),
-  bingGallerySelectAllBtn: $('bingGallerySelectAllBtn'),
-  bingGalleryDownloadBtn: $('bingGalleryDownloadBtn'),
-  bingGalleryContextMenu: $('bingGalleryContextMenu'),
-  bingGalleryContextTitle: $('bingGalleryContextTitle'),
-  bingGalleryContextDownload: $('bingGalleryContextDownload'),
   bingGalleryStatus: $('bingGalleryStatus'),
   bingGalleryGrid: $('bingGalleryGrid'),
   bingGalleryPinned: $('bingGalleryPinned'),
@@ -509,6 +571,7 @@ const els = {
   homeClockStyleSelect: $('homeClockStyleSelect'),
   homeClockEffectSelect: $('homeClockEffectSelect'),
   homeClockDefaultViewSelect: $('homeClockDefaultViewSelect'),
+  timerSoundSelect: $('timerSoundSelect'),
   timerKeyStartBtn: $('timerKeyStartBtn'),
   timerKeyLapBtn: $('timerKeyLapBtn'),
   timerKeyEndBtn: $('timerKeyEndBtn'),
@@ -564,6 +627,14 @@ const els = {
   quotePreviewOpenMark: $('quotePreviewOpenMark'),
   quotePreviewCloseMark: $('quotePreviewCloseMark'),
   engineManageList: $('engineManageList'),
+  searchOpenModeSelect: $('searchOpenModeSelect'),
+  searchAutoCollapseToggle: $('searchAutoCollapseToggle'),
+  searchAutoCollapseTimeBox: $('searchAutoCollapseTimeBox'),
+  searchAutoCollapseSecondsInput: $('searchAutoCollapseSecondsInput'),
+  searchButtonHideSelect: $('searchButtonHideSelect'),
+  searchHideEffectSelect: $('searchHideEffectSelect'),
+  searchButtonIconInput: $('searchButtonIconInput'),
+  searchButtonIconHint: $('searchButtonIconHint'),
   engineAddBtn: $('engineAddBtn'),
   engineEditBackdrop: $('engineEditBackdrop'),
   engineEditModal: $('engineEditModal'),
@@ -743,8 +814,8 @@ const els = {
   updateCheckLabel: $('updateCheckLabel'),
   viewHelpBtn: $('viewHelpBtn'),
   linkBilibili: $('linkBilibili'),
+  linkGithub: $('linkGithub'),
   linkMit: $('linkMit'),
-  linkFeedback: $('linkFeedback'),
   updateCopyright: $('updateCopyright'),
   helpModal: $('helpModal'),
   helpBackdrop: $('helpBackdrop'),
@@ -1310,6 +1381,18 @@ function normalizeUi(raw) {
     if (!engineOrder.includes(item.id)) engineOrder.push(item.id);
   });
   next.engineOrder = engineOrder;
+  next.searchOpenMode = source.searchOpenMode === 'current' ? 'current' : 'newtab';
+  next.searchAutoCollapse = source.searchAutoCollapse === true;
+  const rawAutoSeconds = Number(source.searchAutoCollapseSeconds);
+  next.searchAutoCollapseSeconds = Number.isFinite(rawAutoSeconds)
+    ? clamp(Math.round(rawAutoSeconds), SEARCH_AUTO_COLLAPSE_MIN_SECONDS, SEARCH_AUTO_COLLAPSE_MAX_SECONDS)
+    : SEARCH_AUTO_COLLAPSE_DEFAULT_SECONDS;
+  // 默认开启（折叠 10 秒后隐藏）；旧版本显式保存的关闭状态（false）继续保留为关闭
+  next.searchButtonHide = source.searchButtonHide !== false;
+  next.searchButtonHideSeconds = normalizeSearchButtonHideSeconds(source.searchButtonHideSeconds);
+  next.searchHideEffect = normalizeSearchHideEffect(source.searchHideEffect);
+  const searchIconParsed = parseSearchButtonIcon(source.searchButtonIcon);
+  next.searchButtonIcon = searchIconParsed.ok ? searchIconParsed.svg : '';
   const availableEngines = engineListFrom(next.customEngines, next.removedEngines, next.engineOverrides, next.engineOrder);
   const wantedEngine = availableEngines.find((item) => item.id === source.engine);
   next.engine = wantedEngine
@@ -1738,6 +1821,42 @@ function persistUiSoon() {
 
 /* ---------- 每日必应壁纸：必应官方 HPImageArchive 接口 + 本地缓存 + 多端点回退 ---------- */
 
+/** 读取上次成功连接的必应主机（接口与图片共用）。 */
+function loadBingActiveHost() {
+  try {
+    const stored = window.localStorage.getItem(BING_HOST_CACHE_KEY);
+    if (stored && BING_HPIMAGE_HOSTS.includes(stored)) bingActiveHost = stored;
+  } catch (_) {
+    /* 本地缓存不可用时使用默认主机 */
+  }
+}
+
+/** 记录当前可用的必应主机，后续接口请求与图片地址都优先使用它。 */
+function setBingActiveHost(host) {
+  if (!BING_HPIMAGE_HOSTS.includes(host)) return;
+  bingActiveHost = host;
+  try {
+    window.localStorage.setItem(BING_HOST_CACHE_KEY, host);
+  } catch (_) {
+    /* 忽略存储失败 */
+  }
+}
+
+/** 把必应系 URL 的主机替换为指定可用主机（路径与参数保持不变；非必应地址原样返回）。 */
+function bingHostUrl(rawUrl, host = bingActiveHost) {
+  const text = String(rawUrl || '').trim();
+  if (!text) return '';
+  try {
+    const url = new URL(text);
+    if (/^(?:www\.|cn\.|global\.)?bing\.com$/i.test(url.hostname)) {
+      return `${host}${url.pathname}${url.search}${url.hash}`;
+    }
+  } catch (_) {
+    /* 非法 URL 原样返回 */
+  }
+  return text;
+}
+
 function localDateStamp(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -1752,7 +1871,7 @@ function loadBingWallpaperCache() {
     if (parsed && typeof parsed.url === 'string' && /^https?:\/\//i.test(parsed.url)) {
       bingWallpaperState = {
         date: typeof parsed.date === 'string' ? parsed.date : '',
-        url: parsed.url,
+        url: bingUhdUrl(parsed.url),
         title: typeof parsed.title === 'string' ? parsed.title : '',
         copyright: typeof parsed.copyright === 'string' ? parsed.copyright : '',
       };
@@ -1782,9 +1901,9 @@ function normalizeBingPick(raw) {
   };
 }
 
-/** 从必应每日壁纸地址中提取不带尺寸后缀的 urlbase（如 https://www.bing.com/th?id=OHR.xxx）。 */
-function bingUrlbaseFromUrl(rawUrl) {
-  const url = String(rawUrl || '').trim();
+/** 从必应每日壁纸地址中提取不带尺寸后缀的 urlbase（如 https://cn.bing.com/th?id=OHR.xxx）。 */
+function bingUrlbaseFromUrl(rawUrl, host = bingActiveHost) {
+  const url = bingHostUrl(rawUrl, host);
   if (!url) return '';
   const match = url.match(
     /^(https?:\/\/(?:www\.|cn\.|global\.)?bing\.com\/th\?id=[A-Za-z0-9._-]+?)_(?:640x360|1920x1080|UHD)\.jpg(?:[?&#].*)?$/i,
@@ -1793,20 +1912,20 @@ function bingUrlbaseFromUrl(rawUrl) {
 }
 
 /** 必应图库统一使用 UHD 高清原图地址（不做本地压缩；非必应地址原样返回）。 */
-function bingUhdUrl(rawUrl) {
-  const url = String(rawUrl || '').trim();
+function bingUhdUrl(rawUrl, host = bingActiveHost) {
+  const url = bingHostUrl(rawUrl, host);
   if (!url) return '';
-  const base = bingUrlbaseFromUrl(url);
+  const base = bingUrlbaseFromUrl(url, host);
   if (base) return `${base}_UHD.jpg`;
   return /^https?:\/\//i.test(url) ? url.replace(/^http:\/\//i, 'https://') : url;
 }
 
 /** 必应图库缩略图地址（仅用于弹窗预览卡片，点击应用时使用 item.url 的 UHD 原图）。 */
-function bingGalleryThumbUrl(rawUrl) {
-  const url = String(rawUrl || '').trim();
-  const base = bingUrlbaseFromUrl(url);
+function bingGalleryThumbUrl(rawUrl, host = bingActiveHost) {
+  const url = bingHostUrl(rawUrl, host);
+  const base = bingUrlbaseFromUrl(url, host);
   if (base) return `${base}_640x360.jpg`;
-  return bingUhdUrl(url);
+  return bingUhdUrl(url, host);
 }
 
 function bingDateLabel(dateKey) {
@@ -1815,33 +1934,34 @@ function bingDateLabel(dateKey) {
   return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
 }
 
-/** 把必应返回的相对路径 / 协议相对路径统一成 HTTPS 绝对地址。 */
-function bingAbsoluteHostPath(raw) {
-  const text = String(raw || '').trim();
+/** 把必应返回的相对路径 / 协议相对路径统一成当前可用主机的 HTTPS 绝对地址。 */
+function bingAbsoluteHostPath(raw, host = bingActiveHost) {
+  let text = String(raw || '').trim();
   if (!text) return '';
-  if (/^https?:\/\//i.test(text)) return text.replace(/^http:\/\//i, 'https://');
-  if (text.startsWith('//')) return `https:${text}`;
-  if (text.startsWith('/')) return `https://www.bing.com${text}`;
-  return '';
+  if (text.startsWith('//')) text = `https:${text}`;
+  else if (text.startsWith('/')) return `${host}${text}`;
+  if (/^http:\/\//i.test(text)) text = text.replace(/^http:\/\//i, 'https://');
+  if (!/^https?:\/\//i.test(text)) return '';
+  return bingHostUrl(text, host);
 }
 
 /** 解析必应 HPImageArchive 返回数据为图库条目（按日期从新到旧排序）。 */
-function parseBingGalleryPayload(payload) {
+function parseBingGalleryPayload(payload, host = bingActiveHost) {
   const images = payload && Array.isArray(payload.images) ? payload.images : [];
   const seen = new Set();
   const items = [];
   images.forEach((image) => {
     if (!image || typeof image !== 'object') return;
-    let urlbase = typeof image.urlbase === 'string' ? bingAbsoluteHostPath(image.urlbase) : '';
-    const rawUrl = bingAbsoluteHostPath(image.url);
-    if (!urlbase && rawUrl) urlbase = bingUrlbaseFromUrl(rawUrl);
+    let urlbase = typeof image.urlbase === 'string' ? bingAbsoluteHostPath(image.urlbase, host) : '';
+    const rawUrl = bingAbsoluteHostPath(image.url, host);
+    if (!urlbase && rawUrl) urlbase = bingUrlbaseFromUrl(rawUrl, host);
     let url = '';
     if (urlbase) url = `${urlbase}_UHD.jpg`;
-    else if (rawUrl) url = bingUhdUrl(rawUrl);
+    else if (rawUrl) url = bingUhdUrl(rawUrl, host);
     if (!url) return;
     const dateKeyRaw = String(image.enddate || image.startdate || '').trim();
     const dateKey = /^\d{8}$/.test(dateKeyRaw) ? dateKeyRaw : '';
-    const thumbUrl = urlbase ? `${urlbase}_640x360.jpg` : bingGalleryThumbUrl(url);
+    const thumbUrl = urlbase ? `${urlbase}_640x360.jpg` : bingGalleryThumbUrl(url, host);
     if (seen.has(url)) return;
     seen.add(url);
     items.push({
@@ -1893,7 +2013,7 @@ function loadBingGalleryCache() {
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.date !== 'string') return;
     const items = normalizeBingGalleryItems(parsed.items);
-    // 被用户选中、已超出 15 天窗口但保留的历史壁纸（带 pinned 标记，换掉后自动清理）
+    // 被用户选中、已超出 16 天窗口但保留的历史壁纸（带 pinned 标记，换掉后自动清理）
     const pinned = normalizeBingGalleryItems(parsed.pinned).map((item) => ({ ...item, pinned: true }));
     if (items.length || pinned.length) bingGalleryCache = { date: parsed.date, items, pinned };
   } catch (_) {
@@ -1929,7 +2049,7 @@ function bingGalleryCacheIsFresh() {
     bingGalleryCache &&
     bingGalleryCache.date === localDateStamp() &&
     Array.isArray(bingGalleryCache.items) &&
-    bingGalleryCache.items.length,
+    bingGalleryCache.items.length >= BING_GALLERY_SIZE,
   );
 }
 
@@ -1955,30 +2075,112 @@ function bingSelectedWallpaperTitle() {
   return bingWallpaperTitle();
 }
 
-/** 抓取必应 HPImageArchive 指定区间的一页图库（多端点回退）。 */
+/** 抓取必应 HPImageArchive 指定区间的一页图库：优先当前可用主机，350ms 内无结果则其余主机并行竞速。 */
 async function fetchBingGalleryPage(idx, count) {
-  for (const host of BING_HPIMAGE_HOSTS) {
-    let timer = 0;
-    try {
+  const hosts = [bingActiveHost, ...BING_HPIMAGE_HOSTS.filter((host) => host !== bingActiveHost)];
+  return new Promise((resolve) => {
+    const controllers = [];
+    let remaining = hosts.length;
+    let settled = false;
+    let fallbackStarted = false;
+    let hedgeTimer = 0;
+    const finish = (items, host) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(hedgeTimer);
+      if (host) setBingActiveHost(host);
+      controllers.forEach((controller) => {
+        try {
+          controller.abort();
+        } catch (_) {
+          /* 忽略已结束请求 */
+        }
+      });
+      resolve(items);
+    };
+    const launch = (host) => {
       const controller = new AbortController();
-      timer = window.setTimeout(() => controller.abort(), 8000);
+      controllers.push(controller);
+      const timer = window.setTimeout(() => controller.abort(), 8000);
       const endpoint = `${host}/HPImageArchive.aspx?format=js&idx=${idx}&n=${count}&mkt=${BING_GALLERY_MKT}`;
-      const response = await fetch(endpoint, {
+      fetch(endpoint, {
         cache: 'no-store',
         credentials: 'omit',
         signal: controller.signal,
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        })
+        .then((payload) => {
+          const items = parseBingGalleryPayload(payload, host);
+          if (!items.length) throw new Error('empty payload');
+          window.clearTimeout(timer);
+          finish(items, host);
+        })
+        .catch(() => {
+          window.clearTimeout(timer);
+          remaining -= 1;
+          if (host === hosts[0]) startFallbacks();
+          if (remaining === 0) finish([], '');
+        });
+    };
+    const startFallbacks = () => {
+      if (fallbackStarted || settled) return;
+      fallbackStarted = true;
+      window.clearTimeout(hedgeTimer);
+      hosts.slice(1).forEach(launch);
+    };
+    launch(hosts[0]);
+    hedgeTimer = window.setTimeout(startFallbacks, 350);
+  });
+}
+
+/**
+ * 必应官方 HPImageArchive 最多只能取到最近 15 天（idx 最大 7、n 最大 8），
+ * 不足 16 天时用历史归档接口补齐更早的日期；失败时返回空数组，不影响官方数据展示。
+ */
+async function fetchBingGallerySupplement(existingItems) {
+  const seenDates = new Set(
+    (existingItems || []).map((item) => item && item.dateKey).filter((key) => /^\d{8}$/.test(String(key || ''))),
+  );
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(BING_GALLERY_SUPPLEMENT_URL, {
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    const list = payload && Array.isArray(payload.data) ? payload.data : [];
+    const items = [];
+    list.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      const datetime = String(entry.datetime || '').trim();
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datetime);
+      if (!match) return;
+      const dateKey = `${match[1]}${match[2]}${match[3]}`;
+      if (seenDates.has(dateKey)) return;
+      const url = bingUhdUrl(entry.url);
+      if (!/^https:\/\//i.test(url)) return;
+      seenDates.add(dateKey);
+      items.push({
+        dateKey,
+        date: datetime,
+        url,
+        thumbUrl: bingGalleryThumbUrl(url),
+        title: stripUpdateHtml(entry.title || ''),
+        copyright: stripUpdateHtml(entry.copyright || ''),
       });
-      if (!response.ok) continue;
-      const payload = await response.json();
-      const items = parseBingGalleryPayload(payload);
-      if (items.length) return items;
-    } catch (_) {
-      /* 尝试下一个端点 */
-    } finally {
-      if (timer) window.clearTimeout(timer);
-    }
+    });
+    return items;
+  } catch (_) {
+    return [];
+  } finally {
+    window.clearTimeout(timer);
   }
-  return [];
 }
 
 /** 把 YYYYMMDD 日期键转成 UTC 毫秒时间戳。 */
@@ -1996,7 +2198,7 @@ function bingDaysBetweenKeys(fromKey, toKey) {
   return Math.round((to - from) / 86400000);
 }
 
-/** 统计图库条目在以最新日期为终点的连续 15 天窗口里覆盖了多少天（用于判断是否需要补抓第二页）。 */
+/** 统计图库条目在以最新日期为终点的连续 16 天窗口里覆盖了多少天（用于判断是否需要补抓第二页）。 */
 function bingGalleryCoverage(items) {
   const keys = (items || [])
     .map((item) => item && item.dateKey)
@@ -2017,11 +2219,11 @@ function bingGalleryCoverage(items) {
 }
 
 /**
- * 获取最近 15 天必应壁纸（增量抓取 + 每天只抓取一次）：
+ * 获取最近 16 天必应壁纸（增量抓取 + 每天只抓取一次）：
  * - 当天已成功抓取过则直接返回缓存，不再请求接口；
  * - 新的一天只抓取缺失的新壁纸（第一页请求条数按“缓存最新日期到今天”的天数计算，不重复抓取本地已有的前 14 天），
- *   只有覆盖不足 15 天（如首次使用 / 多日未打开）时才补抓第二页；
- * - 合并后按日期从新到旧只保留最近 15 天，更早的自动删除；若用户当前正选中其中某张（ui.bingPick），
+ *   只有覆盖不足 16 天（如首次使用 / 多日未打开）时才补抓第二页；
+ * - 合并后按日期从新到旧只保留最近 16 天，更早的自动删除；若用户当前正选中其中某张（ui.bingPick），
  *   则不删除并标记 pinned 暂存在缓存 pinned 列表，等用户换掉该壁纸后立即清理；
  * - 抓取失败不写缓存，下次打开继续抓取；成功后以最新一张作为当日壁纸。
  */
@@ -2030,8 +2232,8 @@ async function fetchBingGalleryToday({ force = false } = {}) {
   if (!force && bingGalleryCacheIsFresh()) return bingGalleryCache.items;
   if (bingGalleryFetchPromise) return bingGalleryFetchPromise;
   bingGalleryFetchPromise = (async () => {
-    const existing = bingGalleryCache && Array.isArray(bingGalleryCache.items) ? bingGalleryCache.items : [];
-    const newestCachedKey = existing.reduce((max, item) => (item.dateKey > max ? item.dateKey : max), '');
+    const cachedItems = bingGalleryCache && Array.isArray(bingGalleryCache.items) ? bingGalleryCache.items : [];
+    const newestCachedKey = cachedItems.reduce((max, item) => (item.dateKey > max ? item.dateKey : max), '');
     // 只请求缺失的新天数：今天已缓存则至少补 1 天，未缓存过则按整页抓取
     let requestCount = BING_GALLERY_FIRST_PAGE;
     if (newestCachedKey) {
@@ -2040,6 +2242,8 @@ async function fetchBingGalleryToday({ force = false } = {}) {
     }
     const first = await fetchBingGalleryPage(0, requestCount);
     if (!first.length) return null;
+    // 竞速成功后可用主机已确定，旧缓存地址统一改写到当前主机，避免与本次结果产生重复条目
+    const existing = normalizeBingGalleryItems(cachedItems);
     const merge = (extra) => {
       const map = new Map();
       existing.forEach((item) => {
@@ -2052,9 +2256,15 @@ async function fetchBingGalleryToday({ force = false } = {}) {
     };
     let merged = merge([]);
     if (bingGalleryCoverage(merged) < BING_GALLERY_SIZE) {
-      const second = await fetchBingGalleryPage(BING_GALLERY_OVERLAP_PAGE, BING_GALLERY_FIRST_PAGE);
+      const second = await fetchBingGalleryPage(BING_GALLERY_SECOND_PAGE_IDX, BING_GALLERY_FIRST_PAGE);
       if (!second.length) return null;
       merged = merge(second);
+    }
+    // 两页请求各自竞速后若切换了主机，统一改写为当前可用主机并按 URL 去重
+    merged = normalizeBingGalleryItems(merged);
+    if (merged.length < BING_GALLERY_SIZE) {
+      const supplement = await fetchBingGallerySupplement(merged);
+      if (supplement.length) merged = normalizeBingGalleryItems(merged.concat(supplement));
     }
     if (merged.length < BING_GALLERY_SIZE) return null;
     const recent = merged.slice(0, BING_GALLERY_SIZE);
@@ -2062,7 +2272,7 @@ async function fetchBingGalleryToday({ force = false } = {}) {
     const recentUrls = new Set(recent.map((item) => item.url));
     const pick = normalizeBingPick(ui.bingPick);
     const pickInUse = Boolean(pick && pick.url && ui.wallpaperId === BING_WALLPAPER_ID);
-    // 保留仍在使用的固定壁纸；超出 15 天窗口但正被选中的壁纸改为 pinned 标记保留
+    // 保留仍在使用的固定壁纸；超出 16 天窗口但正被选中的壁纸改为 pinned 标记保留
     const pinnedMap = new Map();
     const prevPinned = Array.isArray(bingGalleryCache && bingGalleryCache.pinned) ? bingGalleryCache.pinned : [];
     prevPinned.forEach((item) => {
@@ -2281,52 +2491,143 @@ function syncCompressWallpaperToggle() {
   els.compressWallpaperToggle.checked = Boolean(ui.compressWallpaper);
 }
 
+/** 解析搜索按钮自定义图标：仅接受完整 <svg>…</svg> 代码；空字符串表示使用默认图标。 */
+function parseSearchButtonIcon(raw) {
+  if (typeof raw !== 'string') return { ok: false, svg: '' };
+  const value = raw.trim();
+  if (!value) return { ok: true, svg: '' };
+  if (value.length > 120000 || !/<svg[\s>]/i.test(value)) return { ok: false, svg: '' };
+  const match = value.match(/<svg\b[\s\S]*?<\/svg\s*>/i);
+  if (!match) return { ok: false, svg: '' };
+  const svgText = match[0].trim();
+  if (svgText.length > 120000) return { ok: false, svg: '' };
+  try {
+    const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    const root = doc && doc.documentElement;
+    if (!root || String(root.nodeName).toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+      return { ok: false, svg: '' };
+    }
+  } catch (_) {
+    return { ok: false, svg: '' };
+  }
+  return { ok: true, svg: svgText };
+}
+
+function normalizeSearchButtonIcon(raw) {
+  const parsed = parseSearchButtonIcon(raw);
+  return parsed.ok ? parsed.svg : '';
+}
+
+/** 渲染首页搜索按钮图标：有自定义 SVG 用自定义，否则使用内置默认放大镜图标。 */
+function renderSearchSubmitIcon() {
+  if (!els.searchSubmit) return;
+  const custom = normalizeSearchButtonIcon(ui.searchButtonIcon);
+  const svg = createSanitizedSvgNode(custom || DEFAULT_SEARCH_SUBMIT_ICON);
+  els.searchSubmit.replaceChildren();
+  if (!svg) return;
+  svg.setAttribute('class', 'search-submit-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  els.searchSubmit.appendChild(svg);
+}
+
 function renderAppearanceControls() {
   syncBackgroundFocusControls();
   syncCompressWallpaperToggle();
   syncNavAnimControl();
   renderLayoutOptions();
   renderEngineManageList();
+  syncSearchOpenMode();
+  syncSearchAutoCollapseToggle();
+  syncSearchButtonHideToggle();
+  syncSearchHideEffect();
+  syncSearchButtonIconInput();
 }
+
+/** 同步「搜索结果打开方式」下拉框的选中项。 */
+function syncSearchOpenMode() {
+  if (!els.searchOpenModeSelect) return;
+  els.searchOpenModeSelect.value = ui.searchOpenMode === 'current' ? 'current' : 'newtab';
+}
+
+/** 同步「搜索框自动折叠」开关及闲置秒数输入框（关闭时不显示时间设置框）。 */
+function syncSearchAutoCollapseToggle() {
+  if (els.searchAutoCollapseToggle) els.searchAutoCollapseToggle.checked = Boolean(ui.searchAutoCollapse);
+  const seconds = autoCollapseSeconds();
+  if (els.searchAutoCollapseTimeBox) els.searchAutoCollapseTimeBox.hidden = !ui.searchAutoCollapse;
+  if (els.searchAutoCollapseSecondsInput && document.activeElement !== els.searchAutoCollapseSecondsInput) {
+    els.searchAutoCollapseSecondsInput.value = String(seconds);
+  }
+}
+
+/** 当前生效的自动折叠闲置秒数（统一夹取到 3–86400 秒）。 */
+function autoCollapseSeconds() {
+  const raw = Number(ui.searchAutoCollapseSeconds);
+  if (!Number.isFinite(raw)) return SEARCH_AUTO_COLLAPSE_DEFAULT_SECONDS;
+  return clamp(Math.round(raw), SEARCH_AUTO_COLLAPSE_MIN_SECONDS, SEARCH_AUTO_COLLAPSE_MAX_SECONDS);
+}
+
+/** 把任意秒数归一到可选档位（1 / 5 / 10 / 30 / 60），非法值回退为默认 10 秒。 */
+function normalizeSearchButtonHideSeconds(raw) {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return SEARCH_BUTTON_HIDE_DEFAULT_SECONDS;
+  if (SEARCH_BUTTON_HIDE_OPTIONS.includes(Math.round(num))) return Math.round(num);
+  if (num <= 1) return 1;
+  if (num <= 5) return 5;
+  if (num <= 10) return 10;
+  if (num <= 30) return 30;
+  return 60;
+}
+
+/** 同步「搜索按钮隐藏」下拉框：开启时显示对应秒数，关闭时显示「关闭」。 */
+function syncSearchButtonHideToggle() {
+  if (els.searchButtonHideSelect) {
+    els.searchButtonHideSelect.value = ui.searchButtonHide ? String(searchButtonHideSeconds()) : 'off';
+  }
+  // 关闭该功能时，若搜索按钮正被隐藏则立即恢复显示
+  if (!ui.searchButtonHide && typeof setSearchButtonHidden === 'function') setSearchButtonHidden(false);
+}
+
+/** 当前生效的搜索按钮自动隐藏时间（秒，取可选档位，默认 10 秒）。 */
+function searchButtonHideSeconds() {
+  return normalizeSearchButtonHideSeconds(ui.searchButtonHideSeconds);
+}
+
+/** 归一搜索按钮关闭特效：仅接受 off / blackhole / ascend，其余回退默认黑洞。 */
+function normalizeSearchHideEffect(raw) {
+  return SEARCH_HIDE_EFFECT_VALUES.includes(raw) ? raw : SEARCH_HIDE_EFFECT_DEFAULT;
+}
+
+/** 同步「搜索按钮关闭特效」下拉框。 */
+function syncSearchHideEffect() {
+  if (!els.searchHideEffectSelect) return;
+  els.searchHideEffectSelect.value = normalizeSearchHideEffect(ui.searchHideEffect);
+}
+
+/** 同步「搜索按钮图标」输入框内容（默认图标不写入输入框，留空即默认）。 */
+function syncSearchButtonIconInput() {
+  if (!els.searchButtonIconInput) return;
+  const value = normalizeSearchButtonIcon(ui.searchButtonIcon);
+  if (document.activeElement !== els.searchButtonIconInput) els.searchButtonIconInput.value = value;
+  els.searchButtonIconInput.classList.remove('is-invalid');
+  els.searchButtonIconInput.removeAttribute('aria-invalid');
+  if (els.searchButtonIconHint) {
+    els.searchButtonIconHint.hidden = true;
+    els.searchButtonIconHint.textContent = '';
+  }
+}
+
+/** 搜索结果打开方式已改为下拉框同步。 */
 
 function renderLayoutOptions() {
   const mode = Object.prototype.hasOwnProperty.call(LAYOUT_MODES, ui.layout) ? ui.layout : 'auto';
   if (els.layoutSelect) els.layoutSelect.value = String(mode);
 }
 
-/* ---------- 每日必应壁纸图库弹窗（最近 15 天，每行 5 张） ---------- */
+/* ---------- 每日必应壁纸图库弹窗（最近 16 天，每行 4 张） ---------- */
 
 function isBingGalleryOpen() {
   return Boolean(els.bingGalleryModal && !els.bingGalleryModal.hidden);
-}
-
-/** 当前弹窗可用的全部壁纸条目（最近 15 天 + 已固定的历史壁纸）。 */
-function bingGalleryAvailableItems() {
-  if (!bingGalleryCacheIsFresh()) return [];
-  const items = bingGalleryCache.items.slice();
-  const have = new Set(items.map((item) => item.url));
-  const pinned =
-    Array.isArray(bingGalleryCache.pinned)
-      ? bingGalleryCache.pinned.filter((item) => item && item.url && !have.has(item.url))
-      : [];
-  return items.concat(pinned);
-}
-
-function findBingGalleryItemByUrl(url) {
-  if (!url) return null;
-  return bingGalleryAvailableItems().find((item) => item.url === url) || null;
-}
-
-function pruneBingGallerySelected() {
-  if (!bingGallerySelected.size) return;
-  const available = new Set(bingGalleryAvailableItems().map((item) => item.url));
-  Array.from(bingGallerySelected).forEach((url) => {
-    if (!available.has(url)) bingGallerySelected.delete(url);
-  });
-}
-
-function bingGallerySelectedItems() {
-  return bingGalleryAvailableItems().filter((item) => bingGallerySelected.has(item.url));
 }
 
 /** 用图片标题作为下载文件名：移除文件系统非法字符并限制长度。 */
@@ -2340,7 +2641,7 @@ function sanitizeBingGalleryFilename(title) {
   return name;
 }
 
-function bingGalleryFilenameFor(item, mime, usedNames) {
+function bingGalleryFilenameFor(item, mime) {
   const base =
     sanitizeBingGalleryFilename(item && item.title) ||
     `必应壁纸${item && item.date ? `-${item.date}` : ''}`;
@@ -2349,87 +2650,7 @@ function bingGalleryFilenameFor(item, mime, usedNames) {
   if (type.includes('png')) ext = '.png';
   else if (type.includes('webp')) ext = '.webp';
   else if (type.includes('avif')) ext = '.avif';
-  const used = usedNames instanceof Set ? usedNames : new Set();
-  let filename = `${base}${ext}`;
-  let seq = 2;
-  while (used.has(filename.toLowerCase())) {
-    filename = `${base} (${seq})${ext}`;
-    seq += 1;
-  }
-  used.add(filename.toLowerCase());
-  return filename;
-}
-
-/** 同步批量选择模式的按钮、工具条、卡片勾选状态。 */
-function syncBingGallerySelectUi() {
-  const modal = els.bingGalleryModal;
-  if (modal) modal.classList.toggle('is-selecting', bingGallerySelectMode);
-  const items = bingGalleryAvailableItems();
-  const selectedCount = items.reduce(
-    (count, item) => count + (bingGallerySelected.has(item.url) ? 1 : 0),
-    0,
-  );
-  const allSelected = items.length > 0 && selectedCount === items.length;
-  const selectBtn = els.bingGallerySelectBtn;
-  if (selectBtn) {
-    selectBtn.classList.toggle('is-active', bingGallerySelectMode);
-    selectBtn.setAttribute('aria-pressed', String(bingGallerySelectMode));
-    selectBtn.disabled = bingGalleryDownloading;
-    const label = selectBtn.querySelector('span');
-    if (label) label.textContent = bingGallerySelectMode ? '退出选择' : '批量下载';
-  }
-  if (els.bingGallerySelectBar) els.bingGallerySelectBar.hidden = !bingGallerySelectMode;
-  if (els.bingGallerySelectCount) els.bingGallerySelectCount.textContent = `已选 ${selectedCount} 张`;
-  if (els.bingGallerySelectAllBtn) {
-    els.bingGallerySelectAllBtn.disabled = bingGalleryDownloading || !items.length;
-    els.bingGallerySelectAllBtn.textContent = allSelected ? '取消全选' : '全选';
-  }
-  if (els.bingGalleryDownloadBtn) {
-    els.bingGalleryDownloadBtn.disabled = bingGalleryDownloading || !selectedCount;
-    els.bingGalleryDownloadBtn.textContent = bingGalleryDownloading
-      ? bingGalleryDownloadProgress || '下载中…'
-      : `下载所选${selectedCount ? `（${selectedCount}）` : ''}`;
-  }
-  if (els.bingGalleryRefreshBtn) els.bingGalleryRefreshBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
-  if (els.bingGalleryRetryBtn) els.bingGalleryRetryBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
-  if (modal) {
-    modal.querySelectorAll('.bing-card[data-url]').forEach((card) => {
-      const selected = bingGallerySelectMode && bingGallerySelected.has(card.dataset.url || '');
-      card.classList.toggle('is-selected', selected);
-      card.dataset.selected = String(selected);
-    });
-  }
-}
-
-function toggleBingGallerySelectMode() {
-  if (bingGalleryDownloading) return;
-  bingGallerySelectMode = !bingGallerySelectMode;
-  if (!bingGallerySelectMode) bingGallerySelected.clear();
-  syncBingGallerySelectUi();
-}
-
-function toggleBingGallerySelected(url) {
-  if (!bingGallerySelectMode || !url || bingGalleryDownloading) return;
-  if (bingGallerySelected.has(url)) bingGallerySelected.delete(url);
-  else bingGallerySelected.add(url);
-  syncBingGallerySelectUi();
-}
-
-function toggleBingGallerySelectAll() {
-  if (bingGalleryDownloading) return;
-  const items = bingGalleryAvailableItems();
-  if (!items.length) return;
-  const allSelected = items.every((item) => bingGallerySelected.has(item.url));
-  bingGallerySelected.clear();
-  if (!allSelected) items.forEach((item) => bingGallerySelected.add(item.url));
-  syncBingGallerySelectUi();
-}
-
-function resetBingGallerySelectState() {
-  bingGallerySelectMode = false;
-  bingGallerySelected.clear();
-  bingGalleryDownloadProgress = '';
-  syncBingGallerySelectUi();
+  return `${base}${ext}`;
 }
 
 async function fetchBingGalleryOriginalBlob(item) {
@@ -2464,115 +2685,42 @@ function triggerBingGalleryBlobDownload(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-/** 右键单张下载：始终请求 UHD 原图，文件名使用图片标题。 */
-async function downloadBingGalleryItem(item) {
-  if (!item || !item.url) return;
-  if (bingGalleryDownloading) {
-    toast('正在批量下载，请稍候');
-    return;
+/** 下载单张壁纸原图：始终请求 UHD 原图，文件名使用图片标题。 */
+async function downloadBingGalleryItem(item, button) {
+  if (!item || !item.url || (button && button.disabled)) return;
+  const label = button ? button.querySelector('.bing-card-download-label') : null;
+  if (button) {
+    button.disabled = true;
+    button.classList.add('is-loading');
+    if (label) label.textContent = '下载中…';
   }
   try {
     const blob = await fetchBingGalleryOriginalBlob(item);
-    const filename = bingGalleryFilenameFor(item, blob.type, new Set());
+    const filename = bingGalleryFilenameFor(item, blob.type);
     triggerBingGalleryBlobDownload(blob, filename);
     toast(`已开始下载：${item.title || filename}`);
   } catch (_) {
     toast('下载失败，请检查网络后重试', true);
-  }
-}
-
-/** 批量下载已勾选壁纸的原图，逐张保存并以图片标题命名。 */
-async function downloadSelectedBingGallery() {
-  if (bingGalleryDownloading) return;
-  const items = bingGallerySelectedItems();
-  if (!items.length) return;
-  hideBingGalleryContextMenu();
-  bingGalleryDownloading = true;
-  bingGalleryDownloadProgress = '';
-  syncBingGallerySelectUi();
-  const usedNames = new Set();
-  let ok = 0;
-  let failed = 0;
-  try {
-    for (let i = 0; i < items.length; i += 1) {
-      bingGalleryDownloadProgress = `下载中 ${i + 1}/${items.length}…`;
-      syncBingGallerySelectUi();
-      try {
-        const blob = await fetchBingGalleryOriginalBlob(items[i]);
-        const filename = bingGalleryFilenameFor(items[i], blob.type, usedNames);
-        triggerBingGalleryBlobDownload(blob, filename);
-        ok += 1;
-        await new Promise((resolve) => window.setTimeout(resolve, 160));
-      } catch (_) {
-        failed += 1;
-      }
-    }
   } finally {
-    bingGalleryDownloading = false;
-    bingGalleryDownloadProgress = '';
-    if (isBingGalleryOpen()) syncBingGallerySelectUi();
-  }
-  if (failed && !ok) toast('下载失败，请检查网络后重试', true);
-  else if (failed) toast(`已下载 ${ok} 张，${failed} 张下载失败`, true);
-  else toast(`已下载 ${ok} 张必应壁纸原图`);
-}
-
-function hideBingGalleryContextMenu() {
-  bingGalleryContextItem = null;
-  if (els.bingGalleryContextMenu && !els.bingGalleryContextMenu.hidden) {
-    els.bingGalleryContextMenu.hidden = true;
+    if (button) {
+      button.disabled = false;
+      button.classList.remove('is-loading');
+      if (label) label.textContent = '下载';
+    }
   }
 }
 
-function showBingGalleryContextMenu(x, y, item) {
-  const menu = els.bingGalleryContextMenu;
-  if (!menu || !item) return;
-  bingGalleryContextItem = item;
-  if (els.bingGalleryContextTitle) {
-    els.bingGalleryContextTitle.textContent =
-      item.title || `必应壁纸${item.date ? ` · ${item.date}` : ''}`;
-  }
-  menu.hidden = false;
-  menu.style.left = '0px';
-  menu.style.top = '0px';
-  const rect = menu.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-  menu.style.left = `${clamp(x, 8, maxLeft)}px`;
-  menu.style.top = `${clamp(y, 8, maxTop)}px`;
-}
-
-function onBingGalleryContextMenu(event) {
-  if (!isBingGalleryOpen()) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const card =
-    event.target instanceof Element
-      ? event.target.closest('#bingGalleryModal .bing-card[data-url]')
-      : null;
-  if (!card) {
-    hideBingGalleryContextMenu();
-    return;
-  }
-  const item = findBingGalleryItemByUrl(card.dataset.url || '');
-  if (!item) {
-    hideBingGalleryContextMenu();
-    return;
-  }
-  showBingGalleryContextMenu(event.clientX, event.clientY, item);
-}
-
-function buildBingGalleryCard(item, index, activeUrl) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'bing-card';
-  button.dataset.index = String(index);
-  button.dataset.url = item.url;
+function buildBingGalleryCard(item, index, activeUrl, dailyUrl) {
+  const card = document.createElement('div');
+  card.className = 'bing-card';
+  card.dataset.index = String(index);
+  card.dataset.url = item.url;
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
   const active = Boolean(activeUrl && item.url === activeUrl);
-  if (active) button.classList.add('is-active');
-  if (bingGallerySelectMode && bingGallerySelected.has(item.url)) button.classList.add('is-selected');
-  button.setAttribute('aria-pressed', String(active));
-  button.setAttribute('aria-label', `${item.date ? `${item.date} ` : ''}${item.title || '必应壁纸'}`);
+  if (active) card.classList.add('is-active');
+  card.setAttribute('aria-pressed', String(active));
+  card.setAttribute('aria-label', `${item.date ? `${item.date} ` : ''}${item.title || '必应壁纸'}`);
 
   const img = document.createElement('img');
   img.className = 'bing-card-image';
@@ -2581,38 +2729,61 @@ function buildBingGalleryCard(item, index, activeUrl) {
   img.loading = 'lazy';
   img.decoding = 'async';
   img.draggable = false;
-  if (item.date) button.appendChild(makeEl('span', 'bing-card-date', item.date));
+  if (item.date) card.appendChild(makeEl('span', 'bing-card-date', item.date));
   const info = makeEl('span', 'bing-card-info');
   info.appendChild(makeEl('strong', 'bing-card-title', item.title || '必应壁纸'));
   if (item.copyright) info.appendChild(makeEl('span', 'bing-card-desc', item.copyright));
-  button.append(img, info);
+  card.append(img, info);
   if (item.pinned) {
-    button.classList.add('is-pinned');
-    button.appendChild(makeEl('span', 'bing-card-pin', '已固定'));
+    card.classList.add('is-pinned');
+    card.appendChild(makeEl('span', 'bing-card-pin', '已固定'));
   }
   if (active) {
     const check = makeEl('span', 'bing-card-check');
     check.appendChild(svgIcon('i-check'));
-    button.appendChild(check);
+    card.appendChild(check);
   }
-  const selectBox = makeEl('span', 'bing-card-select');
-  selectBox.appendChild(svgIcon('i-check'));
-  button.appendChild(selectBox);
-  button.addEventListener('click', () => {
-    if (bingGallerySelectMode) {
-      toggleBingGallerySelected(item.url);
-      return;
-    }
+  // 当前壁纸即最新一日必应壁纸（跟随每日自动更换）时，在图片中央显示「自动更换」
+  if (active && dailyUrl && item.url === dailyUrl) {
+    card.classList.add('is-auto-daily');
+    card.appendChild(makeEl('span', 'bing-card-auto', '自动更换'));
+  }
+  // 非当前壁纸：鼠标悬浮（或键盘聚焦）时在图片中央显示「切换」
+  if (!active) {
+    const switchLabel = makeEl('span', 'bing-card-switch', '切换');
+    switchLabel.setAttribute('aria-hidden', 'true');
+    card.appendChild(switchLabel);
+  }
+
+  const downloadBtn = document.createElement('button');
+  downloadBtn.type = 'button';
+  downloadBtn.className = 'bing-card-download';
+  downloadBtn.title = '下载原图';
+  downloadBtn.setAttribute('aria-label', `下载原图：${item.title || '必应壁纸'}`);
+  downloadBtn.appendChild(svgIcon('i-download'));
+  downloadBtn.appendChild(makeEl('span', 'bing-card-download-label', '下载'));
+  downloadBtn.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void downloadBingGalleryItem(item, downloadBtn);
+  });
+  card.appendChild(downloadBtn);
+
+  card.addEventListener('click', () => applyBingGallerySelection(item));
+  card.addEventListener('keydown', (event) => {
+    if (event.target !== card) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
     applyBingGallerySelection(item);
   });
-  return button;
+  return card;
 }
 
 function renderBingGalleryModal() {
   if (!els.bingGalleryGrid) return;
-  pruneBingGallerySelected();
   if (els.bingGalleryRefreshBtn) {
-    els.bingGalleryRefreshBtn.disabled = bingGalleryLoading || bingGalleryDownloading;
+    els.bingGalleryRefreshBtn.disabled = bingGalleryLoading;
     els.bingGalleryRefreshBtn.classList.toggle('is-loading', bingGalleryLoading);
     els.bingGalleryRefreshBtn.setAttribute('aria-busy', String(bingGalleryLoading));
     const label = els.bingGalleryRefreshBtn.querySelector('span');
@@ -2625,11 +2796,14 @@ function renderBingGalleryModal() {
     fresh && Array.isArray(bingGalleryCache.pinned)
       ? bingGalleryCache.pinned.filter((item) => item && item.url && !have.has(item.url))
       : [];
+  const dailyUrl = fresh && items.length ? items[0].url : '';
   if (els.bingGalleryPinned && els.bingGalleryPinnedCard) {
     if (pinnedItems.length) {
-      const activeUrl = bingSelectedWallpaperUrl();
+      const activeUrl = bingGalleryActiveUrl();
       const pinnedFrag = document.createDocumentFragment();
-      pinnedItems.forEach((item) => pinnedFrag.appendChild(buildBingGalleryCard(item, -1, activeUrl)));
+      pinnedItems.forEach((item) =>
+        pinnedFrag.appendChild(buildBingGalleryCard(item, -1, activeUrl, dailyUrl)),
+      );
       els.bingGalleryPinnedCard.replaceChildren(pinnedFrag);
       els.bingGalleryPinned.hidden = false;
     } else {
@@ -2646,14 +2820,13 @@ function renderBingGalleryModal() {
   if (bingGalleryLoading && !items.length) {
     if (els.bingGalleryStatus) {
       els.bingGalleryStatus.hidden = false;
-      els.bingGalleryStatus.textContent = '正在抓取最近 15 天的必应壁纸…';
+      els.bingGalleryStatus.textContent = '正在抓取最近 16 天的必应壁纸…';
     }
     const frag = document.createDocumentFragment();
     for (let i = 0; i < BING_GALLERY_SIZE; i += 1) {
       frag.appendChild(makeEl('div', 'bing-card bing-card-skeleton'));
     }
     els.bingGalleryGrid.replaceChildren(frag);
-    syncBingGallerySelectUi();
     return;
   }
   if (!items.length) {
@@ -2667,14 +2840,12 @@ function renderBingGalleryModal() {
         els.bingGalleryStatus.textContent = '暂无壁纸数据，请点击重新抓取。';
       }
     }
-    syncBingGallerySelectUi();
     return;
   }
-  const activeUrl = bingSelectedWallpaperUrl();
+  const activeUrl = bingGalleryActiveUrl();
   const frag = document.createDocumentFragment();
-  items.forEach((item, index) => frag.appendChild(buildBingGalleryCard(item, index, activeUrl)));
+  items.forEach((item, index) => frag.appendChild(buildBingGalleryCard(item, index, activeUrl, dailyUrl)));
   els.bingGalleryGrid.replaceChildren(frag);
-  syncBingGallerySelectUi();
 }
 
 async function loadBingGalleryModal({ force = false, notify = false } = {}) {
@@ -2703,7 +2874,7 @@ async function loadBingGalleryModal({ force = false, notify = false } = {}) {
   }
 }
 
-/** 打开「每日壁纸」15 天壁纸选择弹窗：当天已成功抓取则直接用本地缓存，否则抓取并缓存。 */
+/** 打开「每日壁纸」16 天壁纸选择弹窗：当天已成功抓取则直接用本地缓存，否则抓取并缓存。 */
 function openBingGalleryModal() {
   if (!els.bingGalleryModal) return;
   bingGalleryReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -2725,8 +2896,6 @@ function openBingGalleryModal() {
 
 function closeBingGalleryModal({ restoreFocus = true } = {}) {
   if (!isBingGalleryOpen()) return;
-  hideBingGalleryContextMenu();
-  resetBingGallerySelectState();
   els.bingGalleryModal.hidden = true;
   if (els.bingGalleryBackdrop) els.bingGalleryBackdrop.hidden = true;
   const target = bingGalleryReturnFocus;
@@ -2736,7 +2905,13 @@ function closeBingGalleryModal({ restoreFocus = true } = {}) {
   }
 }
 
-/** 从 15 天图库中选择壁纸：选中当日最新图时恢复「跟随每日壁纸」，选中历史日期则固定为该图。 */
+/** 图库当前选中状态：仅当前壁纸为「每日壁纸」时才选中对应图片；其它壁纸（预设 / 自定义）时全部取消选中。 */
+function bingGalleryActiveUrl() {
+  if (ui.wallpaperId !== BING_WALLPAPER_ID) return '';
+  return bingSelectedWallpaperUrl();
+}
+
+/** 从 16 天图库中选择壁纸：选中当日最新图时恢复「跟随每日壁纸」，选中历史日期则固定为该图。 */
 function applyBingGallerySelection(item) {
   if (!item) return;
   const pick = normalizeBingPick({
@@ -2792,7 +2967,7 @@ function closeCustomWallModal({ restoreFocus = true } = {}) {
 
 function updateCustomWallRow() {
   const custom = ui.customWallpaper;
-  if (els.customWallRow) els.customWallRow.hidden = !custom;
+  if (els.customWallCurrent) els.customWallCurrent.hidden = !custom;
   if (els.customWallLabel) {
     if (!custom) {
       els.customWallLabel.textContent = '';
@@ -2928,6 +3103,12 @@ function renderWallpaperGrid() {
       button.append(nameNode, check);
     }
 
+    if (upload) {
+      button.title = '自定义壁纸（点击添加本地图片或图片链接）';
+    } else if (id === 'custom' && active) {
+      button.title = '我的壁纸（点击管理：更换 / 删除自定义壁纸）';
+    }
+
     button.addEventListener('click', () => {
       if (upload) {
         openCustomWallModal();
@@ -2975,12 +3156,15 @@ function selectWallpaper(id) {
   }
   if (ui.wallpaperId === id) {
     if (id === BING_WALLPAPER_ID) void refreshBingWallpaper();
+    // 已选中的自定义壁纸缩略图：再次点击打开自定义壁纸弹窗（内含当前壁纸信息、更换与删除）
+    if (id === 'custom') openCustomWallModal();
     return;
   }
   ui.wallpaperId = id;
   applyWallpaper(true);
   persistUiNow();
   renderWallpaperGrid();
+  if (isBingGalleryOpen()) renderBingGalleryModal();
   toast(`壁纸已切换：${wallpaperName(id)}`);
   if (id === BING_WALLPAPER_ID) void refreshBingWallpaper();
 }
@@ -2994,6 +3178,7 @@ function cycleWallpaper() {
   applyWallpaper(true);
   persistUiNow();
   renderWallpaperGrid();
+  if (isBingGalleryOpen()) renderBingGalleryModal();
   toast(`壁纸已切换：${wallpaperName(nextId)}`);
 }
 
@@ -3103,6 +3288,7 @@ function applyUiState({ animateWallpaper = false } = {}) {
   applyWallpaper(animateWallpaper);
   applyLogo();
   renderBrandStyleUi();
+  renderSearchSubmitIcon();
   renderAppearanceControls();
   renderLayoutOptions();
   renderLogoUi();
@@ -3195,6 +3381,7 @@ const QUOTE_TEXT_SHADOW_VALUES = {
 const QUOTE_LENGTH_OPTIONS = [20, 25, 30, 35, 40];
 const QUOTE_LENGTH_DEFAULT = 20;
 const QUOTE_STORED_MAX_LENGTH = 40;
+const QUOTE_DISPLAY_MAX_CHARS = 40; // 首页「一言」显示超过 40 字时截断并追加省略号
 const QUOTE_WRAP_PRESETS = {
   corner: { open: '「', close: '」' },
   curly: { open: '“', close: '”' },
@@ -3551,24 +3738,30 @@ function quoteDisplayNodes() {
   return [els.quoteText, els.quotePreviewText].filter(Boolean);
 }
 
+/** 首页 / 预览显示用文本：超过 40 字时保留前 40 字并追加省略号（复制仍使用完整原文）。 */
+function quoteDisplayText(text) {
+  const chars = Array.from(String(text || ''));
+  if (chars.length <= QUOTE_DISPLAY_MAX_CHARS) return chars.join('');
+  return `${chars.slice(0, QUOTE_DISPLAY_MAX_CHARS).join('')}…`;
+}
+
 /** 把名言文本同步到首页右上角容器与设置中心预览，并更新无障碍标签。 */
 function applyQuoteDisplayText(text, { animate = false } = {}) {
   const nodes = quoteDisplayNodes();
   if (!nodes.length) return;
   const value = typeof text === 'string' ? text : '';
+  const display = quoteDisplayText(value);
   const changed = quoteState.text !== value;
   quoteState.text = value;
   if (changed) resetQuoteCopyTipCopied();
-  if (changed || animate) {
-    nodes.forEach((node) => {
-      if (node.textContent !== value) node.textContent = value;
-      if (animate) {
-        node.classList.remove('is-switching');
-        void node.offsetWidth;
-        node.classList.add('is-switching');
-      }
-    });
-  }
+  nodes.forEach((node) => {
+    if (node.textContent !== display) node.textContent = display;
+    if (animate) {
+      node.classList.remove('is-switching');
+      void node.offsetWidth;
+      node.classList.add('is-switching');
+    }
+  });
   if (els.quoteWidget) {
     els.quoteWidget.removeAttribute('title');
     els.quoteWidget.setAttribute('aria-label', value ? `名言警句：${value}` : '名言警句');
@@ -4241,6 +4434,7 @@ function renderHomeDisplayControls() {
   if (els.homeClockStyleSelect) els.homeClockStyleSelect.value = c.style;
   if (els.homeClockEffectSelect) els.homeClockEffectSelect.value = c.effect;
   if (els.homeClockDefaultViewSelect) els.homeClockDefaultViewSelect.value = clockPrefs.defaultView;
+  renderClockTimerSoundUi();
   renderClockTimerKeyUi();
   if (els.homeClockSizeError) els.homeClockSizeError.textContent = '';
   if (els.homeClockSizeInput) els.homeClockSizeInput.classList.remove('is-invalid');
@@ -4345,6 +4539,11 @@ function bindSiteToolsEvents() {
   if (els.homeClockEffectSelect) {
     els.homeClockEffectSelect.addEventListener('change', () => {
       setHomeDisplayOption('clock', 'effect', els.homeClockEffectSelect.value, HOME_CLOCK_EFFECTS);
+    });
+  }
+  if (els.timerSoundSelect) {
+    els.timerSoundSelect.addEventListener('change', () => {
+      setClockTimerSound(els.timerSoundSelect.value);
     });
   }
   if (els.homeClockDefaultViewSelect) {
@@ -5800,7 +5999,7 @@ function renderSuggestions() {
       }
       name = link.fullName;
       meta = `${category.name} · ${safeDomain(link.url)}`;
-      badge = '新标签页';
+      badge = ui.searchOpenMode === 'current' ? '当前页面' : '新标签页';
     } else if (item.type === 'direct') {
       icon = makeEl('span', 'suggest-icon');
       icon.style.background = paletteFor(item.url);
@@ -5809,7 +6008,7 @@ function renderSuggestions() {
       icon.appendChild(glyph);
       name = `打开网址 ${item.query}`;
       meta = item.url;
-      badge = '当前标签页';
+      badge = ui.searchOpenMode === 'current' ? '当前页面' : '新标签页';
     } else {
       const engine = getEngineById(ui.engine) || getEngineList()[0];
       icon = makeEl('span', 'suggest-icon');
@@ -5875,40 +6074,173 @@ function activateSuggestion(index) {
   if (!item) return;
   if (item.type === 'site') {
     closeSuggestions();
-    window.open(item.link.url, '_blank', 'noopener,noreferrer');
+    openSearchTarget(item.link.url);
     els.searchInput.blur();
     return;
   }
   if (item.type === 'direct') {
-    window.location.assign(item.url);
+    openSearchTarget(item.url);
     return;
   }
   const query = item.query.trim();
   if (!query) return;
   const directUrl = normalizeUrlInput(query);
   if (directUrl) {
-    window.location.assign(directUrl);
+    openSearchTarget(directUrl);
     return;
   }
-  window.location.assign(buildEngineSearchUrl(getEngineById(ui.engine), query));
+  openSearchTarget(buildEngineSearchUrl(getEngineById(ui.engine), query));
 }
 
-function submitSearch() {
+/** 按用户设置打开搜索框内容：默认新标签页，可选当前页面。 */
+function openSearchTarget(url) {
+  if (!url) return;
+  if (ui.searchOpenMode === 'current') {
+    window.location.assign(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/** 记录页面交互，重置「闲置 30 秒自动折叠」计时。 */
+function noteSearchActivity() {
+  lastSearchActivityAt = Date.now();
+}
+
+/** 每秒检查一次：自动折叠搜索框；开启「搜索按钮隐藏」时，折叠且无内容达到设定秒数后隐藏搜索按钮。 */
+function tickSearchAutoCollapse() {
+  // 折叠后长时间无内容：自动隐藏搜索按钮（折叠起计时，默认 60 秒）
+  if (ui.searchButtonHide && searchCollapsed && !searchButtonHidden) {
+    if (searchCollapsedAt && Date.now() - searchCollapsedAt >= searchButtonHideSeconds() * 1000) {
+      if (!document.hidden && !drawerOpen && !editMode && !searchFocusActive && !engineMenuOpen
+        && !(els.searchInput && els.searchInput.value.trim())) {
+        setSearchButtonHidden(true);
+      }
+    }
+    return;
+  }
+  if (!ui.searchAutoCollapse || searchCollapsed) return;
+  if (Date.now() - lastSearchActivityAt < autoCollapseSeconds() * 1000) return;
+  if (document.hidden || drawerOpen || editMode || searchFocusActive || engineMenuOpen) return;
+  if (!els.searchInput || els.searchInput.value.trim()) return;
+  if (els.searchShell && els.searchShell.contains(document.activeElement)) return;
+  setSearchCollapsed(true);
+}
+
+/** 显示 / 隐藏折叠后的搜索按钮：隐藏前先播放 1 秒黑洞旋转回收特效，把按钮旋转吸入中心后再隐藏。 */
+function setSearchButtonHidden(hidden) {
+  if (searchButtonHidden === hidden) return;
+  searchButtonHidden = hidden;
+  if (!els.searchShell || !els.searchSubmit) return;
+  window.clearTimeout(searchSwallowTimer);
+  searchSwallowTimer = 0;
+  if (hidden) {
+    els.searchShell.classList.remove('is-showing');
+    els.searchSubmit.setAttribute('aria-hidden', 'true');
+    els.searchSubmit.tabIndex = -1;
+    els.searchSubmit.blur();
+    updateSearchFocusMode();
+    const effect = normalizeSearchHideEffect(ui.searchHideEffect);
+    // 特效选为「关闭」：不播放动画，直接隐藏
+    if (effect === 'off') {
+      els.searchShell.classList.add('is-submit-hidden');
+      return;
+    }
+    if (effect === 'ascend') {
+      // 飞升：按钮像火箭一样先慢后快地向上飞出屏幕（1 秒）
+      els.searchShell.classList.add('is-ascending');
+    } else {
+      // 黑洞：旋涡层 + 按钮旋转缩小被吸入（1 秒）
+      els.searchShell.classList.add('is-swallowing');
+      let vortex = els.searchShell.querySelector('.search-swallow-vortex');
+      if (!vortex) {
+        vortex = document.createElement('span');
+        vortex.className = 'search-swallow-vortex';
+        vortex.setAttribute('aria-hidden', 'true');
+        els.searchShell.appendChild(vortex);
+      }
+    }
+    searchSwallowTimer = window.setTimeout(() => {
+      searchSwallowTimer = 0;
+      if (!searchButtonHidden || !els.searchShell) return;
+      // 特效结束后才真正隐藏（保留特效类让按钮保持消失后的状态）
+      els.searchShell.classList.add('is-submit-hidden');
+      const layer = els.searchShell.querySelector('.search-swallow-vortex');
+      if (layer) layer.remove();
+    }, SEARCH_SWALLOW_MS);
+  } else {
+    els.searchShell.classList.remove('is-swallowing', 'is-ascending', 'is-submit-hidden');
+    els.searchShell.querySelectorAll('.search-swallow-vortex').forEach((node) => node.remove());
+    els.searchSubmit.removeAttribute('aria-hidden');
+    els.searchSubmit.removeAttribute('tabindex');
+    // 重新显示后从当前时刻重新计时，避免仍处于折叠态时被立刻再次隐藏
+    if (searchCollapsed) searchCollapsedAt = Date.now();
+  }
+}
+
+/** 搜索按钮隐藏状态下按任意键：先重新显示按钮，再展开搜索框（不聚焦、不输入按键内容）。 */
+function revealSearchFromHidden() {
+  if (els.searchShell) els.searchShell.classList.add('is-showing');
+  setSearchButtonHidden(false);
+  window.clearTimeout(searchRevealExpandTimer);
+  searchRevealExpandTimer = window.setTimeout(() => {
+    searchRevealExpandTimer = 0;
+    if (els.searchShell) els.searchShell.classList.remove('is-showing');
+    setSearchCollapsed(false);
+  }, SEARCH_REVEAL_EXPAND_MS);
+}
+
+/** 折叠 / 展开搜索框：折叠后搜索框从两侧向中间缩短为仅剩一个搜索图标按钮。 */
+function setSearchCollapsed(collapsed) {
+  if (!els.searchShell || !els.searchSubmit) return;
+  window.clearTimeout(searchRevealExpandTimer);
+  searchRevealExpandTimer = 0;
+  if (collapsed) els.searchShell.classList.remove('is-showing');
+  if (!collapsed) {
+    searchCollapsedAt = 0;
+    setSearchButtonHidden(false);
+  }
+  if (searchCollapsed === collapsed) return;
+  searchCollapsed = collapsed;
+  els.searchShell.classList.toggle('is-collapsed', collapsed);
+  els.searchSubmit.setAttribute('aria-label', collapsed ? '展开搜索框' : '搜索');
+  els.searchSubmit.title = collapsed ? '展开搜索框' : '搜索';
+  if (collapsed) {
+    searchCollapsedAt = Date.now();
+    setSearchButtonHidden(false);
+    closeEngineMenu();
+    closeSuggestions();
+    els.searchSubmit.blur();
+    updateSearchFocusMode();
+  }
+}
+
+function submitSearch({ clickedButton = false } = {}) {
   const raw = els.searchInput.value.trim();
   if (!raw) {
+    if (searchCollapsed) {
+      setSearchCollapsed(false);
+      els.searchInput.focus();
+      return;
+    }
+    // 点击搜索按钮且输入框为空：折叠搜索框，仅保留搜索图标；点击图标可再次展开
+    if (clickedButton) {
+      setSearchCollapsed(true);
+      return;
+    }
     els.searchInput.focus();
     return;
   }
   const directUrl = normalizeUrlInput(raw);
   if (directUrl) {
-    window.location.assign(directUrl);
+    openSearchTarget(directUrl);
     return;
   }
   if (!els.suggestPanel.hidden && activeSuggestIndex >= 0 && suggestions[activeSuggestIndex]) {
     activateSuggestion(activeSuggestIndex);
     return;
   }
-  window.location.assign(buildEngineSearchUrl(getEngineById(ui.engine), raw));
+  openSearchTarget(buildEngineSearchUrl(getEngineById(ui.engine), raw));
 }
 
 function onSearchKeydown(event) {
@@ -6701,12 +7033,14 @@ async function handleWallpaperUpload(file) {
 
 function removeCustomWallpaper() {
   if (!ui.customWallpaper) return;
+  const wasLink = isWallpaperUrl(ui.customWallpaper);
   ui.customWallpaper = null;
-  if (ui.wallpaperId === 'custom') ui.wallpaperId = 'lake';
+  if (ui.wallpaperId === 'custom') ui.wallpaperId = BING_WALLPAPER_ID;
   applyWallpaper(true);
   persistUiNow();
   renderWallpaperGrid();
-  toast('已移除本地壁纸');
+  updateCustomWallRow();
+  toast(wasLink ? '已移除链接壁纸' : '已移除本地壁纸');
 }
 
 function resetAppearance() {
@@ -7381,6 +7715,30 @@ function onDrawerKeydown(event) {
 }
 
 function onGlobalKeydown(event) {
+  if (els.timerAlert && !els.timerAlert.hidden) {
+    // 倒计时结束提醒遮罩：只能点击「结束」按钮关闭，拦截其余所有按键（含 Esc / Enter / 快捷键）
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (els.reminderAlert && !els.reminderAlert.hidden) {
+    // 页面内闹钟提醒弹窗位于最上层：Esc / Enter 关闭，其余按键先拦截
+    if (event.key === 'Escape' || event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) hideReminderAlert();
+    }
+    return;
+  }
+  if (reminderModalOpen) {
+    // 日历提醒弹窗打开时：Esc 仅关闭弹窗，其余按键交给弹窗内表单控件
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) closeReminderModal();
+    }
+    return;
+  }
   if (countdownModalOpen) {
     // 自定义倒计时弹窗打开时：Esc 仅关闭弹窗（不进入 Esc 待确认），其余按键完全交给弹窗内控件 / 表单，不触发日历快捷键
     if (event.key === 'Escape') {
@@ -7558,6 +7916,15 @@ function onGlobalKeydown(event) {
     }
     return;
   }
+  // 搜索按钮已被自动隐藏：按任意键（纯修饰键 / 组合快捷键除外）重新显示按钮并展开搜索框（不聚焦、不输入内容）；
+  // 右键菜单打开时先让 Esc 关闭菜单
+  if (searchButtonHidden && !editMode && (!els.contextMenu || els.contextMenu.hidden)) {
+    const modifierOnly = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'Fn', 'FnLock', 'OS', 'AltGraph', 'Dead'].includes(event.key);
+    if (modifierOnly || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    if (!event.repeat) revealSearchFromHidden();
+    return;
+  }
   if (searchFocusActive && event.key === 'Escape' && !event.defaultPrevented) {
     event.preventDefault();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -7589,6 +7956,7 @@ function onGlobalKeydown(event) {
   }
   if (isTyping) return;
 
+  if (searchCollapsed) setSearchCollapsed(false);
   if (event.key === '/' || event.key === ' ') {
     event.preventDefault();
     closeContextMenu();
@@ -7613,7 +7981,7 @@ function onGlobalKeydown(event) {
 /* --------------------------------- 事件绑定 -------------------------------- */
 
 function updateSearchFocusMode() {
-  const active = els.searchShell.contains(document.activeElement) || engineMenuOpen;
+  const active = !searchCollapsed && (els.searchShell.contains(document.activeElement) || engineMenuOpen);
   if (active && editMode) exitEditMode({ silent: true });
   if (active === searchFocusActive) return;
   searchFocusActive = active;
@@ -7627,9 +7995,11 @@ function updateSearchFocusMode() {
 function bindSearchEvents() {
   els.searchForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    submitSearch();
+    submitSearch({ clickedButton: event.submitter === els.searchSubmit });
   });
 
+  // 鼠标点击搜索按钮时不抢占焦点，避免空内容点击折叠时闪出搜索聚焦黑幕
+  els.searchSubmit.addEventListener('pointerdown', (event) => event.preventDefault());
   els.searchShell.addEventListener('focusin', updateSearchFocusMode);
   els.searchShell.addEventListener('focusout', () => window.setTimeout(updateSearchFocusMode, 0));
   els.focusVeil.addEventListener('click', () => {
@@ -7678,6 +8048,16 @@ function bindSearchEvents() {
       closeSuggestions();
     }
   });
+
+  // 闲置自动折叠：任意交互都会重置 30 秒计时
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((type) => {
+    window.addEventListener(type, noteSearchActivity, { passive: true, capture: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) noteSearchActivity();
+  });
+  window.clearInterval(searchAutoCollapseTimer);
+  searchAutoCollapseTimer = window.setInterval(tickSearchAutoCollapse, 1000);
 }
 
 /* ------------------------- 手势切换：鼠标滚轮 / 触摸板 ------------------------- */
@@ -8125,11 +8505,143 @@ function bindAppearanceEvents() {
       els.wallpaperFile.click();
     });
   }
-  els.replaceWallBtn.addEventListener('click', openCustomWallModal);
-  els.removeWallBtn.addEventListener('click', removeCustomWallpaper);
+  // 「更换」：本地壁纸 → 重新选择本地图片；链接壁纸 → 聚焦并选中链接输入框
+  if (els.replaceWallBtn) {
+    els.replaceWallBtn.addEventListener('click', () => {
+      const custom = ui.customWallpaper || '';
+      if (isWallpaperUrl(custom)) {
+        if (els.wallpaperUrlInput) {
+          els.wallpaperUrlInput.focus({ preventScroll: true });
+          els.wallpaperUrlInput.select();
+        }
+        return;
+      }
+      els.wallpaperFile.value = '';
+      els.wallpaperFile.click();
+    });
+  }
+  if (els.removeWallBtn) els.removeWallBtn.addEventListener('click', removeCustomWallpaper);
   if (els.customWallBackdrop) els.customWallBackdrop.addEventListener('click', () => closeCustomWallModal());
   if (els.customWallClose) els.customWallClose.addEventListener('click', () => closeCustomWallModal());
-  if (els.customWallCancelBtn) els.customWallCancelBtn.addEventListener('click', () => closeCustomWallModal());
+  if (els.searchButtonIconInput) {
+    const commitSearchButtonIcon = (showToast) => {
+      const parsed = parseSearchButtonIcon(els.searchButtonIconInput.value);
+      if (!parsed.ok) {
+        els.searchButtonIconInput.classList.add('is-invalid');
+        els.searchButtonIconInput.setAttribute('aria-invalid', 'true');
+        if (els.searchButtonIconHint) {
+          els.searchButtonIconHint.hidden = false;
+          els.searchButtonIconHint.textContent = '图标仅支持 SVG 格式：请粘贴完整的 <svg>…</svg> 代码（当前内容无效，未保存）';
+        }
+        return;
+      }
+      els.searchButtonIconInput.classList.remove('is-invalid');
+      els.searchButtonIconInput.removeAttribute('aria-invalid');
+      if (els.searchButtonIconHint) {
+        els.searchButtonIconHint.hidden = true;
+        els.searchButtonIconHint.textContent = '';
+      }
+      const next = parsed.svg;
+      if (ui.searchButtonIcon === next) return;
+      ui.searchButtonIcon = next;
+      renderSearchSubmitIcon();
+      persistUiNow();
+      if (showToast) toast(next ? '已更新搜索按钮图标' : '已恢复默认搜索图标');
+    };
+    els.searchButtonIconInput.addEventListener('input', () => {
+      window.clearTimeout(searchIconCommitTimer);
+      searchIconCommitTimer = window.setTimeout(() => {
+        const parsed = parseSearchButtonIcon(els.searchButtonIconInput.value);
+        commitSearchButtonIcon(Boolean(parsed.ok && !parsed.svg));
+      }, 260);
+    });
+    els.searchButtonIconInput.addEventListener('blur', () => {
+      window.clearTimeout(searchIconCommitTimer);
+      commitSearchButtonIcon(true);
+    });
+  }
+  if (els.searchOpenModeSelect) {
+    els.searchOpenModeSelect.addEventListener('change', () => {
+      const mode = els.searchOpenModeSelect.value === 'current' ? 'current' : 'newtab';
+      if (ui.searchOpenMode === mode) return;
+      ui.searchOpenMode = mode;
+      persistUiNow();
+      syncSearchOpenMode();
+      toast(mode === 'current' ? '搜索结果将在当前页面打开' : '搜索结果将在新标签页打开');
+    });
+  }
+  if (els.searchAutoCollapseToggle) {
+    els.searchAutoCollapseToggle.addEventListener('change', () => {
+      ui.searchAutoCollapse = els.searchAutoCollapseToggle.checked;
+      persistUiNow();
+      syncSearchAutoCollapseToggle();
+      noteSearchActivity();
+      toast(
+        ui.searchAutoCollapse
+          ? `已开启搜索框自动折叠（空且闲置 ${autoCollapseSeconds()} 秒后折叠）`
+          : '已关闭搜索框自动折叠'
+      );
+    });
+  }
+  if (els.searchAutoCollapseSecondsInput) {
+    const commitAutoCollapseSeconds = () => {
+      const parsed = Number(els.searchAutoCollapseSecondsInput.value);
+      const next = Number.isFinite(parsed) && String(els.searchAutoCollapseSecondsInput.value).trim() !== ''
+        ? clamp(Math.round(parsed), SEARCH_AUTO_COLLAPSE_MIN_SECONDS, SEARCH_AUTO_COLLAPSE_MAX_SECONDS)
+        : autoCollapseSeconds();
+      els.searchAutoCollapseSecondsInput.value = String(next);
+      els.searchAutoCollapseSecondsInput.classList.remove('is-invalid');
+      els.searchAutoCollapseSecondsInput.removeAttribute('aria-invalid');
+      if (ui.searchAutoCollapseSeconds === next) return;
+      ui.searchAutoCollapseSeconds = next;
+      persistUiNow();
+      noteSearchActivity();
+      toast(`自动折叠闲置时间已设为 ${next} 秒`);
+    };
+    els.searchAutoCollapseSecondsInput.addEventListener('change', commitAutoCollapseSeconds);
+    els.searchAutoCollapseSecondsInput.addEventListener('blur', commitAutoCollapseSeconds);
+    els.searchAutoCollapseSecondsInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commitAutoCollapseSeconds();
+        els.searchAutoCollapseSecondsInput.blur();
+      }
+    });
+  }
+  if (els.searchButtonHideSelect) {
+    els.searchButtonHideSelect.addEventListener('change', () => {
+      const raw = els.searchButtonHideSelect.value;
+      if (raw === 'off') {
+        ui.searchButtonHide = false;
+        persistUiNow();
+        syncSearchButtonHideToggle();
+        if (searchCollapsed) searchCollapsedAt = Date.now();
+        toast('已关闭搜索按钮隐藏');
+        return;
+      }
+      const seconds = normalizeSearchButtonHideSeconds(raw);
+      ui.searchButtonHide = true;
+      ui.searchButtonHideSeconds = seconds;
+      persistUiNow();
+      syncSearchButtonHideToggle();
+      if (searchCollapsed) searchCollapsedAt = Date.now();
+      toast(`搜索按钮将在搜索框折叠 ${seconds} 秒后自动隐藏`);
+    });
+  }
+  if (els.searchHideEffectSelect) {
+    els.searchHideEffectSelect.addEventListener('change', () => {
+      const next = normalizeSearchHideEffect(els.searchHideEffectSelect.value);
+      if (ui.searchHideEffect === next) return;
+      ui.searchHideEffect = next;
+      persistUiNow();
+      syncSearchHideEffect();
+      toast(
+        next === 'off'
+          ? '已关闭搜索按钮关闭特效'
+          : `搜索按钮关闭特效已设为「${next === 'ascend' ? '飞升' : '黑洞'}」`
+      );
+    });
+  }
   if (els.compressWallpaperToggle) {
     els.compressWallpaperToggle.addEventListener('change', () => {
       ui.compressWallpaper = els.compressWallpaperToggle.checked;
@@ -8146,39 +8658,6 @@ function bindAppearanceEvents() {
   if (els.bingGalleryRefreshBtn) {
     els.bingGalleryRefreshBtn.addEventListener('click', () => void loadBingGalleryModal({ force: true, notify: true }));
   }
-  if (els.bingGallerySelectBtn) {
-    els.bingGallerySelectBtn.addEventListener('click', () => {
-      hideBingGalleryContextMenu();
-      toggleBingGallerySelectMode();
-    });
-  }
-  if (els.bingGallerySelectAllBtn) {
-    els.bingGallerySelectAllBtn.addEventListener('click', toggleBingGallerySelectAll);
-  }
-  if (els.bingGalleryDownloadBtn) {
-    els.bingGalleryDownloadBtn.addEventListener('click', () => void downloadSelectedBingGallery());
-  }
-  if (els.bingGalleryModal) {
-    els.bingGalleryModal.addEventListener('contextmenu', onBingGalleryContextMenu);
-    els.bingGalleryModal.addEventListener('scroll', hideBingGalleryContextMenu, true);
-  }
-  if (els.bingGalleryContextDownload) {
-    els.bingGalleryContextDownload.addEventListener('click', () => {
-      const item = bingGalleryContextItem;
-      hideBingGalleryContextMenu();
-      if (item) void downloadBingGalleryItem(item);
-    });
-  }
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (!els.bingGalleryContextMenu || els.bingGalleryContextMenu.hidden) return;
-      if (!els.bingGalleryContextMenu.contains(event.target)) hideBingGalleryContextMenu();
-    },
-    true,
-  );
-  window.addEventListener('blur', hideBingGalleryContextMenu);
-  window.addEventListener('resize', hideBingGalleryContextMenu);
   if (els.wallpaperUrlInput) {
     els.wallpaperUrlInput.addEventListener('input', () => {
       els.wallpaperUrlInput.classList.remove('is-invalid');
@@ -10075,60 +10554,242 @@ function fillUpdatePanel() {
   if (els.updateVersionText) els.updateVersionText.textContent = `v${currentAppVersion()}`;
 }
 
-async function handleCheckUpdate() {
-  if (updateChecking) return;
-  updateChecking = true;
-  const btn = els.checkUpdateBtn;
-  if (btn) btn.disabled = true;
-  if (els.updateCheckLabel) els.updateCheckLabel.textContent = '检查中…';
-  if (els.updateResult) {
-    els.updateResult.className = 'update-result';
-    els.updateResult.textContent = '';
+/** 从 GitHub releases/latest 的最终跳转地址或页面 HTML 中解析最新 Release 版本号。 */
+function parseGitHubReleaseVersion(response, html) {
+  const sources = [response && response.url, html];
+  for (const source of sources) {
+    if (!source) continue;
+    const match = /\/releases\/tag\/v?(\d+(?:\.\d+){1,3})(?=[^0-9]|$)/i.exec(String(source));
+    if (match) return match[1];
   }
+  const titleMatch = /Release\s+v?(\d+(?:\.\d+){1,3})/i.exec(String(html || ''));
+  return titleMatch ? titleMatch[1] : '';
+}
+
+/** 请求 GitHub releases/latest 获取最新版本号；5 秒内无响应（超时 / 网络失败 / 无效响应）均抛出异常。 */
+async function fetchGitHubUpdateVersion() {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), GITHUB_UPDATE_TIMEOUT_MS);
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
-    let response;
-    try {
-      response = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
-    } finally {
-      window.clearTimeout(timer);
-    }
+    const response = await fetch(GITHUB_RELEASES_LATEST_URL, {
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const remote = await response.json();
-    const remoteVersion = String((remote && remote.version) || '').trim();
+    const html = await response.text();
+    const remoteVersion = parseGitHubReleaseVersion(response, html);
     if (!/^\d+(\.\d+){1,3}$/.test(remoteVersion)) throw new Error('无效版本号');
-    const local = currentAppVersion();
-    const cmp = compareVersions(remoteVersion, local);
-    if (cmp > 0) {
-      els.updateResult.className = 'update-result is-new';
-      els.updateResult.replaceChildren(document.createTextNode(`发现新版本 v${remoteVersion}，`));
-      const link = makeEl('a', 'update-result-link', '前往 GitHub 查看');
-      link.href = UPDATE_REPO_URL;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      els.updateResult.appendChild(link);
-      toast(`发现新版本 v${remoteVersion}`);
-    } else {
-      els.updateResult.className = 'update-result is-latest';
-      els.updateResult.textContent = `当前已是最新版本（v${local}）`;
-      toast('当前已是最新版本');
-    }
-  } catch (_) {
-    els.updateResult.className = 'update-result is-error';
-    els.updateResult.textContent = '检查更新失败，请检查网络后重试';
-    toast('检查更新失败，请稍后重试', true);
+    return remoteVersion;
   } finally {
-    updateChecking = false;
-    if (btn) btn.disabled = false;
-    if (els.updateCheckLabel) els.updateCheckLabel.textContent = '检查更新';
+    window.clearTimeout(timer);
   }
 }
 
+/* ---------- 更新源解析：GitHub（国外下载） / 蓝奏云（国内下载） ---------- */
+
+function fetchUpdateTextWithTimeout(url, options = {}, timeoutMs = LANZOU_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, {
+    cache: 'no-store',
+    credentials: 'omit',
+    ...options,
+    signal: controller.signal,
+  })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    })
+    .finally(() => window.clearTimeout(timer));
+}
+
+/** 校验并规范化 GitHub Release 的 ZIP 资源（仅接受 HTTPS）。 */
+function normalizeGitHubZipAsset(asset) {
+  if (!asset || !asset.name || !asset.browser_download_url) return null;
+  const name = String(asset.name).trim();
+  if (!/\.zip$/i.test(name)) return null;
+  let url;
+  try {
+    url = new URL(asset.browser_download_url);
+  } catch (_) {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const bytes = Number(asset.size);
+  return { url: url.href, fileName: name, size: Number.isFinite(bytes) && bytes > 0 ? bytes : 0 };
+}
+
+/** 从 GitHub Releases 资源中匹配最新版本的 ZIP 下载地址；未匹配时回退到 main 分支源码包。 */
+async function resolveGitHubDownloadLink(version) {
+  const fallback = { url: GITHUB_ARCHIVE_URL, fileName: 'iNewTab-main.zip', size: 0 };
+  try {
+    const text = await fetchUpdateTextWithTimeout(
+      `${GITHUB_RELEASES_API_URL}&t=${Date.now()}`,
+      { headers: { Accept: 'application/vnd.github+json' } },
+      GITHUB_RELEASES_TIMEOUT_MS,
+    );
+    const releases = JSON.parse(text);
+    if (Array.isArray(releases)) {
+      let tagMatchedZip = null;
+      for (const release of releases) {
+        if (!release || release.draft || !Array.isArray(release.assets)) continue;
+        const tagMatch = /^v?(\d+(?:\.\d+){1,3})$/i.exec(String(release.tag_name || '').trim());
+        const tagIsTarget = Boolean(tagMatch && compareVersions(tagMatch[1], version) === 0);
+        for (const asset of release.assets) {
+          const normalized = normalizeGitHubZipAsset(asset);
+          if (!normalized) continue;
+          const nameMatch = /^iNewTab[-_]v?(\d+(?:\.\d+){1,3})\.zip$/i.exec(normalized.fileName);
+          if (nameMatch && compareVersions(nameMatch[1], version) === 0) return normalized;
+          if (tagIsTarget && !tagMatchedZip) tagMatchedZip = normalized;
+        }
+      }
+      if (tagMatchedZip) return tagMatchedZip;
+    }
+  } catch (_) {
+    /* Releases 接口不可用时使用 main 分支源码包 */
+  }
+  return fallback;
+}
+
+/** 检查 GitHub 更新：5 秒内读取 releases/latest 的版本号，并解析对应下载地址。 */
+async function fetchGitHubUpdateSource() {
+  const version = await fetchGitHubUpdateVersion();
+  const download = await resolveGitHubDownloadLink(version);
+  return { version, url: download.url, fileName: download.fileName, size: download.size || 0 };
+}
+
+/** 检查蓝奏云更新：从文件夹（密码 94ws）取最新版本及文件大小。 */
+async function fetchLanZouUpdateSource() {
+  const file = await fetchLanZouLatestPackage();
+  return {
+    version: file.version,
+    url: LANZOU_FOLDER_URL,
+    fileName: file.name || `iNewTab-${file.version}.zip`,
+    size: file.size || '',
+  };
+}
+
+function extractQuotedJsVars(script) {
+  const vars = {};
+  const text = String(script || '');
+  const re = /var\s+([A-Za-z_$][\w$]*)\s*=\s*(['"])([\s\S]*?)\2/g;
+  let match;
+  while ((match = re.exec(text))) {
+    if (!Object.prototype.hasOwnProperty.call(vars, match[1])) vars[match[1]] = match[3];
+  }
+  return vars;
+}
+
+function stripUpdateHtml(value) {
+  return String(value || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 解析蓝奏云文件夹页中的 ajax 请求地址与校验参数（t / k / puid 等每次加载都会变化）。 */
+function parseLanZouFolderRequest(html) {
+  const vars = extractQuotedJsVars(html);
+  const urlMatch = /url\s*:\s*['"]([^'"]*ajaxfolder\.php[^'"]*)['"]/.exec(html);
+  if (!urlMatch) throw new Error('备用更新源页面解析失败');
+  const block = html.slice(urlMatch.index, urlMatch.index + 1600);
+  const readField = (key) => {
+    const re = new RegExp(`(?:^|[\\s{,])['"]?${key}['"]?\\s*:\\s*(?:'([^']*)'|"([^"]*)"|(-?\\d+)|([A-Za-z_$][\\w$]*))`);
+    const match = re.exec(block);
+    if (!match) return '';
+    if (match[1] !== undefined) return match[1];
+    if (match[2] !== undefined) return match[2];
+    if (match[3] !== undefined) return match[3];
+    if (match[4] !== undefined) {
+      return Object.prototype.hasOwnProperty.call(vars, match[4]) ? vars[match[4]] : '';
+    }
+    return '';
+  };
+  const endpoint = new URL(urlMatch[1].replace(/&amp;/g, '&'), 'https://jjian.lanzouq.com/').href;
+  const params = {
+    lx: readField('lx') || '2',
+    fid: readField('fid'),
+    uid: readField('uid'),
+    puid: readField('puid'),
+    rep: readField('rep') || '0',
+    t: readField('t'),
+    k: readField('k'),
+    up: readField('up') || '1',
+    ls: readField('ls') || '1',
+  };
+  if (!params.fid || !params.uid || !params.puid || !params.t || !params.k) {
+    throw new Error('备用更新源页面解析失败');
+  }
+  return { endpoint, params };
+}
+
+/** 从蓝奏云文件夹（密码 94ws）抓取全部文件条目。 */
+async function fetchLanZouFolderEntries() {
+  const pageHtml = await fetchUpdateTextWithTimeout(`${LANZOU_FOLDER_URL}?t=${Date.now()}`, {
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  });
+  const { endpoint, params } = parseLanZouFolderRequest(pageHtml);
+  const entries = [];
+  let page = 1;
+  while (page <= 10) {
+    const body = new URLSearchParams({ ...params, pg: String(page), pwd: LANZOU_FOLDER_PWD });
+    const text = await fetchUpdateTextWithTimeout(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        Accept: 'application/json',
+      },
+      body: body.toString(),
+    });
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      throw new Error('备用更新源返回异常');
+    }
+    const zt = Number(data && data.zt);
+    if (zt === 3) throw new Error('备用更新源密码失效');
+    if (zt === 2) break;
+    if (zt !== 1) throw new Error((data && data.info) || '备用更新源获取文件列表失败');
+    const list = Array.isArray(data.text) ? data.text : [];
+    list.forEach((entry) => {
+      if (entry && typeof entry === 'object') entries.push(entry);
+    });
+    if (list.length < 50) break;
+    page += 1;
+  }
+  return entries;
+}
+
+/** 从文件夹条目中找出文件名形如 iNewTab-1.9.81(.zip) 且版本号最大的安装包。 */
+async function fetchLanZouLatestPackage() {
+  const entries = await fetchLanZouFolderEntries();
+  let best = null;
+  entries.forEach((entry) => {
+    const id = String(entry.id == null ? '' : entry.id).trim();
+    if (!id || id === '-1' || Number(entry.t) === 1) return;
+    const name = stripUpdateHtml(entry.name_all || entry.name || '');
+    const match = /(?:^|[^a-z0-9])iNewTab[-_]v?(\d+(?:\.\d+){1,3})(?=[^0-9]|$)/i.exec(name);
+    if (!match) return;
+    const version = match[1];
+    if (!best || compareVersions(version, best.version) > 0) {
+      best = { id, name, version, size: stripUpdateHtml(entry.size || '') };
+    }
+  });
+  if (!best) throw new Error('备用更新源未找到可用安装包');
+  return best;
+}
+
+/** 复制文本到剪切板（优先 Clipboard API，失败时回退 execCommand）。 */
 async function copyTextToClipboard(text) {
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -10154,10 +10815,243 @@ async function copyTextToClipboard(text) {
   }
 }
 
-async function handleFeedbackCopy() {
-  const copied = await copyTextToClipboard(FEEDBACK_EMAIL);
-  if (copied) toast(`已复制反馈邮箱：${FEEDBACK_EMAIL}`);
-  else toast(`复制失败，请手动发送至 ${FEEDBACK_EMAIL}`, true);
+/** 点击密码区域：复制蓝奏云分享密码并给出提示。 */
+async function copyLanZouPassword(el) {
+  const password = LANZOU_FOLDER_PWD;
+  const copied = await copyTextToClipboard(password);
+  if (!copied) {
+    toast(`复制失败，请手动复制密码：${password}`, true);
+    return;
+  }
+  toast('复制完成');
+  if (el) {
+    el.classList.add('is-copied');
+    window.setTimeout(() => el.classList.remove('is-copied'), 1200);
+  }
+}
+
+/** 构建蓝奏云密码显示区：点击复制密码，不触发卡片跳转。 */
+function buildUpdatePasswordBox() {
+  const pwd = makeEl('span', 'update-download-pwd');
+  pwd.setAttribute('role', 'button');
+  pwd.tabIndex = 0;
+  pwd.title = `点击复制密码 ${LANZOU_FOLDER_PWD}`;
+  pwd.setAttribute('aria-label', `复制密码 ${LANZOU_FOLDER_PWD}`);
+  pwd.append(document.createTextNode('密码 '), makeEl('strong', '', LANZOU_FOLDER_PWD));
+  const copy = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void copyLanZouPassword(pwd);
+  };
+  pwd.addEventListener('click', copy);
+  pwd.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') copy(event);
+  });
+  return pwd;
+}
+
+/** 格式化下载文件大小（字节数或蓝奏云返回的 "3.2 M" 文本）。 */
+function formatUpdateSize(size) {
+  if (typeof size === 'string') {
+    const text = size.trim().replace(/\s+/g, ' ');
+    if (!text) return '';
+    const match = /^(\d+(?:\.\d+)?)\s*([KMGT]?)B?$/i.exec(text);
+    if (match) {
+      const unit = (match[2] || '').toUpperCase();
+      return unit ? `${match[1]} ${unit}B` : `${match[1]} B`;
+    }
+    return text;
+  }
+  const bytes = Number(size);
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
+function buildUpdateDownloadLink(source) {
+  const isLanZou = source.key === 'lanzou';
+  const pending = source.status === 'pending';
+  const unavailable = source.status === 'error';
+  const disabled = pending || unavailable;
+  const href = isLanZou ? LANZOU_FOLDER_URL : source.url;
+  const card = document.createElement(disabled ? 'div' : 'a');
+  card.className = `update-download-card is-${source.key}${unavailable ? ' is-offline' : ''}${pending ? ' is-pending' : ''}`;
+  card.dataset.updateSource = source.key;
+  if (disabled) {
+    card.setAttribute('aria-disabled', 'true');
+    card.title = unavailable ? `${source.region}暂时无法连接，请检查网络后重试` : `正在检测${source.region}下载源`;
+  } else {
+    card.href = href;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    card.title = isLanZou ? `打开蓝奏云文件夹页面：${href}` : `点击直接下载：${source.fileName || href}`;
+    if (!isLanZou) card.setAttribute('download', source.fileName || '');
+  }
+
+  const logo = makeEl('span', 'update-download-logo');
+  logo.appendChild(svgIcon('i-globe'));
+
+  const info = makeEl('span', 'update-download-info');
+  const title = makeEl('strong', 'update-download-title', source.region);
+  if (unavailable) title.appendChild(makeEl('span', 'update-download-offline', '（无法连接）'));
+  info.appendChild(title);
+
+  const meta = makeEl('span', 'update-download-meta');
+  if (pending || unavailable) {
+    meta.appendChild(
+      makeEl(
+        'span',
+        'update-download-meta-item',
+        pending ? '正在检测下载源…' : '暂时无法连接，请检查网络后重试',
+      ),
+    );
+  } else {
+    const appendMeta = (text) => {
+      if (!text) return;
+      if (meta.childElementCount) meta.appendChild(makeEl('span', 'update-download-dot', '·'));
+      meta.appendChild(makeEl('span', 'update-download-meta-item', text));
+    };
+    appendMeta(source.fileName || '');
+    appendMeta(`v${source.version}`);
+    appendMeta(formatUpdateSize(source.size) || '大小未知');
+    if (isLanZou) {
+      meta.appendChild(makeEl('span', 'update-download-dot', '·'));
+      meta.appendChild(buildUpdatePasswordBox());
+    }
+  }
+  info.appendChild(meta);
+
+  card.append(logo, info);
+  if (!disabled) {
+    const divider = makeEl('span', 'update-download-divider');
+    const go = makeEl('span', 'update-download-go');
+    go.appendChild(svgIcon('i-download'));
+    card.append(divider, go);
+  }
+  return card;
+}
+
+/** 构建国外（GitHub）与国内（蓝奏云）两个下载源条目，无论是否可用都同时展示。 */
+function updateDownloadSources(state) {
+  return [
+    { key: 'github', label: 'GitHub', region: '国外下载', ...state.github },
+    { key: 'lanzou', label: '蓝奏云', region: '国内下载', ...state.lanzou },
+  ];
+}
+
+function updateResolvedSources(state) {
+  const list = [];
+  if (state.github.status === 'ok') {
+    list.push({ key: 'github', label: 'GitHub', region: '国外下载', ...state.github });
+  }
+  if (state.lanzou.status === 'ok') {
+    list.push({ key: 'lanzou', label: '蓝奏云', region: '国内下载', ...state.lanzou });
+  }
+  return list;
+}
+
+function updateNewerTargets(state) {
+  const ok = updateResolvedSources(state);
+  const newer = ok.filter((source) => compareVersions(source.version, state.local) > 0);
+  if (!newer.length) return { ok, targets: [], version: '' };
+  const version = newer.reduce(
+    (max, source) => (compareVersions(source.version, max) > 0 ? source.version : max),
+    newer[0].version,
+  );
+  const targets = newer.filter((source) => compareVersions(source.version, version) === 0);
+  return { ok, targets, version };
+}
+
+function renderUpdateResult(state) {
+  const host = els.updateResult;
+  if (!host) return;
+  host.replaceChildren();
+  host.className = 'update-result';
+  const { ok, targets, version } = updateNewerTargets(state);
+  if (targets.length) {
+    host.classList.add('is-new');
+    host.appendChild(makeEl('div', 'update-result-head', `发现新版本 v${version}，点击下方地址直接下载：`));
+    const list = makeEl('div', 'update-download-list');
+    updateDownloadSources(state).forEach((source) => list.appendChild(buildUpdateDownloadLink(source)));
+    host.appendChild(list);
+    return;
+  }
+  if (!state.done) {
+    host.classList.add('is-checking');
+    if (state.github.status === 'error' && state.lanzou.status === 'pending') {
+      host.textContent = 'GitHub 无响应，正在检查蓝奏云更新源…';
+    } else if (state.github.status === 'ok' && state.lanzou.status === 'pending') {
+      host.textContent = '正在检查蓝奏云更新源…';
+    } else if (state.github.status === 'pending' && state.lanzou.status === 'error') {
+      host.textContent = '正在检查 GitHub 更新源…';
+    } else if (state.github.status === 'pending' && state.lanzou.status === 'ok') {
+      host.textContent = '正在检查 GitHub 更新源…';
+    } else {
+      host.textContent = '正在检查 GitHub（国外）与蓝奏云（国内）更新源…';
+    }
+    return;
+  }
+  if (ok.length) {
+    host.classList.add('is-latest');
+    host.textContent = `当前已是最新版本（v${state.local}）`;
+  } else {
+    host.classList.add('is-error');
+    host.textContent = '检查更新失败，请检查网络后重试';
+  }
+}
+
+async function handleCheckUpdate() {
+  if (updateChecking) return;
+  updateChecking = true;
+  const btn = els.checkUpdateBtn;
+  if (btn) btn.disabled = true;
+  if (els.updateCheckLabel) els.updateCheckLabel.textContent = '检查中…';
+  const state = {
+    local: currentAppVersion(),
+    github: { status: 'pending', version: '', url: '', fileName: '', size: 0 },
+    lanzou: { status: 'pending', version: '', url: '', fileName: '', size: '' },
+    done: false,
+  };
+  renderUpdateResult(state);
+  const runGitHub = (async () => {
+    try {
+      const source = await fetchGitHubUpdateSource();
+      state.github = { status: 'ok', ...source };
+    } catch (_) {
+      state.github = { status: 'error', version: '', url: '', fileName: '', size: 0 };
+    }
+    renderUpdateResult(state);
+  })();
+  const runLanZou = (async () => {
+    try {
+      const source = await fetchLanZouUpdateSource();
+      state.lanzou = { status: 'ok', ...source };
+    } catch (_) {
+      state.lanzou = { status: 'error', version: '', url: '', fileName: '', size: '' };
+    }
+    renderUpdateResult(state);
+  })();
+  try {
+    await Promise.all([runGitHub, runLanZou]);
+    state.done = true;
+    renderUpdateResult(state);
+    const { ok, targets, version } = updateNewerTargets(state);
+    if (targets.length) toast(`发现新版本 v${version}`);
+    else if (ok.length) toast('当前已是最新版本');
+    else toast('检查更新失败，请稍后重试', true);
+  } catch (_) {
+    state.done = true;
+    state.github = { status: 'error', version: '', url: '', fileName: '', size: 0 };
+    state.lanzou = { status: 'error', version: '', url: '', fileName: '', size: '' };
+    renderUpdateResult(state);
+    toast('检查更新失败，请稍后重试', true);
+  } finally {
+    updateChecking = false;
+    if (btn) btn.disabled = false;
+    if (els.updateCheckLabel) els.updateCheckLabel.textContent = '检查更新';
+  }
 }
 
 function openHelpModal() {
@@ -10215,10 +11109,6 @@ function handleCopyrightEasterClick() {
 
 // Esc 依次关闭最上层自定义弹窗；返回 true 表示已处理
 function handleAppModalEscape() {
-  if (els.bingGalleryContextMenu && !els.bingGalleryContextMenu.hidden) {
-    hideBingGalleryContextMenu();
-    return true;
-  }
   if (isTimerLapModalOpen()) {
     closeTimerLapModal();
     return true;
@@ -10384,7 +11274,6 @@ function bindUpdateEvents() {
   els.mitCloseBtn.addEventListener('click', closeMitModal);
   els.mitDoneBtn.addEventListener('click', closeMitModal);
   els.mitBackdrop.addEventListener('click', closeMitModal);
-  els.linkFeedback.addEventListener('click', handleFeedbackCopy);
   els.updateCopyright.addEventListener('click', handleCopyrightEasterClick);
   els.easterCloseBtn.addEventListener('click', closeEasterEgg);
   els.easterEgg.addEventListener('click', (event) => {
@@ -10408,7 +11297,7 @@ function showContextMenu(x, y) {
   closeContextMenu();
   const items = [
     { label: '设置中心', icon: 'i-gear', action: () => openDrawer('nav') },
-    { label: '背景设置', icon: 'i-refresh', action: () => openDrawer('appearance', { scrollTo: 'background' }) },
+    { label: '背景设置', icon: 'i-shirt', action: () => openDrawer('appearance', { scrollTo: 'background' }) },
     { separator: true },
     { label: editMode ? '退出编辑模式' : '编辑导航', icon: 'i-edit', keepNavOpen: true, action: () => (editMode ? exitEditMode() : enterEditMode()) },
     { label: '添加网站', icon: 'i-plus', keepNavOpen: true, action: () => openLinkEditor(null) },
@@ -11160,6 +12049,246 @@ function onDocumentClickExitEdit(event) {
 /* ------------------------ 全屏时钟与日历（沉浸式界面） ------------------------ */
 
 const CLOCK_PREF_KEY = 'inewtab.clockPrefs.v1';
+// 倒计时结束声音（5 种可选，包含关闭）：关闭 / 清脆叮咚（默认）/ 经典闹铃 / 钟声回响 / 电子提示
+const TIMER_SOUND_OPTIONS = [
+  { id: 'off', label: '关闭' },
+  { id: 'crisp', label: '清脆叮咚' },
+  { id: 'alarm', label: '经典闹铃' },
+  { id: 'bell', label: '钟声回响' },
+  { id: 'beep', label: '电子提示' },
+];
+const TIMER_SOUND_IDS = TIMER_SOUND_OPTIONS.map((item) => item.id);
+const TIMER_SOUND_DEFAULT = 'crisp';
+// 每种声音的音符表：[频率(Hz), 起始偏移(秒), 持续时长(秒), 波形, 峰值音量]
+const TIMER_SOUND_NOTES = {
+  crisp: [
+    [880, 0, 0.55, 'sine', 0.22],
+    [1318.5, 0.16, 0.7, 'sine', 0.18],
+    [1760, 0.32, 0.55, 'sine', 0.09],
+    [880, 0.9, 0.55, 'sine', 0.18],
+    [1318.5, 1.06, 0.75, 'sine', 0.15],
+  ],
+  alarm: [
+    [880, 0, 0.14, 'square', 0.11], [660, 0.16, 0.14, 'square', 0.11],
+    [880, 0.32, 0.14, 'square', 0.11], [660, 0.48, 0.14, 'square', 0.11],
+    [880, 0.64, 0.14, 'square', 0.11], [660, 0.8, 0.14, 'square', 0.11],
+    [880, 0.96, 0.2, 'square', 0.11],
+  ],
+  bell: [
+    [220, 0, 1.6, 'sine', 0.24], [440, 0, 1.35, 'sine', 0.11], [660, 0, 1.0, 'sine', 0.05],
+    [220, 1.15, 1.8, 'sine', 0.2], [440, 1.15, 1.5, 'sine', 0.09], [660, 1.15, 1.1, 'sine', 0.04],
+  ],
+  beep: [
+    [1000, 0, 0.12, 'square', 0.11],
+    [1000, 0.2, 0.12, 'square', 0.11],
+    [1000, 0.4, 0.12, 'square', 0.11],
+    [1000, 0.6, 0.2, 'square', 0.12],
+  ],
+};
+function normalizeTimerSound(raw) {
+  return TIMER_SOUND_IDS.includes(raw) ? raw : TIMER_SOUND_DEFAULT;
+}
+let timerSoundCtx = null;
+
+function getTimerSoundContext() {
+  try {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    if (!timerSoundCtx) timerSoundCtx = new Ctor();
+    if (timerSoundCtx.state === 'suspended') {
+      const resumed = timerSoundCtx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+    }
+    return timerSoundCtx;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 播放倒计时结束声音；soundId 为 off 或未知时不播放并返回 false。 */
+function playTimerFinishSound(soundId = clockPrefs.timerSound) {
+  const id = normalizeTimerSound(soundId);
+  if (id === 'off') return false;
+  const notes = TIMER_SOUND_NOTES[id];
+  if (!notes) return false;
+  const ctx = getTimerSoundContext();
+  if (!ctx) return false;
+  try {
+    const base = (Number(ctx.currentTime) || 0) + 0.03;
+    notes.forEach(([freq, offset, duration, type, volume]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      const startAt = base + offset;
+      const endAt = startAt + duration;
+      osc.frequency.setValueAtTime(freq, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(endAt + 0.03);
+    });
+  } catch (_) {
+    return false;
+  }
+  return true;
+}
+
+// ---------- 倒计时结束循环提示音：把单个提示音节奏渲染为循环缓冲，按 3 轮时间轴调度 ----------
+const TIMER_SOUND_PATTERN_GAP_SEC = 0.25;
+const timerAlertPatternCache = new Map(); // `${soundId}@${sampleRate}` -> { buffer, patternSec }
+
+/** 单个提示音节奏的时长（秒）：最后一音符结束 + 间隔。 */
+function timerSoundPatternSeconds(id) {
+  const notes = TIMER_SOUND_NOTES[id] || [];
+  let end = 0;
+  notes.forEach(([, offset, duration]) => {
+    end = Math.max(end, offset + duration);
+  });
+  return end + TIMER_SOUND_PATTERN_GAP_SEC;
+}
+
+/** 用 PCM 合成单个节奏的循环缓冲（等效于 playTimerFinishSound 的波形与包络）。 */
+function buildTimerAlertPatternBuffer(ctx, id) {
+  const notes = TIMER_SOUND_NOTES[id];
+  if (!notes) return null;
+  const rate = ctx.sampleRate || 44100;
+  const cacheKey = `${id}@${rate}`;
+  if (timerAlertPatternCache.has(cacheKey)) return timerAlertPatternCache.get(cacheKey);
+  const patternSec = timerSoundPatternSeconds(id);
+  const length = Math.max(1, Math.ceil(patternSec * rate));
+  let buffer;
+  try {
+    buffer = ctx.createBuffer(1, length, rate);
+  } catch (_) {
+    return null;
+  }
+  const data = buffer.getChannelData(0);
+  notes.forEach(([freq, offset, duration, type, volume]) => {
+    const start = Math.floor(offset * rate);
+    const count = Math.min(length - start, Math.floor(duration * rate));
+    if (count <= 0) return;
+    const attack = Math.max(1, Math.floor(0.02 * rate));
+    const twoPiF = (Math.PI * 2 * freq) / rate;
+    for (let i = 0; i < count; i += 1) {
+      let env;
+      if (i < attack) {
+        env = 0.0001 + (volume - 0.0001) * (i / attack);
+      } else {
+        const decayPos = (i - attack) / Math.max(1, count - attack);
+        env = volume * Math.pow(0.0001 / volume, decayPos);
+      }
+      const wave = Math.sin(twoPiF * i);
+      const sample = type === 'square' ? (wave >= 0 ? 1 : -1) : wave;
+      data[start + i] += sample * env;
+    }
+  });
+  const entry = { buffer, patternSec };
+  timerAlertPatternCache.set(cacheKey, entry);
+  return entry;
+}
+
+/** 按 3 轮提醒时间轴（每轮连续播放 1 分钟、间隔 5 分钟）调度提示音；返回可随时停止的句柄。 */
+function startTimerAlertSoundTimeline(soundId, finishedAt, now = Date.now()) {
+  const id = normalizeTimerSound(soundId);
+  if (id === 'off') return null;
+  const ctx = getTimerSoundContext();
+  if (!ctx) return null;
+  const pattern = buildTimerAlertPatternBuffer(ctx, id);
+  if (!pattern) return null;
+  try {
+    const baseCtxTime = (Number(ctx.currentTime) || 0) + 0.03;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(1, ctx.currentTime);
+    master.connect(ctx.destination);
+    const sources = [];
+    const patternMs = pattern.patternSec * 1000;
+    for (let round = 0; round < TIMER_ALERT_ROUND_COUNT; round += 1) {
+      const roundStart = finishedAt + round * TIMER_ALERT_ROUND_MS;
+      const roundEnd = roundStart + TIMER_ALERT_PLAY_MS;
+      if (roundEnd <= now) continue;
+      const beginAt = Math.max(roundStart, now);
+      const startCtx = baseCtxTime + (beginAt - now) / 1000;
+      const endCtx = baseCtxTime + (roundEnd - now) / 1000;
+      const source = ctx.createBufferSource();
+      source.buffer = pattern.buffer;
+      source.loop = true;
+      source.connect(master);
+      // 若本轮已播放了一部分（新标签页接管 / 恢复），从对应节奏位置继续
+      const offsetSec = ((beginAt - roundStart) % patternMs) / 1000;
+      source.start(startCtx, offsetSec);
+      source.stop(endCtx);
+      sources.push(source);
+    }
+    if (!sources.length) {
+      try {
+        master.disconnect();
+      } catch (_) {
+        /* 忽略 */
+      }
+      return null;
+    }
+    let stopped = false;
+    return {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        try {
+          const t = ctx.currentTime;
+          master.gain.cancelScheduledValues(t);
+          if (typeof master.gain.cancelAndHoldAtTime === 'function') {
+            master.gain.cancelAndHoldAtTime(t);
+          } else {
+            master.gain.setValueAtTime(master.gain.value || 0, t);
+          }
+          master.gain.linearRampToValueAtTime(0, t + 0.04);
+          sources.forEach((source) => {
+            try {
+              source.stop(t + 0.06);
+            } catch (_) {
+              /* 已停止时忽略 */
+            }
+          });
+          window.setTimeout(() => {
+            try {
+              sources.forEach((source) => source.disconnect());
+              master.disconnect();
+            } catch (_) {
+              /* 忽略 */
+            }
+          }, 140);
+        } catch (_) {
+          /* 忽略 */
+        }
+      },
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 同步「倒计时结束声音」下拉框。 */
+function renderClockTimerSoundUi() {
+  if (!els.timerSoundSelect) return;
+  els.timerSoundSelect.value = normalizeTimerSound(clockPrefs.timerSound);
+}
+
+/** 设置倒计时结束声音：保存并即时试听（选择关闭时不播放）。 */
+function setClockTimerSound(raw) {
+  const next = normalizeTimerSound(raw);
+  if (clockPrefs.timerSound === next) {
+    renderClockTimerSoundUi();
+    return;
+  }
+  clockPrefs.timerSound = next;
+  saveClockPrefs();
+  renderClockTimerSoundUi();
+  if (next !== 'off') playTimerFinishSound(next);
+  const item = TIMER_SOUND_OPTIONS.find((entry) => entry.id === next);
+  toast(next === 'off' ? '已关闭倒计时结束声音' : `倒计时结束声音已设为「${item ? item.label : next}」`);
+}
 const WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
 // 计时器快捷键：开始（默认 Space）/ 分段（默认 Enter）/ 结束（默认 Del）
@@ -11266,7 +12395,7 @@ let clockFullscreenIgnoreExit = false;
 let clockViewMode = 'time'; // 'time' 时间显示 | 'timer' 计时器（仅页面会话内保持）
 
 function loadClockPrefs() {
-  const defaults = { style: 'flip', defaultView: 'time', timerKeys: normalizeClockTimerKeys(null) };
+  const defaults = { style: 'flip', defaultView: 'time', timerKeys: normalizeClockTimerKeys(null), timerSound: TIMER_SOUND_DEFAULT };
   try {
     const raw = JSON.parse(localStorage.getItem(CLOCK_PREF_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return defaults;
@@ -11277,6 +12406,8 @@ function loadClockPrefs() {
       defaultView: raw.defaultView === 'timer' ? 'timer' : 'time',
       // 计时器快捷键：开始 / 分段 / 结束
       timerKeys: normalizeClockTimerKeys(raw.timerKeys),
+      // 倒计时结束声音：关闭 / 清脆叮咚（默认）/ 经典闹铃 / 钟声回响 / 电子提示
+      timerSound: normalizeTimerSound(raw.timerSound),
     };
   } catch (_) {
     return defaults;
@@ -11564,8 +12695,31 @@ const timerState = {
   elapsedMs: 0,
   startedAt: 0,
   durationSec: TIMER_DEFAULT_DOWN_SEC,
+  finishedAt: 0, // 最近一次倒计时结束时间戳（用于多标签页同步 / 恢复）
+  runId: '', // 当前这一轮计时（开始 → 暂停 → 继续 → 结束）的唯一标识，跨标签页一致
 };
+const TIMER_STORE_KEY = 'timerRuntime'; // chrome.storage.local：跨标签页共享计时器状态
+const TIMER_STORE_LOCAL_KEY = 'inewtab.timerRuntime.v1';
+// 倒计时结束全屏提醒：连续播放 1 分钟 → 停止 5 分钟后再提醒，共提醒 3 次；之后仅保留提醒窗口
+const TIMER_ALERT_PLAY_MS = 60 * 1000;
+const TIMER_ALERT_GAP_MS = 5 * 60 * 1000;
+const TIMER_ALERT_ROUND_MS = TIMER_ALERT_PLAY_MS + TIMER_ALERT_GAP_MS; // 每轮提醒周期（1 分钟响铃 + 5 分钟间隔）
+const TIMER_ALERT_ROUND_COUNT = 3;
+const TIMER_ALERT_TOTAL_MS = TIMER_ALERT_ROUND_MS * (TIMER_ALERT_ROUND_COUNT - 1) + TIMER_ALERT_PLAY_MS;
+const TIMER_ALERT_DISMISSED_KEY = 'timerAlertDismissed'; // chrome.storage.local：记录已点击「结束」的轮次
+const TIMER_ALERT_DISMISSED_LOCAL_KEY = 'inewtab.timerAlertDismissed.v1';
+const TIMER_ALERT_CLAIM_PREFIX = 'inewtab.timerAlertClaim.v1:'; // localStorage：多标签页提示音负责人租约
+const TIMER_ALERT_CLAIM_TTL_MS = 90 * 1000;
+const TIMER_TAB_ID = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 let timerLoop = null;
+let timerFinishWatcher = 0;
+let timerPersistTimer = 0;
+let timerAlertDismissed = { id: '', dismissedAt: 0 };
+let timerAlertActiveId = '';
+let timerAlertFinishedAt = 0;
+let timerAlertTicker = 0;
+let timerAlertSoundOwnerId = '';
+let timerAlertSoundHandle = null;
 const timerLaps = []; // 正计时分段：[{ durationMs, note }]
 let timerLapBaseMs = 0; // 上一次分段（或开始）时的计时值
 let timerLapModalReturnFocus = null;
@@ -11677,6 +12831,8 @@ function renderTimerControls() {
   const running = timerState.status === 'running';
   els.timerClock.classList.toggle('is-down-mode', isDown);
   els.timerClock.classList.toggle('is-running', running);
+  // 暂停时同样隐藏正计时 / 倒计时切换容器（仅视觉隐藏，不移除 DOM）
+  els.timerClock.classList.toggle('is-paused', timerState.status === 'paused');
   els.timerClock.classList.toggle('is-finished', timerState.status === 'finished');
   if (els.timerUpBtn) {
     els.timerUpBtn.classList.toggle('is-active', !isDown);
@@ -11771,9 +12927,12 @@ function tickTimerState() {
     timerState.elapsedMs = timerState.durationSec * 1000;
     timerState.startedAt = 0;
     timerState.status = 'finished';
+    timerState.finishedAt = Date.now();
     stopTimerLoop();
     renderTimerDigits();
     renderTimerControls();
+    // 倒计时结束：弹出全屏提醒并循环提示音（persistTimerState 内触发 syncTimerAlert）
+    persistTimerState();
     return;
   }
   renderTimerDigits();
@@ -11787,6 +12946,7 @@ function pauseTimer() {
   stopTimerLoop();
   renderTimerDigits();
   renderTimerControls();
+  persistTimerState();
 }
 
 function handleTimerStart() {
@@ -11795,16 +12955,21 @@ function handleTimerStart() {
     timerState.elapsedMs = 0;
     timerState.startedAt = 0;
     timerState.status = 'idle';
+    timerState.finishedAt = 0;
+    timerState.runId = '';
     if (timerState.mode === 'up') clearTimerLaps();
   }
   if (timerState.mode === 'down') {
     if (timerState.durationSec <= 0) return;
     if (timerState.elapsedMs >= timerState.durationSec * 1000) timerState.elapsedMs = 0;
   }
+  timerState.finishedAt = 0;
+  if (!timerState.runId) timerState.runId = newTimerRunId();
   timerState.startedAt = Date.now();
   timerState.status = 'running';
   startTimerLoop();
   renderTimerControls();
+  persistTimerState();
 }
 
 function resetTimer() {
@@ -11812,9 +12977,487 @@ function resetTimer() {
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
+  timerState.finishedAt = 0;
+  timerState.runId = '';
   clearTimerLaps();
   renderTimerDigits();
   renderTimerControls();
+  persistTimerState();
+}
+
+/* ---------- 计时器跨标签页持久化：新建标签页不重置，仍在计时继续；倒计时结束声音全局生效 ---------- */
+
+function normalizeStoredTimer(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const mode = raw.mode === 'down' ? 'down' : 'up';
+  let status = ['idle', 'running', 'paused', 'finished'].includes(raw.status) ? raw.status : 'idle';
+  const durationSec = clamp(Math.round(Number(raw.durationSec) || 0), 0, TIMER_MAX_SEC);
+  let elapsedMs = Math.max(0, Math.round(Number(raw.elapsedMs) || 0));
+  let startedAt = Math.round(Number(raw.startedAt) || 0);
+  if (status === 'running') {
+    if (!Number.isFinite(startedAt) || startedAt <= 0 || startedAt > Date.now() + 60000) {
+      status = elapsedMs > 0 ? 'paused' : 'idle';
+      startedAt = 0;
+    }
+  } else {
+    startedAt = 0;
+  }
+  if (mode === 'up' && elapsedMs > TIMER_MAX_SEC * 1000 + 999) elapsedMs = TIMER_MAX_SEC * 1000 + 999;
+  if (mode === 'down' && status === 'finished') elapsedMs = Math.max(elapsedMs, durationSec * 1000);
+  const laps = [];
+  if (mode === 'up' && Array.isArray(raw.laps)) {
+    raw.laps.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      laps.push({
+        durationMs: Math.max(0, Math.round(Number(item.durationMs) || 0)),
+        note: String(item.note || '').slice(0, 120),
+      });
+    });
+  }
+  return {
+    origin: typeof raw.origin === 'string' ? raw.origin : '',
+    updatedAt: Math.max(0, Math.round(Number(raw.updatedAt) || 0)),
+    mode,
+    status,
+    elapsedMs,
+    startedAt,
+    durationSec,
+    finishedAt: Math.max(0, Math.round(Number(raw.finishedAt) || 0)),
+    runId:
+      typeof raw.runId === 'string' && raw.runId
+        ? raw.runId.slice(0, 80)
+        : startedAt > 0
+          ? `run-${startedAt}`
+          : '',
+    laps,
+    lapBaseMs: mode === 'up' ? Math.max(0, Math.round(Number(raw.lapBaseMs) || 0)) : 0,
+  };
+}
+
+function serializeTimerState() {
+  return {
+    version: 1,
+    origin: TIMER_TAB_ID,
+    updatedAt: Date.now(),
+    mode: timerState.mode === 'down' ? 'down' : 'up',
+    status: ['idle', 'running', 'paused', 'finished'].includes(timerState.status) ? timerState.status : 'idle',
+    // 计时中保存基准已用时长 + 开始时间戳（跨标签页由 startedAt 推算真实进度）
+    elapsedMs: Math.max(0, Math.round(timerState.status === 'running' ? timerState.elapsedMs : elapsedTimerMs())),
+    startedAt: timerState.status === 'running' ? Math.round(timerState.startedAt) : 0,
+    durationSec: clamp(Math.round(Number(timerState.durationSec) || 0), 0, TIMER_MAX_SEC),
+    finishedAt: Math.max(0, Math.round(Number(timerState.finishedAt) || 0)),
+    runId: typeof timerState.runId === 'string' ? timerState.runId : '',
+    laps: timerLaps.map((lap) => ({
+      durationMs: Math.max(0, Math.round(Number(lap.durationMs) || 0)),
+      note: String(lap.note || '').slice(0, 120),
+    })),
+    lapBaseMs: Math.max(0, Math.round(Number(timerLapBaseMs) || 0)),
+  };
+}
+
+async function readTimerStore() {
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      const stored = await chrome.storage.local.get(TIMER_STORE_KEY);
+      return normalizeStoredTimer(stored[TIMER_STORE_KEY]);
+    }
+  } catch (_) {
+    return null;
+  }
+  try {
+    return normalizeStoredTimer(JSON.parse(localStorage.getItem(TIMER_STORE_LOCAL_KEY) || 'null'));
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeTimerStore(snapshot) {
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      const pending = chrome.storage.local.set({ [TIMER_STORE_KEY]: snapshot });
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+      return;
+    }
+  } catch (_) {
+    /* 回退到 localStorage */
+  }
+  try {
+    localStorage.setItem(TIMER_STORE_LOCAL_KEY, JSON.stringify(snapshot));
+  } catch (_) {
+    /* 忽略存储失败 */
+  }
+}
+
+/** 立即持久化当前计时器状态（开始 / 暂停 / 重置 / 切换 / 分段 / 结束等状态变化）。 */
+function persistTimerState() {
+  window.clearTimeout(timerPersistTimer);
+  timerPersistTimer = 0;
+  writeTimerStore(serializeTimerState());
+  // 倒计时结束 / 重新开始 / 重置等状态变化时，同步全屏提醒窗口与提示音
+  syncTimerAlert();
+}
+
+/** 延迟持久化（用于备注输入等高频编辑）。 */
+function persistTimerStateSoon() {
+  window.clearTimeout(timerPersistTimer);
+  timerPersistTimer = window.setTimeout(() => {
+    timerPersistTimer = 0;
+    writeTimerStore(serializeTimerState());
+  }, 200);
+}
+
+/** 把快照应用到当前页面状态并刷新界面 / 计时循环。 */
+function applyTimerStateFromSnapshot(snap) {
+  if (!snap) return;
+  timerState.mode = snap.mode;
+  timerState.status = snap.status;
+  timerState.elapsedMs = snap.elapsedMs;
+  timerState.startedAt = snap.startedAt;
+  timerState.durationSec = snap.durationSec;
+  timerState.finishedAt = snap.finishedAt;
+  timerState.runId = snap.runId || '';
+  timerLaps.length = 0;
+  snap.laps.forEach((lap) => timerLaps.push({ durationMs: lap.durationMs, note: lap.note || '' }));
+  timerLapBaseMs = snap.lapBaseMs;
+  if (timerState.mode === 'down') {
+    writeTimerInputs(timerState.durationSec);
+    syncTimerPresetSelect(timerState.durationSec);
+  }
+  if (timerState.status === 'running') {
+    if (!timerLoop) startTimerLoop();
+  } else {
+    stopTimerLoop();
+  }
+  renderTimerDigits();
+  renderTimerControls();
+  renderTimerLapUi();
+  syncTimerAlert();
+}
+
+/** 其他标签页更新了计时器状态：同步到本页（不重复写回、不重复播放完成声音）。 */
+function applyRemoteTimerState(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  if (raw.origin === TIMER_TAB_ID) return;
+  const snap = normalizeStoredTimer(raw);
+  if (!snap) return;
+  applyTimerStateFromSnapshot(snap);
+}
+
+/* ---------- 倒计时结束全屏提醒：0.5 遮罩 + 巨大闹钟图标 + 红色「结束」按钮 ---------- */
+
+/** 生成新的一轮计时唯一标识（开始计时时调用；暂停 / 继续沿用同一轮次）。 */
+function newTimerRunId() {
+  return `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** 当前倒计时结束提醒的唯一键：同一轮倒计时在所有标签页一致。 */
+function timerAlertCurrentId() {
+  if (timerState.mode !== 'down' || timerState.status !== 'finished' || !timerState.finishedAt) return '';
+  return `down:${timerState.runId || `fin-${Math.round(timerState.finishedAt)}`}`;
+}
+
+function timerAlertClaimKey(id) {
+  return `${TIMER_ALERT_CLAIM_PREFIX}${id}`;
+}
+
+function readTimerAlertClaim(id) {
+  try {
+    const raw = localStorage.getItem(timerAlertClaimKey(id));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeTimerAlertClaim(id, round, ts) {
+  try {
+    localStorage.setItem(timerAlertClaimKey(id), JSON.stringify({ owner: TIMER_TAB_ID, round, ts }));
+  } catch (_) {
+    /* 忽略存储失败 */
+  }
+}
+
+function releaseTimerAlertClaim(id) {
+  if (!id) return;
+  try {
+    const claim = readTimerAlertClaim(id);
+    if (!claim || claim.owner === TIMER_TAB_ID) localStorage.removeItem(timerAlertClaimKey(id));
+  } catch (_) {
+    /* 忽略存储失败 */
+  }
+}
+
+function normalizeTimerAlertDismissed(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null;
+  return { id: raw.id, dismissedAt: Math.max(0, Math.round(Number(raw.dismissedAt) || 0)) };
+}
+
+/** 初始化时读取「已点击结束」记录：新开标签页不会再次弹出已结束的提醒。 */
+async function loadTimerAlertDismissed() {
+  let raw = null;
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      const stored = await chrome.storage.local.get(TIMER_ALERT_DISMISSED_KEY);
+      raw = stored[TIMER_ALERT_DISMISSED_KEY] || null;
+    }
+  } catch (_) {
+    raw = null;
+  }
+  if (!raw) {
+    try {
+      raw = JSON.parse(localStorage.getItem(TIMER_ALERT_DISMISSED_LOCAL_KEY) || 'null');
+    } catch (_) {
+      raw = null;
+    }
+  }
+  const record = normalizeTimerAlertDismissed(raw);
+  if (record && record.dismissedAt >= timerAlertDismissed.dismissedAt) timerAlertDismissed = record;
+}
+
+function writeTimerAlertDismissed(record) {
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      const pending = chrome.storage.local.set({ [TIMER_ALERT_DISMISSED_KEY]: record });
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    }
+  } catch (_) {
+    /* 回退到 localStorage */
+  }
+  try {
+    localStorage.setItem(TIMER_ALERT_DISMISSED_LOCAL_KEY, JSON.stringify(record));
+  } catch (_) {
+    /* 忽略存储失败 */
+  }
+}
+
+function stopTimerAlertTicker() {
+  if (timerAlertTicker) {
+    window.clearInterval(timerAlertTicker);
+    timerAlertTicker = 0;
+  }
+}
+
+function startTimerAlertTicker() {
+  stopTimerAlertTicker();
+  timerAlertTicker = window.setInterval(tickTimerAlert, 250);
+}
+
+/** 停止本页正在播放的提示音，并释放多标签页提示音负责人租约。 */
+function stopTimerAlertSoundAndRelease() {
+  if (timerAlertSoundHandle) {
+    try {
+      timerAlertSoundHandle.stop();
+    } catch (_) {
+      /* 忽略 */
+    }
+    timerAlertSoundHandle = null;
+  }
+  if (timerAlertSoundOwnerId) {
+    releaseTimerAlertClaim(timerAlertSoundOwnerId);
+    timerAlertSoundOwnerId = '';
+  }
+}
+
+function teardownTimerAlert() {
+  stopTimerAlertTicker();
+  stopTimerAlertSoundAndRelease();
+  timerAlertActiveId = '';
+  timerAlertFinishedAt = 0;
+  if (els.timerAlert) els.timerAlert.hidden = true;
+  if (els.timerAlertSoundEnd) els.timerAlertSoundEnd.textContent = '';
+}
+
+function showTimerAlertModal() {
+  if (!els.timerAlert) return;
+  els.timerAlert.hidden = false;
+  if (els.timerAlertDismiss && typeof els.timerAlertDismiss.focus === 'function') {
+    els.timerAlertDismiss.focus({ preventScroll: true });
+  }
+}
+
+/** 点击红色「结束」按钮：停止提示音并关闭提醒窗口（跨标签页同步关闭）。 */
+function dismissTimerAlert() {
+  const id = timerAlertActiveId || timerAlertCurrentId();
+  if (!id) return;
+  const record = { id, dismissedAt: Date.now() };
+  if (record.dismissedAt >= timerAlertDismissed.dismissedAt) timerAlertDismissed = record;
+  writeTimerAlertDismissed(record);
+  syncTimerAlert();
+}
+
+/** 更新「结束」按钮右侧显示的提示音停止倒计时（MM:SS；未在播放 / 声音关闭 / 3 轮结束后隐藏）。 */
+function renderTimerAlertSoundEnd(elapsed) {
+  if (!els.timerAlertSoundEnd) return;
+  let text = '';
+  if (normalizeTimerSound(clockPrefs.timerSound) !== 'off') {
+    const roundIndex = Math.floor(elapsed / TIMER_ALERT_ROUND_MS);
+    if (roundIndex < TIMER_ALERT_ROUND_COUNT) {
+      const within = elapsed - roundIndex * TIMER_ALERT_ROUND_MS;
+      if (within < TIMER_ALERT_PLAY_MS) {
+        const remainSec = Math.max(1, Math.ceil((TIMER_ALERT_PLAY_MS - within) / 1000));
+        text = `${pad2(Math.floor(remainSec / 60))}:${pad2(remainSec % 60)}`;
+      }
+    }
+  }
+  if (els.timerAlertSoundEnd.textContent !== text) els.timerAlertSoundEnd.textContent = text;
+}
+
+/** 每 250ms 检查当前处于第几轮提醒，并确保只有一个标签页负责播放提示音。 */
+function tickTimerAlert() {
+  if (!timerAlertActiveId) return;
+  const id = timerAlertActiveId;
+  const now = Date.now();
+  const elapsed = Math.max(0, now - timerAlertFinishedAt);
+  renderTimerAlertSoundEnd(elapsed);
+  const roundIndex = Math.floor(elapsed / TIMER_ALERT_ROUND_MS);
+  let playingRound = 0;
+  if (roundIndex < TIMER_ALERT_ROUND_COUNT) {
+    const within = elapsed - roundIndex * TIMER_ALERT_ROUND_MS;
+    if (within < TIMER_ALERT_PLAY_MS) playingRound = roundIndex + 1;
+  }
+  const own = timerAlertSoundOwnerId === id;
+  if (own) {
+    // 音频上下文不可用（如尚未解锁）时在后续检查中重试调度
+    if (!timerAlertSoundHandle && playingRound && normalizeTimerSound(clockPrefs.timerSound) !== 'off') {
+      timerAlertSoundHandle = startTimerAlertSoundTimeline(clockPrefs.timerSound, timerAlertFinishedAt, now);
+    }
+    // 心跳：声明本页仍在负责提示音，避免其它标签页重复播放
+    if (playingRound || timerAlertSoundHandle) writeTimerAlertClaim(id, playingRound, now);
+    if (!playingRound && elapsed >= TIMER_ALERT_TOTAL_MS) {
+      // 3 次提醒全部结束：不再播放声音，仅保留提醒窗口
+      stopTimerAlertSoundAndRelease();
+      stopTimerAlertTicker();
+    }
+    return;
+  }
+  if (!playingRound) {
+    if (elapsed >= TIMER_ALERT_TOTAL_MS) stopTimerAlertTicker();
+    return;
+  }
+  if (normalizeTimerSound(clockPrefs.timerSound) === 'off') return;
+  const claim = readTimerAlertClaim(id);
+  const claimedByOther =
+    claim &&
+    typeof claim.owner === 'string' &&
+    claim.owner !== TIMER_TAB_ID &&
+    now - (Number(claim.ts) || 0) < TIMER_ALERT_CLAIM_TTL_MS;
+  if (claimedByOther) return;
+  // 本页接管提示音：一次性调度剩余轮次（本轮剩余播放时间 + 后续轮次）
+  writeTimerAlertClaim(id, playingRound, now);
+  timerAlertSoundOwnerId = id;
+  timerAlertSoundHandle = startTimerAlertSoundTimeline(clockPrefs.timerSound, timerAlertFinishedAt, now);
+}
+
+/** 依据当前计时器状态同步倒计时结束提醒（弹出 / 保持 / 关闭）。 */
+function syncTimerAlert() {
+  if (!els.timerAlert) return;
+  const id = timerAlertCurrentId();
+  if (!id) {
+    if (timerAlertActiveId) teardownTimerAlert();
+    return;
+  }
+  if (timerAlertDismissed.id === id) {
+    if (timerAlertActiveId) teardownTimerAlert();
+    return;
+  }
+  if (timerAlertActiveId && timerAlertActiveId !== id) teardownTimerAlert();
+  const finishedAt = timerState.finishedAt;
+  if (!timerAlertActiveId) {
+    // 结束太久（3 次提醒时间窗已过）才打开的页面不再弹出提醒窗口
+    if (Date.now() - finishedAt > TIMER_ALERT_TOTAL_MS) return;
+    timerAlertActiveId = id;
+    timerAlertFinishedAt = finishedAt;
+    timerAlertSoundOwnerId = '';
+    timerAlertSoundHandle = null;
+    showTimerAlertModal();
+    startTimerAlertTicker();
+  } else if (finishedAt && finishedAt < timerAlertFinishedAt) {
+    // 多标签页各自记录的结束时间略有差异时，以最早的结束时间为准
+    timerAlertFinishedAt = finishedAt;
+  }
+  tickTimerAlert();
+}
+
+/** 初始化时从共享存储恢复计时器：新建标签页不重置，仍在计时则继续（已到点则结束并弹出提醒）。 */
+async function restoreTimerState() {
+  const snap = await readTimerStore();
+  if (!snap) return;
+  applyTimerStateFromSnapshot(snap);
+  if (timerState.status === 'running' && timerState.mode === 'down') {
+    const elapsed = elapsedTimerMs();
+    if (elapsed >= timerState.durationSec * 1000) {
+      const overshoot = elapsed - timerState.durationSec * 1000;
+      timerState.elapsedMs = timerState.durationSec * 1000;
+      timerState.startedAt = 0;
+      timerState.status = 'finished';
+      timerState.finishedAt = Date.now() - Math.max(0, overshoot);
+      stopTimerLoop();
+      renderTimerDigits();
+      renderTimerControls();
+      persistTimerState();
+    }
+  }
+}
+
+/** 监听共享存储变化（多标签页同步）并启动后台补检定时器（页面不在计时页时也能按时响铃）。 */
+function startTimerStateSync() {
+  if (globalThis.chrome && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
+      const dismissedChange = changes[TIMER_ALERT_DISMISSED_KEY];
+      if (dismissedChange && dismissedChange.newValue) {
+        const next = normalizeTimerAlertDismissed(dismissedChange.newValue);
+        if (next && next.dismissedAt >= timerAlertDismissed.dismissedAt) {
+          timerAlertDismissed = next;
+          syncTimerAlert();
+        }
+      }
+      const change = changes[TIMER_STORE_KEY];
+      if (!change || !change.newValue) return;
+      applyRemoteTimerState(change.newValue);
+    });
+  }
+  window.addEventListener('storage', (event) => {
+    if (event.key === TIMER_ALERT_DISMISSED_LOCAL_KEY && event.newValue) {
+      try {
+        const next = normalizeTimerAlertDismissed(JSON.parse(event.newValue));
+        if (next && next.dismissedAt >= timerAlertDismissed.dismissedAt) {
+          timerAlertDismissed = next;
+          syncTimerAlert();
+        }
+      } catch (_) {
+        /* 忽略非法数据 */
+      }
+      return;
+    }
+    if (event.key !== TIMER_STORE_LOCAL_KEY || !event.newValue) return;
+    try {
+      applyRemoteTimerState(JSON.parse(event.newValue));
+    } catch (_) {
+      /* 忽略非法数据 */
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    // 负责提示音的标签页关闭时立即释放租约，其它标签页可在下次检查时接管
+    if (timerAlertSoundOwnerId) releaseTimerAlertClaim(timerAlertSoundOwnerId);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && timerAlertActiveId) tickTimerAlert();
+  });
+  window.clearInterval(timerFinishWatcher);
+  // 页面不可见（切到其它标签页 / 设置中心）时 rAF 可能被暂停，用定时器兜底检测倒计时结束并响铃
+  timerFinishWatcher = window.setInterval(() => {
+    if (timerState.status === 'running') tickTimerState();
+  }, 250);
+  // 首次用户交互时解锁音频上下文，保证之后在后台标签页也能按时播放结束声音
+  const unlockTimerAudio = () => {
+    if (normalizeTimerSound(clockPrefs.timerSound) !== 'off') getTimerSoundContext();
+  };
+  ['pointerdown', 'keydown'].forEach((type) => {
+    window.addEventListener(type, unlockTimerAudio, { once: true, passive: true });
+  });
 }
 
 /* ---------- 正计时：分段记录、备注、详情弹窗与 Excel 导出 ---------- */
@@ -11939,6 +13582,7 @@ function buildTimerLapDetailRow(lap, index, extremes) {
   input.addEventListener('input', () => {
     lap.note = input.value;
     renderTimerLapList();
+    persistTimerStateSoon();
   });
   row.appendChild(input);
   return row;
@@ -12033,6 +13677,7 @@ function recordTimerLap() {
   timerLaps.push({ durationMs, note: '' });
   timerLapBaseMs = nowMs;
   renderTimerLapUi();
+  persistTimerState();
 }
 
 /** 点击「结束」：停止计时，并把最后一段（当前段）也计入分段列表。 */
@@ -12047,9 +13692,11 @@ function finishStopwatchSession() {
   timerLaps.push({ durationMs, note: '' });
   timerLapBaseMs = nowMs;
   timerState.status = 'finished';
+  timerState.finishedAt = Date.now();
   renderTimerDigits();
   renderTimerControls();
   renderTimerLapUi();
+  persistTimerState();
 }
 
 /* ---------- Excel (.xlsx) 导出：最小可用的无压缩 ZIP + Office Open XML ---------- */
@@ -12236,10 +13883,11 @@ function exportTimerLapsXlsx() {
   const blob = buildTimerLapXlsxBlob();
   const url = URL.createObjectURL(blob);
   const now = new Date();
-  const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+  // 文件名格式：正计时详情-月日时分（MMDDHHmm）
+  const stamp = `${pad2(now.getMonth() + 1)}${pad2(now.getDate())}${pad2(now.getHours())}${pad2(now.getMinutes())}`;
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `iNewTab-正计时分段-${stamp}.xlsx`;
+  anchor.download = `正计时详情-${stamp}.xlsx`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -12372,9 +14020,12 @@ function setTimerMode(mode) {
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
+  timerState.finishedAt = 0;
+  timerState.runId = '';
   clearTimerLaps();
   renderTimerDigits();
   renderTimerControls();
+  persistTimerState();
 }
 
 function syncCountdownFromInputs({ normalize = false } = {}) {
@@ -12386,10 +14037,12 @@ function syncCountdownFromInputs({ normalize = false } = {}) {
     timerState.durationSec = totalSec;
     timerState.elapsedMs = 0;
     timerState.startedAt = 0;
+    timerState.runId = '';
     if (timerState.status !== 'idle') timerState.status = 'idle';
   }
   if (timerState.mode === 'down') renderTimerDigits();
   renderTimerControls();
+  persistTimerState();
 }
 
 function applyTimerPreset() {
@@ -12404,18 +14057,25 @@ function applyTimerPreset() {
   timerState.elapsedMs = 0;
   timerState.startedAt = 0;
   timerState.status = 'idle';
+  timerState.finishedAt = 0;
+  timerState.runId = '';
   if (timerState.mode === 'down') renderTimerDigits();
   renderTimerControls();
+  persistTimerState();
 }
 
-function initTimerUi() {
+async function initTimerUi() {
   prepareFlipCards();
+  await loadTimerAlertDismissed();
+  await restoreTimerState();
   syncTimerPresetSelect(timerState.durationSec);
   renderTimerDigits();
   renderTimerControls();
+  renderTimerLapUi();
 }
 
 function bindTimerEvents() {
+  if (els.timerAlertDismiss) els.timerAlertDismiss.addEventListener('click', dismissTimerAlert);
   if (els.timerUpBtn) els.timerUpBtn.addEventListener('click', () => setTimerMode('up'));
   if (els.timerDownBtn) els.timerDownBtn.addEventListener('click', () => setTimerMode('down'));
   if (els.timerStartBtn) {
@@ -12789,6 +14449,7 @@ function openCalendarView() {
   calendarSelectedKey = '';
   closeCalendarJumpModal({ restoreFocus: false });
   closeCountdownModal({ restoreFocus: false });
+  closeReminderModal({ restoreFocus: false });
   openImmersionView('calendar');
 }
 
@@ -12824,6 +14485,7 @@ function closeImmersionView({ immediate = false } = {}) {
     calendarViewOpen = false;
     closeCalendarJumpModal({ restoreFocus: false });
     closeCountdownModal({ restoreFocus: false });
+    closeReminderModal({ restoreFocus: false });
     els.body.classList.remove('immersion-open');
     resetEscGuard();
     if (document.fullscreenElement) exitImmersionFullscreen(document.fullscreenElement);
@@ -13141,6 +14803,12 @@ function setCalendarLanguage(lang, { persist = true } = {}) {
     syncCountdownModalLang();
     renderCountdownList();
     updateCountdownPreview();
+  }
+  if (reminderModalOpen) {
+    syncReminderModalLang();
+    syncReminderModalMode();
+    renderReminderList();
+    updateReminderPreview();
   }
   // 底部快捷键说明随语言同步
   setEscHints(escArmed);
@@ -13541,6 +15209,7 @@ function syncCalendarJumpLang() {
 function openCalendarJumpModal() {
   if (!calendarViewOpen || calendarJumpOpen || !els.calendarJumpModal) return;
   if (countdownModalOpen) closeCountdownModal({ restoreFocus: false });
+  if (reminderModalOpen) closeReminderModal({ restoreFocus: false });
   const now = new Date();
   const isCurrentMonth = calendarViewYear === now.getFullYear() && calendarViewMonth === now.getMonth();
   const fallback = isCurrentMonth
@@ -14195,6 +15864,7 @@ function restoreDefaultCountdownDisplay() {
 function openCountdownModal() {
   if (!calendarViewOpen || countdownModalOpen || !els.countdownModal) return;
   if (calendarJumpOpen) closeCalendarJumpModal({ restoreFocus: false });
+  if (reminderModalOpen) closeReminderModal({ restoreFocus: false });
   countdownModalOpen = true;
   pruneExpiredCountdowns();
   resetCountdownFormToAdd();
@@ -14332,6 +16002,714 @@ function deleteCustomCountdown(id) {
   toast(isEn ? `Deleted countdown: ${removed.name}` : `已删除倒计时：${removed.name}`);
 }
 
+/* ---------- 日历提醒事件：点击日期格子添加 / 编辑 / 删除，支持重复规则与闹钟提醒 ---------- */
+
+const CALENDAR_REMINDERS_KEY = 'calendarReminders';
+const CALENDAR_REMINDER_FIRED_KEY = 'calendarReminderFired';
+const CALENDAR_REMINDER_LOCAL_KEY = 'inewtab.calendarReminders.v1';
+const CALENDAR_REMINDER_TITLE_MAX = 60;
+const CALENDAR_REMINDER_POLL_MS = 5000;
+const CALENDAR_REMINDER_DUE_WINDOW_MS = 120000;
+const CALENDAR_REMINDER_REPEAT_VALUES = ['none', 'daily', 'monthly', 'yearly', 'custom'];
+const CALENDAR_REMINDER_UNIT_VALUES = ['day', 'week', 'month', 'year'];
+const CALENDAR_REMINDER_REPEAT_LABELS = { none: '不重复', daily: '每天', monthly: '每月', yearly: '每年', custom: '自定义' };
+const CALENDAR_REMINDER_REPEAT_LABELS_EN = { none: 'Does not repeat', daily: 'Daily', monthly: 'Monthly', yearly: 'Yearly', custom: 'Custom' };
+const CALENDAR_REMINDER_UNIT_LABELS = { day: '天', week: '周', month: '月', year: '年' };
+const CALENDAR_REMINDER_UNIT_LABELS_EN = { day: 'day(s)', week: 'week(s)', month: 'month(s)', year: 'year(s)' };
+let calendarReminders = [];
+let reminderModalOpen = false;
+let editingReminderId = '';
+let reminderModalDateKey = '';
+let reminderReturnFocus = null;
+let reminderPollTimer = 0;
+let reminderChecking = false;
+let handledReminderFiredAt = 0;
+let reminderAudioCtx = null;
+
+function createReminderId() {
+  return `rm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function normalizeReminderTitle(raw) {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, CALENDAR_REMINDER_TITLE_MAX) : '';
+}
+
+function normalizeReminderTime(raw) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(typeof raw === 'string' ? raw.trim() : '');
+  if (!match) return '';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return '';
+  return `${pad2(hour)}:${pad2(minute)}`;
+}
+
+function normalizeReminder(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = normalizeReminderTitle(raw.title);
+  const date = parseSolarDateKey(typeof raw.date === 'string' ? raw.date.trim() : '');
+  const time = normalizeReminderTime(raw.time);
+  if (!title || !date || !time) return null;
+  const repeat = CALENDAR_REMINDER_REPEAT_VALUES.includes(raw.repeat) ? raw.repeat : 'none';
+  const everyValue = Math.round(Number(raw.customEvery));
+  const customEvery = Number.isFinite(everyValue) ? clamp(everyValue, 1, 365) : 1;
+  const customUnit = CALENDAR_REMINDER_UNIT_VALUES.includes(raw.customUnit) ? raw.customUnit : 'day';
+  return {
+    id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 60) : createReminderId(),
+    title,
+    date: calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate()),
+    time,
+    alarm: raw.alarm !== false,
+    repeat,
+    customEvery,
+    customUnit,
+    createdAt: Number(raw.createdAt) || 0,
+    updatedAt: Number(raw.updatedAt) || 0,
+    lastNotifiedKey: typeof raw.lastNotifiedKey === 'string' ? raw.lastNotifiedKey.slice(0, 40) : '',
+  };
+}
+
+function normalizeReminderList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const list = [];
+  const seen = new Set();
+  raw.forEach((item) => {
+    const normalized = normalizeReminder(item);
+    if (!normalized || seen.has(normalized.id)) return;
+    seen.add(normalized.id);
+    list.push(normalized);
+  });
+  return list;
+}
+
+async function readCalendarRemindersFromStorage() {
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      const stored = await chrome.storage.local.get(CALENDAR_REMINDERS_KEY);
+      return normalizeReminderList(stored[CALENDAR_REMINDERS_KEY]);
+    }
+    const raw = JSON.parse(window.localStorage.getItem(CALENDAR_REMINDER_LOCAL_KEY) || '[]');
+    return normalizeReminderList(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function persistCalendarReminders() {
+  const data = calendarReminders.map((item) => ({ ...item }));
+  try {
+    if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+      await chrome.storage.local.set({ [CALENDAR_REMINDERS_KEY]: data });
+      return true;
+    }
+    window.localStorage.setItem(CALENDAR_REMINDER_LOCAL_KEY, JSON.stringify(data));
+    return true;
+  } catch (error) {
+    toast(`提醒保存失败：${error && error.message ? error.message : '存储空间不足'}`, true);
+    return false;
+  }
+}
+
+async function loadCalendarReminders() {
+  const stored = await readCalendarRemindersFromStorage();
+  if (stored) calendarReminders = stored;
+  if (reminderModalOpen) {
+    renderReminderList();
+    updateReminderPreview();
+  }
+  if (calendarViewOpen) renderCalendarView();
+}
+
+/** 提醒开始日期（忽略时间）：原始日期 YYYY-MM-DD 转为本地 Date。 */
+function reminderStartDay(reminder) {
+  return parseSolarDateKey(reminder.date);
+}
+
+/** 判断提醒是否在指定日期（只看年月日）发生。 */
+function reminderOccursOnDate(reminder, date) {
+  const start = reminderStartDay(reminder);
+  if (!start || !date) return false;
+  const sy = start.getFullYear();
+  const sm = start.getMonth();
+  const sd = start.getDate();
+  const y = date.getFullYear();
+  const m = date.getMonth();
+  const d = date.getDate();
+  const startUtc = Date.UTC(sy, sm, sd);
+  const curUtc = Date.UTC(y, m, d);
+  if (curUtc < startUtc) return false;
+  const dayDiff = Math.round((curUtc - startUtc) / 86400000);
+  const monthDiff = (y - sy) * 12 + (m - sm);
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  const clampedDay = Math.min(sd, lastDay);
+  switch (reminder.repeat) {
+    case 'daily':
+      return true;
+    case 'monthly':
+      return d === clampedDay;
+    case 'yearly':
+      return monthDiff >= 0 && monthDiff % 12 === 0 && m === sm && d === clampedDay;
+    case 'custom': {
+      const every = clamp(Math.round(Number(reminder.customEvery)) || 1, 1, 365);
+      switch (reminder.customUnit) {
+        case 'week':
+          return dayDiff % (every * 7) === 0;
+        case 'month':
+          return monthDiff % every === 0 && d === clampedDay;
+        case 'year':
+          return monthDiff % (every * 12) === 0 && m === sm && d === clampedDay;
+        case 'day':
+        default:
+          return dayDiff % every === 0;
+      }
+    }
+    case 'none':
+    default:
+      return dayDiff === 0;
+  }
+}
+
+function remindersForDate(date) {
+  return calendarReminders
+    .filter((reminder) => reminderOccursOnDate(reminder, date))
+    .sort((a, b) => {
+      if (a.time !== b.time) return a.time < b.time ? -1 : 1;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+}
+
+/** 重复规则步长：天（按天累加）或月（按月累加）。 */
+function reminderRepeatStep(reminder) {
+  const every = clamp(Math.round(Number(reminder.customEvery)) || 1, 1, 365);
+  switch (reminder.repeat) {
+    case 'daily':
+      return { unit: 'day', amount: 1 };
+    case 'monthly':
+      return { unit: 'month', amount: 1 };
+    case 'yearly':
+      return { unit: 'month', amount: 12 };
+    case 'custom':
+      if (reminder.customUnit === 'week') return { unit: 'day', amount: every * 7 };
+      if (reminder.customUnit === 'month') return { unit: 'month', amount: every };
+      if (reminder.customUnit === 'year') return { unit: 'month', amount: every * 12 };
+      return { unit: 'day', amount: every };
+    default:
+      return { unit: 'day', amount: 1 };
+  }
+}
+
+/** 计算 from 之后（含 from 之后）的下一次发生时间；不重复且已过返回 null。 */
+function reminderNextOccurrence(reminder, from = new Date()) {
+  const start = reminderStartDay(reminder);
+  const time = normalizeReminderTime(reminder.time);
+  if (!start || !time) return null;
+  const [hh, mm] = time.split(':').map(Number);
+  const sy = start.getFullYear();
+  const sm = start.getMonth();
+  const sd = start.getDate();
+  const base = new Date(sy, sm, sd, hh, mm, 0, 0);
+  if (reminder.repeat === 'none') return base.getTime() > from.getTime() ? base : null;
+  const step = reminderRepeatStep(reminder);
+  if (step.unit === 'day') {
+    const fromDayUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const startUtc = Date.UTC(sy, sm, sd);
+    const diffDays = Math.round((fromDayUtc - startUtc) / 86400000);
+    let k = diffDays <= 0 ? 0 : Math.ceil(diffDays / step.amount);
+    let candidate = new Date(sy, sm, sd + k * step.amount, hh, mm, 0, 0);
+    if (candidate.getTime() <= from.getTime()) {
+      k += 1;
+      candidate = new Date(sy, sm, sd + k * step.amount, hh, mm, 0, 0);
+    }
+    return candidate;
+  }
+  const monthDiff = (from.getFullYear() - sy) * 12 + (from.getMonth() - sm);
+  let k = monthDiff <= 0 ? 0 : Math.ceil(monthDiff / step.amount);
+  const build = (stepCount) => {
+    const total = sm + stepCount * step.amount;
+    const year = sy + Math.floor(total / 12);
+    const month = ((total % 12) + 12) % 12;
+    const day = Math.min(sd, new Date(year, month + 1, 0).getDate());
+    return new Date(year, month, day, hh, mm, 0, 0);
+  };
+  let candidate = build(k);
+  if (candidate.getTime() <= from.getTime()) {
+    k += 1;
+    candidate = build(k);
+  }
+  return candidate;
+}
+
+function reminderRepeatText(reminder, isEn = calendarLang === 'en') {
+  if (reminder.repeat === 'custom') {
+    const every = clamp(Math.round(Number(reminder.customEvery)) || 1, 1, 365);
+    const unitLabels = isEn ? CALENDAR_REMINDER_UNIT_LABELS_EN : CALENDAR_REMINDER_UNIT_LABELS;
+    const unit = unitLabels[reminder.customUnit] || unitLabels.day;
+    return isEn ? `Every ${every} ${unit}` : `每隔 ${every} ${unit}`;
+  }
+  const labels = isEn ? CALENDAR_REMINDER_REPEAT_LABELS_EN : CALENDAR_REMINDER_REPEAT_LABELS;
+  return labels[reminder.repeat] || labels.none;
+}
+
+function reminderMetaText(reminder, isEn = calendarLang === 'en') {
+  const parts = [reminderRepeatText(reminder, isEn)];
+  parts.push(reminder.alarm === false ? (isEn ? 'No alarm' : '不提醒') : (isEn ? 'Alarm' : '闹钟'));
+  return parts.join(' · ');
+}
+
+function reminderDefaultTime(dateKey) {
+  const now = new Date();
+  const todayKey = calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+  if (dateKey !== todayKey) return '09:00';
+  const next = new Date(now.getTime() + 5 * 60000);
+  next.setSeconds(0, 0);
+  const nextKey = calendarDateKey(next.getFullYear(), next.getMonth(), next.getDate());
+  if (nextKey !== todayKey) return '23:59';
+  return `${pad2(next.getHours())}:${pad2(next.getMinutes())}`;
+}
+
+function syncReminderCustomRow() {
+  if (!els.reminderCustomRow || !els.reminderRepeatSelect) return;
+  els.reminderCustomRow.hidden = els.reminderRepeatSelect.value !== 'custom';
+}
+
+function syncReminderModalMode() {
+  const isEn = calendarLang === 'en';
+  const editing = Boolean(editingReminderId);
+  if (els.reminderModalTitle) {
+    els.reminderModalTitle.textContent = editing
+      ? (isEn ? 'Edit reminder' : '编辑提醒')
+      : (isEn ? 'Add reminder' : '添加提醒');
+  }
+  if (els.reminderSave) els.reminderSave.textContent = editing ? (isEn ? 'Save changes' : '保存修改') : (isEn ? 'Save' : '保存');
+  if (els.reminderDelete) els.reminderDelete.hidden = !editing;
+  if (els.reminderEditCancel) els.reminderEditCancel.hidden = !editing;
+}
+
+function syncReminderModalLang() {
+  const isEn = calendarLang === 'en';
+  if (els.reminderTitleLabel) els.reminderTitleLabel.textContent = isEn ? 'Reminder' : '提醒内容';
+  if (els.reminderDateLabel) els.reminderDateLabel.textContent = isEn ? 'Date' : '日期';
+  if (els.reminderTimeLabel) els.reminderTimeLabel.textContent = isEn ? 'Time' : '时间';
+  if (els.reminderAlarmLabel) els.reminderAlarmLabel.textContent = isEn ? 'Alarm' : '闹钟提醒';
+  if (els.reminderRepeatLabel) els.reminderRepeatLabel.textContent = isEn ? 'Repeat' : '重复';
+  if (els.reminderCustomLabel) els.reminderCustomLabel.textContent = isEn ? 'Custom repeat' : '自定义重复';
+  if (els.reminderCustomEveryPrefix) els.reminderCustomEveryPrefix.textContent = isEn ? 'Every' : '每隔';
+  if (els.reminderCustomEverySuffix) els.reminderCustomEverySuffix.textContent = isEn ? '' : '重复';
+  if (els.reminderTitleInput) els.reminderTitleInput.placeholder = isEn ? 'e.g. Meeting, medicine, anniversary' : '例如：开会、吃药、纪念日';
+  if (els.reminderCancel) els.reminderCancel.textContent = isEn ? 'Cancel' : '取消';
+  if (els.reminderEditCancel) els.reminderEditCancel.textContent = isEn ? 'Cancel edit' : '取消编辑';
+  if (els.reminderDelete) els.reminderDelete.textContent = isEn ? 'Delete' : '删除';
+  const repeatLabels = isEn ? CALENDAR_REMINDER_REPEAT_LABELS_EN : CALENDAR_REMINDER_REPEAT_LABELS;
+  if (els.reminderRepeatSelect) {
+    Array.from(els.reminderRepeatSelect.options).forEach((option) => {
+      option.textContent = repeatLabels[option.value] || option.value;
+    });
+  }
+  const unitLabels = isEn ? CALENDAR_REMINDER_UNIT_LABELS_EN : CALENDAR_REMINDER_UNIT_LABELS;
+  if (els.reminderCustomUnit) {
+    Array.from(els.reminderCustomUnit.options).forEach((option) => {
+      option.textContent = unitLabels[option.value] || option.value;
+    });
+  }
+  syncReminderModalMode();
+}
+
+function readReminderFormDraft() {
+  const dateObj = parseSolarDateKey(els.reminderDateInput ? els.reminderDateInput.value : '');
+  const dateKey = dateObj ? calendarDateKey(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()) : '';
+  const time = normalizeReminderTime(els.reminderTimeInput ? els.reminderTimeInput.value : '');
+  const repeatRaw = els.reminderRepeatSelect ? els.reminderRepeatSelect.value : 'none';
+  const repeat = CALENDAR_REMINDER_REPEAT_VALUES.includes(repeatRaw) ? repeatRaw : 'none';
+  const everyRaw = Math.round(Number(els.reminderCustomEvery ? els.reminderCustomEvery.value : 1));
+  const customEvery = Number.isFinite(everyRaw) ? clamp(everyRaw, 1, 365) : 1;
+  const unitRaw = els.reminderCustomUnit ? els.reminderCustomUnit.value : 'day';
+  const customUnit = CALENDAR_REMINDER_UNIT_VALUES.includes(unitRaw) ? unitRaw : 'day';
+  return {
+    id: editingReminderId,
+    title: normalizeReminderTitle(els.reminderTitleInput ? els.reminderTitleInput.value : ''),
+    date: dateKey,
+    time,
+    alarm: els.reminderAlarmToggle ? Boolean(els.reminderAlarmToggle.checked) : true,
+    repeat,
+    customEvery,
+    customUnit,
+    createdAt: 0,
+  };
+}
+
+function updateReminderPreview() {
+  if (!els.reminderPreview) return;
+  const isEn = calendarLang === 'en';
+  const draft = readReminderFormDraft();
+  const dateObj = parseSolarDateKey(draft.date);
+  if (!dateObj || !draft.time) {
+    els.reminderPreview.textContent = isEn ? 'Please enter a valid date and time' : '请填写有效的日期和时间';
+    els.reminderPreview.classList.add('is-invalid');
+    return;
+  }
+  els.reminderPreview.classList.remove('is-invalid');
+  const parts = [
+    `${isEn ? 'Reminder time: ' : '提醒时间：'}${formatCountdownDate(dateObj, isEn)} ${draft.time}`,
+  ];
+  parts.push(`${isEn ? 'Repeat: ' : '重复：'}${reminderRepeatText(draft, isEn)}`);
+  parts.push(draft.alarm ? (isEn ? 'Alarm on' : '闹钟开') : (isEn ? 'Alarm off' : '闹钟关'));
+  if (draft.repeat !== 'none') {
+    const next = reminderNextOccurrence(draft, new Date());
+    if (next) {
+      parts.push(`${isEn ? 'Next: ' : '下次：'}${formatCountdownDate(next, isEn)} ${pad2(next.getHours())}:${pad2(next.getMinutes())}`);
+    }
+  }
+  els.reminderPreview.textContent = parts.join(isEn ? ' · ' : '；');
+}
+
+function renderReminderList() {
+  if (!els.reminderList || !els.reminderListWrap) return;
+  const isEn = calendarLang === 'en';
+  const inputDate = els.reminderDateInput ? parseSolarDateKey(els.reminderDateInput.value) : null;
+  const dateObj = inputDate || parseSolarDateKey(reminderModalDateKey);
+  const list = dateObj ? remindersForDate(dateObj) : [];
+  els.reminderListWrap.hidden = list.length === 0;
+  if (els.reminderListTitle) {
+    els.reminderListTitle.textContent = isEn ? `Reminders on this day (${list.length})` : `当日提醒（${list.length}）`;
+  }
+  const frag = document.createDocumentFragment();
+  list.forEach((item) => {
+    const row = makeEl('li', 'calendar-reminder-item');
+    row.dataset.reminderId = item.id;
+    if (item.id === editingReminderId) row.classList.add('is-editing');
+    const mainBtn = makeEl('button', 'calendar-reminder-item-main');
+    mainBtn.type = 'button';
+    mainBtn.dataset.reminderEdit = item.id;
+    mainBtn.title = isEn ? 'Click to edit' : '点击编辑';
+    mainBtn.appendChild(makeEl('span', 'calendar-reminder-item-time', item.time));
+    mainBtn.appendChild(makeEl('span', 'calendar-reminder-item-title', item.title));
+    mainBtn.appendChild(makeEl('span', 'calendar-reminder-item-meta', reminderMetaText(item, isEn)));
+    const delBtn = makeEl('button', 'calendar-reminder-item-delete');
+    delBtn.type = 'button';
+    delBtn.dataset.reminderDelete = item.id;
+    delBtn.title = isEn ? 'Delete' : '删除';
+    delBtn.setAttribute('aria-label', isEn ? `Delete reminder ${item.title}` : `删除提醒 ${item.title}`);
+    delBtn.appendChild(svgIcon('i-close'));
+    row.append(mainBtn, delBtn);
+    frag.appendChild(row);
+  });
+  els.reminderList.replaceChildren(frag);
+}
+
+function resetReminderFormToAdd(dateKey) {
+  editingReminderId = '';
+  const dateObj = parseSolarDateKey(dateKey) || new Date();
+  const key = calendarDateKey(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  reminderModalDateKey = key;
+  if (els.reminderTitleInput) els.reminderTitleInput.value = '';
+  if (els.reminderDateInput) els.reminderDateInput.value = key;
+  if (els.reminderTimeInput) els.reminderTimeInput.value = reminderDefaultTime(key);
+  if (els.reminderAlarmToggle) els.reminderAlarmToggle.checked = true;
+  if (els.reminderRepeatSelect) els.reminderRepeatSelect.value = 'none';
+  if (els.reminderCustomEvery) els.reminderCustomEvery.value = '1';
+  if (els.reminderCustomUnit) els.reminderCustomUnit.value = 'day';
+  syncReminderCustomRow();
+  renderReminderList();
+  updateReminderPreview();
+}
+
+function startReminderEdit(id) {
+  const item = calendarReminders.find((entry) => entry.id === id);
+  if (!item) return;
+  editingReminderId = item.id;
+  if (els.reminderTitleInput) els.reminderTitleInput.value = item.title;
+  if (els.reminderDateInput) els.reminderDateInput.value = item.date;
+  if (els.reminderTimeInput) els.reminderTimeInput.value = item.time;
+  if (els.reminderAlarmToggle) els.reminderAlarmToggle.checked = item.alarm !== false;
+  if (els.reminderRepeatSelect) els.reminderRepeatSelect.value = CALENDAR_REMINDER_REPEAT_VALUES.includes(item.repeat) ? item.repeat : 'none';
+  if (els.reminderCustomEvery) els.reminderCustomEvery.value = String(clamp(Math.round(Number(item.customEvery)) || 1, 1, 365));
+  if (els.reminderCustomUnit) els.reminderCustomUnit.value = CALENDAR_REMINDER_UNIT_VALUES.includes(item.customUnit) ? item.customUnit : 'day';
+  syncReminderCustomRow();
+  syncReminderModalMode();
+  renderReminderList();
+  updateReminderPreview();
+}
+
+function openReminderModal(dateKey, { reminderId = '', trigger = null } = {}) {
+  if (!calendarViewOpen || reminderModalOpen || !els.reminderModal) return;
+  const dateObj = parseSolarDateKey(dateKey);
+  if (!dateObj) return;
+  if (countdownModalOpen) closeCountdownModal({ restoreFocus: false });
+  if (calendarJumpOpen) closeCalendarJumpModal({ restoreFocus: false });
+  reminderModalOpen = true;
+  reminderReturnFocus = trigger instanceof HTMLElement ? trigger : null;
+  resetReminderFormToAdd(calendarDateKey(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  syncReminderModalLang();
+  syncReminderModalMode();
+  els.reminderModal.hidden = false;
+  void els.reminderModal.offsetWidth;
+  els.reminderModal.classList.add('is-open');
+  if (reminderId) startReminderEdit(reminderId);
+  window.setTimeout(() => {
+    if (reminderModalOpen && els.reminderTitleInput && typeof els.reminderTitleInput.focus === 'function') {
+      els.reminderTitleInput.focus({ preventScroll: true });
+    }
+  }, 30);
+}
+
+function closeReminderModal({ restoreFocus = true } = {}) {
+  if (!reminderModalOpen) return;
+  reminderModalOpen = false;
+  editingReminderId = '';
+  if (els.reminderModal) {
+    els.reminderModal.classList.remove('is-open');
+    els.reminderModal.hidden = true;
+  }
+  const target = reminderReturnFocus;
+  reminderReturnFocus = null;
+  if (restoreFocus && target && document.contains(target) && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
+
+async function confirmReminderSave() {
+  if (!reminderModalOpen) return;
+  const isEn = calendarLang === 'en';
+  const title = normalizeReminderTitle(els.reminderTitleInput ? els.reminderTitleInput.value : '');
+  if (!title) {
+    toast(isEn ? 'Please enter the reminder' : '请输入提醒内容', true);
+    if (els.reminderTitleInput) els.reminderTitleInput.focus({ preventScroll: true });
+    return;
+  }
+  const dateObj = parseSolarDateKey(els.reminderDateInput ? els.reminderDateInput.value : '');
+  if (!dateObj) {
+    toast(isEn ? 'Please choose a valid date' : '请选择有效日期', true);
+    if (els.reminderDateInput) els.reminderDateInput.focus({ preventScroll: true });
+    return;
+  }
+  const time = normalizeReminderTime(els.reminderTimeInput ? els.reminderTimeInput.value : '');
+  if (!time) {
+    toast(isEn ? 'Please enter a valid time' : '请填写有效时间（时:分）', true);
+    if (els.reminderTimeInput) els.reminderTimeInput.focus({ preventScroll: true });
+    return;
+  }
+  const draft = readReminderFormDraft();
+  const dateKey = calendarDateKey(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  const every = draft.repeat === 'custom' ? draft.customEvery : 1;
+  const unit = draft.repeat === 'custom' ? draft.customUnit : 'day';
+  if (els.reminderCustomEvery && draft.repeat === 'custom') els.reminderCustomEvery.value = String(every);
+  const existingIndex = editingReminderId ? calendarReminders.findIndex((entry) => entry.id === editingReminderId) : -1;
+  const existing = existingIndex >= 0 ? calendarReminders[existingIndex] : null;
+  const scheduleChanged = !existing ||
+    existing.date !== dateKey ||
+    existing.time !== time ||
+    existing.repeat !== draft.repeat ||
+    (draft.repeat === 'custom' && (existing.customEvery !== every || existing.customUnit !== unit));
+  const reminder = {
+    id: existing ? existing.id : createReminderId(),
+    title,
+    date: dateKey,
+    time,
+    alarm: draft.alarm,
+    repeat: draft.repeat,
+    customEvery: every,
+    customUnit: unit,
+    createdAt: existing ? existing.createdAt || Date.now() : Date.now(),
+    updatedAt: Date.now(),
+    lastNotifiedKey: existing && !scheduleChanged ? existing.lastNotifiedKey || '' : '',
+  };
+  const previous = calendarReminders.slice();
+  if (existingIndex >= 0) calendarReminders[existingIndex] = reminder;
+  else calendarReminders.push(reminder);
+  const saved = await persistCalendarReminders();
+  if (!saved) {
+    calendarReminders = previous;
+    return;
+  }
+  calendarViewYear = dateObj.getFullYear();
+  calendarViewMonth = dateObj.getMonth();
+  calendarSelectedKey = dateKey;
+  closeReminderModal({ restoreFocus: false });
+  renderCalendarView();
+  toast(
+    existing
+      ? (isEn ? 'Reminder updated' : '已保存修改')
+      : (isEn ? 'Reminder added' : '已添加提醒')
+  );
+}
+
+async function deleteReminderById(id) {
+  const index = calendarReminders.findIndex((entry) => entry.id === id);
+  if (index < 0) return;
+  const isEn = calendarLang === 'en';
+  const previous = calendarReminders.slice();
+  calendarReminders.splice(index, 1);
+  const saved = await persistCalendarReminders();
+  if (!saved) {
+    calendarReminders = previous;
+    return;
+  }
+  if (editingReminderId === id) {
+    const fallbackDate = els.reminderDateInput && parseSolarDateKey(els.reminderDateInput.value)
+      ? els.reminderDateInput.value
+      : reminderModalDateKey;
+    resetReminderFormToAdd(fallbackDate);
+    syncReminderModalLang();
+    syncReminderModalMode();
+  } else if (reminderModalOpen) {
+    renderReminderList();
+  }
+  if (calendarViewOpen) renderCalendarView();
+  toast(isEn ? 'Reminder deleted' : '已删除提醒');
+}
+
+/** 找出当前时间窗口内到期且尚未触发过的提醒（同一 occurrenceKey 只触发一次）。 */
+function collectDueReminders(list, now = new Date()) {
+  const due = [];
+  const dateKey = calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+  const nowMs = now.getTime();
+  (Array.isArray(list) ? list : []).forEach((reminder) => {
+    if (!reminder || reminder.alarm === false) return;
+    const time = normalizeReminderTime(reminder.time);
+    if (!time || !reminderOccursOnDate(reminder, now)) return;
+    const [hh, mm] = time.split(':').map(Number);
+    const occurrenceMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0).getTime();
+    const diff = nowMs - occurrenceMs;
+    if (diff < 0 || diff > CALENDAR_REMINDER_DUE_WINDOW_MS) return;
+    const key = `${dateKey}T${time}`;
+    if (reminder.lastNotifiedKey === key) return;
+    due.push({ reminder, key, occurrenceMs });
+  });
+  return due;
+}
+
+function handleReminderFiredLocally(fired) {
+  const firedAt = Number(fired && fired.firedAt) || 0;
+  if (!firedAt || firedAt === handledReminderFiredAt) return;
+  handledReminderFiredAt = firedAt;
+  if (document.hidden) return;
+  showReminderAlert(fired);
+}
+
+function playReminderChime() {
+  try {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    if (!reminderAudioCtx) reminderAudioCtx = new AudioCtor();
+    const ctx = reminderAudioCtx;
+    if (ctx.state === 'suspended') {
+      const resumed = ctx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+    }
+    const startAt = ctx.currentTime + 0.02;
+    [0, 0.28, 0.56].forEach((offset, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(index % 2 ? 988 : 784, startAt + offset);
+      gain.gain.setValueAtTime(0.0001, startAt + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, startAt + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + offset + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt + offset);
+      osc.stop(startAt + offset + 0.26);
+    });
+  } catch (_) {
+    /* 浏览器未授权自动播放时静默失败，仍显示弹窗 */
+  }
+}
+
+function showReminderAlert(fired) {
+  if (!els.reminderAlert) return;
+  const isEn = calendarLang === 'en';
+  const title = normalizeReminderTitle(fired && fired.title) || (isEn ? 'Reminder' : '提醒');
+  const dateObj = parseSolarDateKey(fired && fired.dateKey ? fired.dateKey : '');
+  const dateText = dateObj ? formatCountdownDate(dateObj, isEn) : (fired && fired.dateKey ? String(fired.dateKey) : '');
+  if (els.reminderAlertKicker) els.reminderAlertKicker.textContent = isEn ? 'ALARM' : '闹钟提醒';
+  if (els.reminderAlertTitle) els.reminderAlertTitle.textContent = title;
+  if (els.reminderAlertTime) els.reminderAlertTime.textContent = [dateText, fired && fired.time ? String(fired.time) : ''].filter(Boolean).join(' ');
+  if (els.reminderAlertDismiss) els.reminderAlertDismiss.textContent = isEn ? 'OK' : '知道了';
+  els.reminderAlert.hidden = false;
+  if (!document.hidden) playReminderChime();
+  window.setTimeout(() => {
+    if (els.reminderAlert && !els.reminderAlert.hidden && els.reminderAlertDismiss) {
+      els.reminderAlertDismiss.focus({ preventScroll: true });
+    }
+  }, 30);
+}
+
+function hideReminderAlert() {
+  if (!els.reminderAlert) return;
+  els.reminderAlert.hidden = true;
+}
+
+async function checkDueRemindersInPage() {
+  if (document.hidden || reminderChecking) return;
+  if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) return;
+  const now = new Date();
+  if (!collectDueReminders(calendarReminders, now).length) return;
+  reminderChecking = true;
+  try {
+    const latest = await readCalendarRemindersFromStorage();
+    if (!latest) return;
+    const latestDue = collectDueReminders(latest, new Date());
+    calendarReminders = latest;
+    if (!latestDue.length) return;
+    const baseTime = Date.now();
+    const firedList = latestDue.map((entry, index) => {
+      entry.reminder.lastNotifiedKey = entry.key;
+      return {
+        id: entry.reminder.id,
+        title: entry.reminder.title,
+        dateKey: entry.key.slice(0, 10),
+        time: entry.reminder.time,
+        occurrenceKey: entry.key,
+        firedAt: baseTime + index,
+      };
+    });
+    await chrome.storage.local.set({
+      [CALENDAR_REMINDERS_KEY]: latest,
+      [CALENDAR_REMINDER_FIRED_KEY]: firedList[firedList.length - 1],
+    });
+    firedList.forEach((fired) => {
+      handleReminderFiredLocally(fired);
+      try {
+        const pending = chrome.runtime.sendMessage({ type: 'REMINDER_FIRED', fired });
+        if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+      } catch (_) {
+        /* 后台不可用时忽略 */
+      }
+    });
+  } catch (_) {
+    /* 存储异常时忽略，下次轮询继续 */
+  } finally {
+    reminderChecking = false;
+  }
+}
+
+function onCalendarReminderStorageChanged(changes, area) {
+  if (area !== 'local') return;
+  if (changes[CALENDAR_REMINDERS_KEY]) {
+    calendarReminders = normalizeReminderList(changes[CALENDAR_REMINDERS_KEY].newValue);
+    if (reminderModalOpen) {
+      renderReminderList();
+      updateReminderPreview();
+    }
+    if (calendarViewOpen) renderCalendarView();
+  }
+  const firedChange = changes[CALENDAR_REMINDER_FIRED_KEY];
+  if (firedChange && firedChange.newValue) handleReminderFiredLocally(firedChange.newValue);
+}
+
+function startCalendarReminderRuntime() {
+  if (globalThis.chrome && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener(onCalendarReminderStorageChanged);
+  }
+  loadCalendarReminders().catch(() => {});
+  window.clearInterval(reminderPollTimer);
+  reminderPollTimer = window.setInterval(() => {
+    checkDueRemindersInPage().catch(() => {});
+  }, CALENDAR_REMINDER_POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkDueRemindersInPage().catch(() => {});
+  });
+}
+
 function renderCalendarView() {
   if (!els.calendarGrid) return;
   cancelCalendarPageTurn();
@@ -14366,16 +16744,21 @@ function renderCalendarView() {
       continue;
     }
     const date = new Date(year, monthIndex, day);
+    const dateKey = calendarDateKey(year, monthIndex, day);
     const weekday = date.getDay();
     const info = getCalendarInfo(date);
     const isToday = isCurrentMonth && day === today;
-    const isSelected = calendarSelectedKey === calendarDateKey(year, monthIndex, day);
+    const isSelected = calendarSelectedKey === dateKey;
+    const dayReminders = remindersForDate(date);
     const classes = ['cal-cell'];
     if (weekday === 0 || weekday === 6) classes.push('is-weekend');
     if (isToday) classes.push('is-today');
     if (isSelected) classes.push('is-selected');
+    if (dayReminders.length) classes.push('has-reminder');
     const cell = makeEl('div', classes.join(' '));
     cell.setAttribute('role', 'gridcell');
+    cell.dataset.date = dateKey;
+    if (dayReminders.length) cell.setAttribute('aria-haspopup', 'dialog');
     // 英文模式：节日、农历日期改为英文表述
     const festivals = info.festivals.map((name) => (isEn ? CAL_FESTIVAL_EN[name] || name : name));
     const lunar = info.lunar;
@@ -14394,16 +16777,27 @@ function renderCalendarView() {
         ? `Lunar ${lunar.isLeap ? 'leap ' : ''}month ${lunar.month} day ${lunar.day}`
         : `农历${lunar.isLeap ? '闰' : ''}${LUNAR_MONTH_NAMES[lunar.month - 1]}月${LUNAR_DAY_NAMES[lunar.day - 1]}`
       : '';
-    const aria = isEn
+    const reminderSummary = dayReminders
+      .map((item) => `${item.time} ${item.title}${item.alarm === false ? (isEn ? ' (no alarm)' : '（不提醒）') : ''}`)
+      .join(isEn ? '; ' : '；');
+    const baseAria = isEn
       ? `${CAL_MONTHS_FULL_EN[monthIndex]} ${day}, ${year} ${CAL_WEEKDAYS_FULL_EN[weekday]}${lunarFull ? `, ${lunarFull}` : ''}${festivals.length ? `, ${festivals.join(', ')}` : ''
       }${isToday ? ', today' : ''}${isSelected ? ', selected' : ''}`
       : `${year}年${monthIndex + 1}月${day}日 星期${weekdayNames[weekday]}${lunarFull ? ` ${lunarFull}` : ''}${festivals.length ? ` ${festivals.join('、')}` : ''
       }${isToday ? ' 今天' : ''}${isSelected ? ' 已选中' : ''}`;
+    const aria = reminderSummary
+      ? `${baseAria}${isEn ? `, reminders: ${reminderSummary}` : `，提醒：${reminderSummary}`}`
+      : baseAria;
     cell.setAttribute('aria-label', aria);
-    cell.title = aria;
+    cell.title = `${aria}\n${isEn ? 'Click to add or edit reminders' : '点击添加 / 编辑提醒'}`;
     const solar = makeEl('span', 'cal-solar', String(day));
     const lunarEl = makeEl('span', `cal-lunar${info.isFestival ? ' is-festival' : ''}`, lunarLabel);
     cell.append(solar, lunarEl);
+    if (dayReminders.length) {
+      const dot = makeEl('span', 'cal-reminder-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      cell.appendChild(dot);
+    }
     frag.appendChild(cell);
   }
   els.calendarGrid.replaceChildren(frag);
@@ -14434,6 +16828,13 @@ function bindImmersionEvents() {
     btn.addEventListener('click', (event) => {
       event.stopPropagation();
       openClockToolsSettings();
+    });
+  });
+  [els.clockBackBtn, els.calendarBackBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeImmersionView();
     });
   });
   if (els.calendarTodayBtn) els.calendarTodayBtn.addEventListener('click', goToCalendarToday);
@@ -14497,6 +16898,87 @@ function bindImmersionEvents() {
       if (event.target === els.countdownModal) closeCountdownModal();
     });
   }
+  // 日历提醒：点击日期格子弹出提醒编辑窗口
+  if (els.calendarGrid) {
+    els.calendarGrid.addEventListener('click', (event) => {
+      const cell = event.target instanceof Element ? event.target.closest('.cal-cell') : null;
+      if (!cell || cell.classList.contains('is-empty') || !cell.dataset.date) return;
+      openReminderModal(cell.dataset.date, { trigger: cell });
+    });
+  }
+  if (els.reminderForm) {
+    els.reminderForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      confirmReminderSave().catch(() => {});
+    });
+  }
+  if (els.reminderCancel) els.reminderCancel.addEventListener('click', () => closeReminderModal());
+  if (els.reminderEditCancel) {
+    els.reminderEditCancel.addEventListener('click', () => {
+      resetReminderFormToAdd(reminderModalDateKey);
+      syncReminderModalLang();
+      syncReminderModalMode();
+      if (els.reminderTitleInput) els.reminderTitleInput.focus({ preventScroll: true });
+    });
+  }
+  if (els.reminderDelete) {
+    els.reminderDelete.addEventListener('click', () => {
+      if (editingReminderId) deleteReminderById(editingReminderId).catch(() => {});
+    });
+  }
+  if (els.reminderDateInput) {
+    const onDateChange = () => {
+      updateReminderPreview();
+      renderReminderList();
+    };
+    els.reminderDateInput.addEventListener('input', onDateChange);
+    els.reminderDateInput.addEventListener('change', onDateChange);
+  }
+  if (els.reminderTimeInput) {
+    els.reminderTimeInput.addEventListener('input', updateReminderPreview);
+    els.reminderTimeInput.addEventListener('change', updateReminderPreview);
+  }
+  if (els.reminderRepeatSelect) {
+    els.reminderRepeatSelect.addEventListener('change', () => {
+      syncReminderCustomRow();
+      updateReminderPreview();
+    });
+  }
+  if (els.reminderCustomEvery) {
+    els.reminderCustomEvery.addEventListener('input', updateReminderPreview);
+    els.reminderCustomEvery.addEventListener('change', updateReminderPreview);
+  }
+  if (els.reminderCustomUnit) els.reminderCustomUnit.addEventListener('change', updateReminderPreview);
+  if (els.reminderAlarmToggle) els.reminderAlarmToggle.addEventListener('change', updateReminderPreview);
+  if (els.reminderList) {
+    els.reminderList.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const deleteBtn = target.closest('[data-reminder-delete]');
+      if (deleteBtn) {
+        deleteReminderById(deleteBtn.dataset.reminderDelete || '').catch(() => {});
+        return;
+      }
+      const editBtn = target.closest('[data-reminder-edit]');
+      if (editBtn) {
+        startReminderEdit(editBtn.dataset.reminderEdit || '');
+        return;
+      }
+      const row = target.closest('.calendar-reminder-item');
+      if (row && row.dataset.reminderId) startReminderEdit(row.dataset.reminderId);
+    });
+  }
+  if (els.reminderModal) {
+    els.reminderModal.addEventListener('click', (event) => {
+      if (event.target === els.reminderModal) closeReminderModal();
+    });
+  }
+  if (els.reminderAlert) {
+    els.reminderAlert.addEventListener('click', (event) => {
+      if (event.target === els.reminderAlert) hideReminderAlert();
+    });
+  }
+  if (els.reminderAlertDismiss) els.reminderAlertDismiss.addEventListener('click', hideReminderAlert);
   if (els.calendarJumpBtn) els.calendarJumpBtn.addEventListener('click', openCalendarJumpModal);
   if (els.calendarJumpCancel) els.calendarJumpCancel.addEventListener('click', () => closeCalendarJumpModal());
   if (els.calendarJumpConfirm) els.calendarJumpConfirm.addEventListener('click', confirmCalendarJump);
@@ -14576,6 +17058,7 @@ function bindImmersionEvents() {
 /* ---------------------------------- 初始化 --------------------------------- */
 
 async function init() {
+  loadBingActiveHost();
   ui = await loadUi();
   loadBingWallpaperCache();
   loadBingGalleryCache();
@@ -14607,7 +17090,7 @@ async function init() {
   updateAdminLockUi();
   renderHomeDisplayControls();
   applyHomeDisplayPrefs();
-  initTimerUi();
+  await initTimerUi();
   tickClock();
   clockTimer = window.setInterval(tickClock, 1000);
 
@@ -14629,6 +17112,8 @@ async function init() {
   bindUpdateEvents();
   bindImmersionEvents();
   bindTimerEvents();
+  startTimerStateSync();
+  startCalendarReminderRuntime();
   document.addEventListener('keydown', onGlobalKeydown);
   document.addEventListener('click', onDocumentClickHideNavBody, true);
   // 阻止双击（含三击）在任意页面元素及输入框内选中文字
@@ -14657,6 +17142,16 @@ async function init() {
   });
   // 每日必应壁纸：初始化后拉取当日图片（当天已缓存时不发请求）
   void refreshBingWallpaper();
+  // 点击系统闹钟通知后打开：newtab.html?open=calendar 直接进入全屏日历
+  try {
+    const openTarget = new URLSearchParams(window.location.search).get('open');
+    if (openTarget === 'calendar') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      openCalendarView();
+    }
+  } catch (error) {
+    console.error('[iNewTab] open calendar from query failed:', error);
+  }
 }
 
 init().catch((error) => {

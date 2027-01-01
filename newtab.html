@@ -176,7 +176,19 @@
           </button>
           <button class="search-submit"
                   id="searchSubmit"
-                  type="submit">搜索</button>
+                  type="submit"
+                  aria-label="搜索"
+                  title="搜索">
+            <svg class="search-submit-icon"
+                 viewBox="0 0 1024 1024"
+                 aria-hidden="true"
+                 focusable="false">
+              <path d="M263.552 263.552a317.056 317.056 0 0 1 478.165333 414.08l98.346667 98.389333a45.312 45.312 0 0 1-64.042667 64.042667l-98.389333-98.346667A317.141333 317.141333 0 0 1 263.552 263.552z m64.042667 64.042667a226.474667 226.474667 0 1 0 320.298666 320.298666 226.474667 226.474667 0 0 0-320.298666-320.298666z"
+                    fill="currentColor"></path>
+              <path d="M359.637333 359.637333A45.312 45.312 0 0 1 423.68 423.68c-35.413333 35.413333-35.413333 92.757333 0 128.128a45.312 45.312 0 0 1-64.042667 64.042667 181.205333 181.205333 0 0 1 0-256.213334z"
+                    fill="currentColor"></path>
+            </svg>
+          </button>
         </form>
 
         <div class="engine-menu"
@@ -243,6 +255,85 @@
        role="status"
        aria-live="polite"></div>
 
+  <!-- 日历闹钟提醒：到达提醒时间时弹出（页面可见时同时播放提示音） -->
+  <div class="reminder-alert"
+       id="reminderAlert"
+       role="alertdialog"
+       aria-modal="true"
+       aria-labelledby="reminderAlertTitle"
+       aria-describedby="reminderAlertTime"
+       hidden>
+    <div class="reminder-alert-card">
+      <div class="reminder-alert-icon"
+           aria-hidden="true">
+        <svg class="ico">
+          <use href="#i-bell"></use>
+        </svg>
+      </div>
+      <div class="reminder-alert-body">
+        <div class="reminder-alert-kicker"
+             id="reminderAlertKicker">闹钟提醒</div>
+        <div class="reminder-alert-title"
+             id="reminderAlertTitle"></div>
+        <div class="reminder-alert-time"
+             id="reminderAlertTime"></div>
+      </div>
+      <button class="reminder-alert-dismiss"
+              id="reminderAlertDismiss"
+              type="button">知道了</button>
+    </div>
+  </div>
+
+  <!-- 倒计时结束全屏提醒：0.5 透明度遮罩 + 巨大闹钟图标 + 红色「结束」按钮（只能点击结束停止提示音） -->
+  <div class="timer-alert"
+       id="timerAlert"
+       role="alertdialog"
+       aria-modal="true"
+       aria-label="倒计时结束"
+       hidden>
+    <div class="timer-alert-dialog">
+      <div class="timer-alert-icon"
+           aria-hidden="true">
+        <svg class="timer-alert-clock"
+             viewBox="0 0 200 200"
+             xmlns="http://www.w3.org/2000/svg">
+          <line x1="62"
+                y1="42"
+                x2="34"
+                y2="16"
+                stroke="#474c59"
+                stroke-width="18"
+                stroke-linecap="round" />
+          <line x1="138"
+                y1="42"
+                x2="166"
+                y2="16"
+                stroke="#474c59"
+                stroke-width="18"
+                stroke-linecap="round" />
+          <circle cx="100"
+                  cy="112"
+                  r="62"
+                  fill="none"
+                  stroke="#474c59"
+                  stroke-width="18" />
+          <polyline points="100,68 100,112 130,138"
+                    fill="none"
+                    stroke="#6cc04a"
+                    stroke-width="13"
+                    stroke-linecap="round"
+                    stroke-linejoin="round" />
+        </svg>
+      </div>
+      <button class="timer-alert-dismiss"
+              id="timerAlertDismiss"
+              type="button"><span class="timer-alert-dismiss-label"><span class="timer-alert-dismiss-spacer"
+                      aria-hidden="true"></span><span class="timer-alert-dismiss-text">结束</span><span class="timer-alert-sound-end"
+                      id="timerAlertSoundEnd"
+                      aria-hidden="true"></span></span></button>
+    </div>
+  </div>
+
   <!-- 全屏时钟界面 -->
   <section class="immersion clock-view"
            id="clockView"
@@ -251,6 +342,16 @@
            aria-label="全屏时钟"
            tabindex="-1"
            hidden>
+    <button class="icon-glass immersion-back-btn"
+            id="clockBackBtn"
+            type="button"
+            aria-label="返回首页"
+            title="返回首页">
+      <svg class="ico"
+           aria-hidden="true">
+        <use href="#i-back"></use>
+      </svg>
+    </button>
     <button class="icon-glass immersion-settings-btn"
             id="clockSettingsBtn"
             type="button"
@@ -535,6 +636,16 @@
            aria-label="日历"
            tabindex="-1"
            hidden>
+    <button class="icon-glass immersion-back-btn"
+            id="calendarBackBtn"
+            type="button"
+            aria-label="返回首页"
+            title="返回首页">
+      <svg class="ico"
+           aria-hidden="true">
+        <use href="#i-back"></use>
+      </svg>
+    </button>
     <button class="icon-glass immersion-settings-btn"
             id="calendarSettingsBtn"
             type="button"
@@ -571,7 +682,7 @@
              id="calendarRings"
              aria-hidden="true"></div>
         <div class="calendar-sheet">
-          <!-- 月份行：两侧切月按钮与月份同一行，距 calendar-sheet 容器左右各 50px -->
+          <!-- 月份行：两侧切月按钮与月份同一行，距 calendar-sheet 容器左右各 10px -->
           <div class="calendar-head-row">
             <button class="calendar-today-btn calendar-nav-btn calendar-prev-btn is-visible"
                     id="calendarPrevBtn"
@@ -621,7 +732,7 @@
                id="calendarGrid"
                role="grid"
                aria-label="日期"></div>
-          <!-- 右侧圆形按钮：距台历右边缘 50px，与上/下月按钮同一列；「今天」对齐表格最后一行（仅非当前月显示），「跳转」对齐倒数第二行（始终显示） -->
+          <!-- 右侧圆形按钮：距台历右边缘 10px，与上/下月按钮同一列；「今天」对齐表格最后一行（仅非当前月显示），「跳转」对齐倒数第二行（始终显示） -->
           <button class="calendar-today-btn"
                   id="calendarTodayBtn"
                   type="button"
@@ -764,6 +875,138 @@
         </form>
       </div>
     </div>
+    <!-- 日历提醒弹窗：点击日期格子打开，可添加 / 编辑 / 删除提醒事件（日期、时间、闹钟提醒、重复） -->
+    <div class="calendar-jump-modal calendar-reminder-modal"
+         id="reminderModal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="reminderModalTitle"
+         hidden>
+      <div class="calendar-jump-card calendar-reminder-card">
+        <div class="calendar-jump-title"
+             id="reminderModalTitle">添加提醒</div>
+        <form class="calendar-reminder-form"
+              id="reminderForm"
+              novalidate>
+          <label class="calendar-countdown-field">
+            <span class="calendar-countdown-field-label"
+                  id="reminderTitleLabel">提醒内容</span>
+            <input class="calendar-jump-input"
+                   id="reminderTitleInput"
+                   type="text"
+                   maxlength="60"
+                   placeholder="例如：开会、吃药、纪念日"
+                   autocomplete="off"
+                   aria-labelledby="reminderTitleLabel">
+          </label>
+          <div class="calendar-reminder-row">
+            <label class="calendar-countdown-field calendar-reminder-date-field">
+              <span class="calendar-countdown-field-label"
+                    id="reminderDateLabel">日期</span>
+              <input class="calendar-jump-input"
+                     id="reminderDateInput"
+                     type="date"
+                     min="1900-01-01"
+                     max="2100-12-31"
+                     aria-labelledby="reminderDateLabel">
+            </label>
+            <label class="calendar-countdown-field calendar-reminder-time-field">
+              <span class="calendar-countdown-field-label"
+                    id="reminderTimeLabel">时间</span>
+              <input class="calendar-jump-input"
+                     id="reminderTimeInput"
+                     type="time"
+                     step="60"
+                     aria-labelledby="reminderTimeLabel">
+            </label>
+          </div>
+          <div class="calendar-reminder-row calendar-reminder-options">
+            <div class="calendar-reminder-switch-field">
+              <span class="calendar-countdown-field-label"
+                    id="reminderAlarmLabel">闹钟提醒</span>
+              <label class="switch calendar-reminder-switch"
+                     title="开启后到点发出闹钟提醒">
+                <input type="checkbox"
+                       id="reminderAlarmToggle"
+                       checked
+                       aria-labelledby="reminderAlarmLabel">
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <label class="calendar-countdown-field calendar-reminder-repeat-field">
+              <span class="calendar-countdown-field-label"
+                    id="reminderRepeatLabel">重复</span>
+              <select class="calendar-jump-select"
+                      id="reminderRepeatSelect"
+                      aria-labelledby="reminderRepeatLabel">
+                <option value="none">不重复</option>
+                <option value="daily">每天</option>
+                <option value="monthly">每月</option>
+                <option value="yearly">每年</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+          </div>
+          <div class="calendar-reminder-custom"
+               id="reminderCustomRow"
+               hidden>
+            <span class="calendar-countdown-field-label"
+                  id="reminderCustomLabel">自定义重复</span>
+            <div class="calendar-reminder-custom-line">
+              <span id="reminderCustomEveryPrefix">每隔</span>
+              <input class="calendar-jump-input calendar-reminder-every"
+                     id="reminderCustomEvery"
+                     type="number"
+                     min="1"
+                     max="365"
+                     step="1"
+                     value="1"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     aria-labelledby="reminderCustomLabel">
+              <select class="calendar-jump-select calendar-reminder-unit"
+                      id="reminderCustomUnit"
+                      aria-label="自定义重复单位">
+                <option value="day">天</option>
+                <option value="week">周</option>
+                <option value="month">月</option>
+                <option value="year">年</option>
+              </select>
+              <span id="reminderCustomEverySuffix">重复</span>
+            </div>
+          </div>
+          <div class="calendar-jump-preview calendar-reminder-preview"
+               id="reminderPreview"
+               aria-live="polite"></div>
+          <div class="calendar-reminder-list-wrap"
+               id="reminderListWrap"
+               hidden>
+            <div class="calendar-reminder-list-head">
+              <div class="calendar-reminder-list-title"
+                   id="reminderListTitle">当日提醒</div>
+            </div>
+            <ul class="calendar-reminder-list"
+                id="reminderList"></ul>
+          </div>
+          <div class="calendar-jump-actions calendar-reminder-actions">
+            <button class="calendar-jump-action calendar-reminder-edit-cancel"
+                    id="reminderEditCancel"
+                    type="button"
+                    hidden>取消编辑</button>
+            <button class="calendar-jump-action calendar-reminder-delete"
+                    id="reminderDelete"
+                    type="button"
+                    hidden>删除</button>
+            <button class="calendar-jump-action"
+                    id="reminderCancel"
+                    type="button">取消</button>
+            <button class="calendar-jump-action is-primary"
+                    id="reminderSave"
+                    type="submit">保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
 
   <!-- 设置中心：后台管理风格全屏面板 -->
@@ -865,7 +1108,7 @@
         </button>
       </nav>
       <div class="admin-side-foot">
-        <span>版本 v1.9.81</span>
+        <span>版本 v1.10.20</span>
         <span>本地运行 · 数据仅存本机</span>
       </div>
     </div>
@@ -1398,6 +1641,99 @@
             </div>
             <div class="engine-manage-list"
                  id="engineManageList"></div>
+            <div class="search-open-row"
+                 id="searchOpenModeRow">
+              <div class="search-open-text">
+                <div class="setting-label">搜索结果打开方式</div>
+                <div class="setting-desc">首页搜索框提交搜索、输入网址或点击联想项时，内容在新标签页还是当前页面打开（默认新标签页）</div>
+              </div>
+              <select class="select search-open-select"
+                      id="searchOpenModeSelect"
+                      aria-label="搜索结果打开方式">
+                <option value="newtab">新标签页（默认）</option>
+                <option value="current">当前页面</option>
+              </select>
+            </div>
+            <div class="search-auto-collapse-row"
+                 id="searchAutoCollapseRow">
+              <div class="search-open-text">
+                <div class="setting-label">搜索框自动折叠</div>
+                <div class="setting-desc">开启后，搜索框为空且页面闲置达到设定时间时自动折叠为搜索图标（默认 10 秒，最低 3 秒；点击图标或按空格 / `/` 可重新展开）</div>
+              </div>
+              <div class="search-auto-collapse-actions">
+                <div class="search-auto-collapse-time"
+                     id="searchAutoCollapseTimeBox"
+                     hidden>
+                  <label for="searchAutoCollapseSecondsInput">闲置</label>
+                  <input class="text-input search-auto-collapse-input"
+                         id="searchAutoCollapseSecondsInput"
+                         type="number"
+                         min="3"
+                         max="86400"
+                         step="1"
+                         inputmode="numeric"
+                         value="10"
+                         autocomplete="off"
+                         aria-label="搜索框自动折叠闲置时间（秒，最低 3 秒）">
+                  <span>秒后折叠</span>
+                </div>
+                <label class="switch"
+                       title="搜索框自动折叠">
+                  <input type="checkbox"
+                         id="searchAutoCollapseToggle"
+                         aria-label="搜索框自动折叠">
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="search-auto-collapse-row"
+                 id="searchButtonHideRow">
+              <div class="search-open-text">
+                <div class="setting-label">搜索按钮隐藏</div>
+                <div class="setting-desc">搜索框折叠且无内容达到所选时间后自动隐藏搜索按钮（默认折叠 10 秒后隐藏）；按任意键可重新显示按钮并展开搜索框（不聚焦、不输入内容）</div>
+              </div>
+              <select class="select search-open-select search-button-hide-select"
+                      id="searchButtonHideSelect"
+                      aria-label="搜索按钮隐藏时间">
+                <option value="off">关闭</option>
+                <option value="1">1 秒</option>
+                <option value="5">5 秒</option>
+                <option value="10"
+                        selected>10 秒（默认）</option>
+                <option value="30">30 秒</option>
+                <option value="60">60 秒</option>
+              </select>
+            </div>
+            <div class="search-auto-collapse-row"
+                 id="searchHideEffectRow">
+              <div class="search-open-text">
+                <div class="setting-label">搜索按钮关闭特效</div>
+                <div class="setting-desc">搜索按钮隐藏时播放的关闭特效：「关闭」不播放特效直接隐藏；「黑洞」旋转吸入黑洞（默认）；「飞升」像火箭一样先慢后快地向上飞出屏幕</div>
+              </div>
+              <select class="select search-open-select search-button-hide-select"
+                      id="searchHideEffectSelect"
+                      aria-label="搜索按钮关闭特效">
+                <option value="off">关闭</option>
+                <option value="blackhole"
+                        selected>黑洞（默认）</option>
+                <option value="ascend">飞升</option>
+              </select>
+            </div>
+            <div class="search-icon-row"
+                 id="searchButtonIconRow">
+              <label class="setting-label"
+                     for="searchButtonIconInput">搜索按钮图标</label>
+              <div class="setting-desc">仅支持 SVG 格式：粘贴完整 &lt;svg&gt;…&lt;/svg&gt; 代码即可替换首页搜索按钮图标；留空自动恢复默认搜索图标（默认图标不显示在此框中）。</div>
+              <textarea class="text-input search-icon-input"
+                        id="searchButtonIconInput"
+                        rows="3"
+                        placeholder="仅支持 SVG：粘贴 <svg …>…</svg> 代码，留空恢复默认图标"
+                        spellcheck="false"
+                        aria-label="搜索按钮图标（仅支持 SVG）"></textarea>
+              <p class="field-hint search-icon-hint"
+                 id="searchButtonIconHint"
+                 hidden></p>
+            </div>
           </div>
 
           <!-- 页面布局：下拉选择（自适应 / 每行5个 / 每行6个 / 每行7个 / 每行8个） -->
@@ -1475,18 +1811,6 @@
               </div>
               <div class="wallpaper-grid"
                    id="wallpaperGrid"></div>
-              <div class="custom-wall-row"
-                   id="customWallRow"
-                   hidden>
-                <span id="customWallLabel">已添加本地壁纸</span>
-                <button class="link-btn"
-                        id="replaceWallBtn"
-                        type="button">更换</button>
-                <button class="link-btn danger"
-                        id="removeWallBtn"
-                        type="button">删除</button>
-              </div>
-
               <p class="field-hint">点击缩略图切换壁纸（「每日必应」为当日必应壁纸，「自定义壁纸」可上传本地图片或填入图片链接），壁纸设置只保存在本机。</p>
             </div>
 
@@ -1691,6 +2015,21 @@
                           aria-label="全屏时钟默认打开页面">
                     <option value="time">翻页时钟</option>
                     <option value="timer">计时器</option>
+                  </select>
+                </div>
+              </div>
+              <div class="clock-pref-row">
+                <label for="timerSoundSelect">倒计时结束声音</label>
+                <div class="clock-pref-control">
+                  <select class="select clock-pref-select"
+                          id="timerSoundSelect"
+                          aria-label="倒计时结束声音">
+                    <option value="off">关闭</option>
+                    <option value="crisp"
+                            selected>清脆叮咚（默认）</option>
+                    <option value="alarm">经典闹铃</option>
+                    <option value="bell">钟声回响</option>
+                    <option value="beep">电子提示</option>
                   </select>
                 </div>
               </div>
@@ -2282,16 +2621,16 @@
               <div>
                 <div class="update-row-title">版本信息</div>
                 <div class="update-version"
-                     id="updateVersionText">v1.9.81</div>
+                     id="updateVersionText">v1.10.20</div>
               </div>
               <button class="update-btn"
                       id="checkUpdateBtn"
                       type="button"><span id="updateCheckLabel">检查更新</span></button>
             </div>
-            <p class="update-result"
-               id="updateResult"
-               role="status"
-               aria-live="polite"></p>
+            <div class="update-result"
+                 id="updateResult"
+                 role="status"
+                 aria-live="polite"></div>
             <div class="update-divider"></div>
             <div class="update-row">
               <div>
@@ -2318,9 +2657,11 @@
                         type="button">MIT 协议</button>
                 <span class="update-link-sep"
                       aria-hidden="true"></span>
-                <button class="update-link"
-                        id="linkFeedback"
-                        type="button">意见反馈</button>
+                <a class="update-link"
+                   id="linkGithub"
+                   href="https://github.com/itongxue/iNewTab"
+                   target="_blank"
+                   rel="noopener noreferrer">Github主页</a>
               </nav>
               <button class="update-copyright"
                       id="updateCopyright"
@@ -2739,6 +3080,17 @@
           <span class="custom-wall-status"
                 id="customWallStatus">未设置</span>
         </div>
+        <div class="custom-wall-current"
+             id="customWallCurrent"
+             hidden>
+          <span id="customWallLabel">已添加本地壁纸</span>
+          <button class="link-btn"
+                  id="replaceWallBtn"
+                  type="button">更换</button>
+          <button class="link-btn danger"
+                  id="removeWallBtn"
+                  type="button">删除</button>
+        </div>
         <div class="custom-wall-upload-row">
           <button class="btn btn-secondary btn-sm custom-wall-upload-btn"
                   id="uploadWallBtn"
@@ -2765,12 +3117,6 @@
         </div>
         <p class="field-hint"
            id="customWallHint">本地图片按原图保存到本机（可在「背景设置 → 压缩背景图片」中开启压缩），不会上传网络；图片链接直接作为壁纸（无需下载），填好后点击「应用链接」或按回车。支持 JPG / PNG / WebP / AVIF / GIF。</p>
-      </div>
-      <div class="editor-actions">
-        <span class="editor-spacer"></span>
-        <button class="btn btn-secondary btn-sm"
-                id="customWallCancelBtn"
-                type="button">关闭</button>
       </div>
     </div>
   </div>
@@ -2825,7 +3171,7 @@
     </div>
   </div>
 
-  <!-- 每日必应壁纸图库弹窗：最近 15 天，按日期从新到旧，每行 5 张 -->
+  <!-- 每日必应壁纸图库弹窗：最近 16 天，按日期从新到旧，每行 4 张 -->
   <div class="modal-backdrop cat-modal-backdrop"
        id="bingGalleryBackdrop"
        hidden></div>
@@ -2838,21 +3184,10 @@
     <div class="editor-head">
       <h2 id="bingGalleryTitle">每日必应壁纸</h2>
       <div class="bing-gallery-head-actions">
-        <button class="btn btn-secondary btn-sm bing-gallery-select-btn"
-                id="bingGallerySelectBtn"
-                type="button"
-                aria-pressed="false"
-                title="选择喜欢的壁纸并批量下载原图（以图片标题命名）">
-          <svg class="ico"
-               aria-hidden="true">
-            <use href="#i-download"></use>
-          </svg>
-          <span>批量下载</span>
-        </button>
         <button class="btn btn-secondary btn-sm bing-gallery-refresh"
                 id="bingGalleryRefreshBtn"
                 type="button"
-                title="重新抓取最近 15 天必应壁纸（高清原图）">
+                title="重新抓取最近 16 天必应壁纸（高清原图）">
           <svg class="ico"
                aria-hidden="true">
             <use href="#i-refresh"></use>
@@ -2872,22 +3207,7 @@
       </div>
     </div>
     <div class="editor-body bing-gallery-body">
-      <p class="field-hint bing-gallery-hint">最近 15 天的必应壁纸（按日期从新到旧排列，每行 5 张，均为高清原图，不受「压缩背景图片」开关影响）；点击图片可设为背景壁纸，点击「批量下载」可勾选多张原图打包下载，在任意图片上右键也可直接下载原图（文件名均为图片标题）。</p>
-      <div class="bing-gallery-select-bar"
-           id="bingGallerySelectBar"
-           hidden>
-        <span class="bing-gallery-select-count"
-              id="bingGallerySelectCount">已选 0 张</span>
-        <div class="bing-gallery-select-actions">
-          <button type="button"
-                  class="btn btn-secondary btn-sm"
-                  id="bingGallerySelectAllBtn">全选</button>
-          <button type="button"
-                  class="btn btn-primary btn-sm bing-gallery-download-btn"
-                  id="bingGalleryDownloadBtn"
-                  disabled>下载所选</button>
-        </div>
-      </div>
+      <p class="field-hint bing-gallery-hint">最近 16 天的必应壁纸（按日期从新到旧排列，每行 4 张，均为高清原图，不受「压缩背景图片」开关影响）；点击图片可设为背景壁纸，鼠标悬浮在图片上点击右下角「下载」按钮可下载原图到本地（文件名为图片标题）。</p>
       <p class="bing-gallery-status"
          id="bingGalleryStatus"
          role="status"
@@ -2910,24 +3230,6 @@
                 id="bingGalleryRetryBtn">重新抓取</button>
       </div>
     </div>
-  </div>
-  <div class="context-menu bing-gallery-context-menu"
-       id="bingGalleryContextMenu"
-       role="menu"
-       aria-label="壁纸操作"
-       hidden>
-    <div class="bing-gallery-context-title"
-         id="bingGalleryContextTitle"></div>
-    <button type="button"
-            class="context-item"
-            id="bingGalleryContextDownload"
-            role="menuitem">
-      <svg class="context-ico"
-           aria-hidden="true">
-        <use href="#i-download"></use>
-      </svg>
-      <span>下载原图</span>
-    </button>
   </div>
 
   <input type="file"
@@ -3569,6 +3871,21 @@ SOFTWARE.</pre>
               stroke-linecap="round"
               stroke-linejoin="round" />
       </symbol>
+      <symbol id="i-globe"
+              viewBox="0 0 24 24">
+        <circle cx="12"
+                cy="12"
+                r="9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8" />
+        <path d="M3.2 12h17.6M12 3c2.6 2.5 4.1 5.6 4.1 9s-1.5 6.5-4.1 9c-2.6-2.5-4.1-5.6-4.1-9S9.4 5.5 12 3Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
+      </symbol>
       <symbol id="i-download"
               viewBox="0 0 24 24">
         <path d="M12 3.5v11.5m0 0 4-4m-4 4-4-4M4.5 17v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"
@@ -3640,6 +3957,15 @@ SOFTWARE.</pre>
               stroke-linecap="round"
               stroke-linejoin="round" />
       </symbol>
+      <symbol id="i-shirt"
+              viewBox="0 0 24 24">
+        <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
+      </symbol>
       <symbol id="i-check"
               viewBox="0 0 24 24">
         <path d="m5 12.5 4.5 4.5L19 7.5"
@@ -3652,6 +3978,15 @@ SOFTWARE.</pre>
       <symbol id="i-chevron-left"
               viewBox="0 0 24 24">
         <path d="m14.5 6-6 6 6 6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-back"
+              viewBox="0 0 24 24">
+        <path d="M19 12H5m6-6-6 6 6 6"
               fill="none"
               stroke="currentColor"
               stroke-width="2"
@@ -3680,6 +4015,20 @@ SOFTWARE.</pre>
               viewBox="0 0 24 24">
         <path fill="currentColor"
               d="M12 3a9 9 0 0 0 0 18c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9A4.7 4.7 0 0 0 21 11c0-4.4-4-8-9-8Zm-5 9a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5-4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm5 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Zm2.5 4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8Z" />
+      </symbol>
+      <symbol id="i-bell"
+              viewBox="0 0 24 24">
+        <path d="M18 9a6 6 0 1 0-12 0c0 4.6-1.8 6.3-1.8 6.3h15.6S18 13.6 18 9Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round" />
+        <path d="M9.8 18.8a2.4 2.4 0 0 0 4.4 0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round" />
       </symbol>
       <symbol id="i-clock"
               viewBox="0 0 24 24">

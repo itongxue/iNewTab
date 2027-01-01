@@ -55,7 +55,8 @@
       try {
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       } catch (_) {}
-      restoreBlankNewTabUrl();
+      // 带 open=calendar（点击日历提醒通知）时保留当前地址，让页面读取参数后直接进入全屏日历
+      if (url.searchParams.get('open') !== 'calendar') restoreBlankNewTabUrl();
       return;
     }
     if (readDone()) return;
