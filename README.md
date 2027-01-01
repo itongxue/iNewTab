@@ -5,7 +5,8 @@
 `Manifest V3` · `v1.10.20` · `Chrome / Edge / Chromium ≥ 116` · `数据只保存在本机`
 
 <div align="center">
-<img width="800" alt="image" src="https://github.com/user-attachments/assets/5c4b10af-e8d6-405d-85e4-2219cf10c4b8" />
+  
+<img width="800" src="https://github.com/user-attachments/assets/f31dfd06-19b8-4351-bf68-994574b6c5b7" />
 
 </div>
 <p align="center">iNewTab 主界面</p>
